@@ -9,7 +9,7 @@ import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { msg, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -370,6 +370,42 @@ function EffortSlider(props: {
   };
   const valueLabel = current?.label ?? traits.currentLabel(descriptor) ?? "";
   const pillPosition = dragPosition ?? index;
+  const levelsKey = choices.map((choice) => choice.id).join(" ");
+  const trackRef = useRef<HTMLDivElement>(null);
+  const lastLayout = useRef<{ key: string; centers: Map<string, number> } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A model pick re-lays the track's cells in one frame; this measures them before paint and animates kept levels from where they stood.
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    const width = track?.clientWidth ?? 0;
+    if (!track || width === 0) {
+      lastLayout.current = null;
+      return;
+    }
+    const cells = Array.from(track.querySelectorAll<HTMLElement>("[data-level-id]"));
+    const centers = new Map(
+      cells.map((cell) => [
+        cell.dataset.levelId ?? "",
+        (cell.offsetLeft + cell.offsetWidth / 2) / width,
+      ]),
+    );
+    const before = lastLayout.current;
+    lastLayout.current = { key: levelsKey, centers };
+    if (!before || before.key === levelsKey) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const cell of cells) {
+      const from = before.centers.get(cell.dataset.levelId ?? "");
+      const to = centers.get(cell.dataset.levelId ?? "") ?? 0;
+      cell.animate(
+        from === undefined
+          ? [
+              { opacity: 0, scale: 0.6 },
+              { opacity: 1, scale: 1 },
+            ]
+          : [{ translate: `${(from - to) * width}px 0` }, { translate: "0 0" }],
+        { duration: 500, easing: "cubic-bezier(0.34, 1.5, 0.64, 1)" },
+      );
+    }
+  }, [levelsKey, trackRef, lastLayout]);
   return (
     <div className="px-2 pt-1 pb-1.5">
       <div className="flex h-7 items-center gap-2 text-sm">
@@ -388,6 +424,7 @@ function EffortSlider(props: {
       ) : null}
       {last > 0 ? (
         <div
+          ref={trackRef}
           role="slider"
           tabIndex={locked ? -1 : 0}
           aria-label={descriptor.label}
@@ -427,7 +464,7 @@ function EffortSlider(props: {
           {index >= 0 || dragPosition !== null ? (
             <span
               aria-hidden="true"
-              className="absolute top-0.5 bottom-0.5 rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 transition-[left] duration-500 ease-spring group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset group-data-dragging/slider:transition-none motion-reduce:transition-none dark:bg-foreground/15 dark:ring-white/10"
+              className="absolute top-0.5 bottom-0.5 rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 transition-[left,width] duration-500 ease-spring group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset group-data-dragging/slider:transition-none motion-reduce:transition-none dark:bg-foreground/15 dark:ring-white/10"
               style={{
                 left: `calc(2px + (100% - 4px) * ${pillPosition} / ${count})`,
                 width: `calc((100% - 4px) / ${count})`,
@@ -441,6 +478,7 @@ function EffortSlider(props: {
               <span
                 key={choice.id}
                 aria-hidden="true"
+                data-level-id={choice.id}
                 className={cn(
                   "relative flex min-w-0 items-center justify-center gap-0.75 px-0.5 text-xs transition-colors",
                   selected ? "font-semibold text-foreground" : "text-muted-foreground",
