@@ -168,7 +168,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --workspace-titlebar-control-size: 1.75rem;
   }
 
+  /* Reasoning levels in the model picker; Ultra uses .effort-spectrum instead. */
+  --effort-low: var(--color-green-600);
+  --effort-medium: var(--color-cyan-600);
+  --effort-high: var(--color-blue-600);
+  --effort-xhigh: var(--color-purple-600);
+  --effort-max: #b7791f;
+
   @variant dark {
+    --effort-low: var(--color-green-400);
+    --effort-medium: var(--color-cyan-400);
+    --effort-high: var(--color-blue-400);
+    --effort-xhigh: var(--color-purple-400);
+    --effort-max: #f4b942;
     --appearance-contrast-target: white;
     /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on #000; 35% renders as gray 89, just under. */
     --app-scrollbar-thumb: rgb(255 255 255 / 36%);
@@ -220,6 +232,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --inset-shadow-control-highlight: 0 1px rgb(255 255 255 / 16%);
   --inset-shadow-control-pressed: 0 1px rgb(0 0 0 / 8%);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
   --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
@@ -2651,6 +2664,20 @@ code {
 
 .ultrathink-chroma {
   filter: saturate(1.2);
+}
+
+/* Ultra in the reasoning slider: the ultrathink spectrum on its bars and its name. */
+.effort-spectrum {
+  background-image: linear-gradient(
+    120deg,
+    #ff6b6b 0%,
+    #f59e0b 18%,
+    #22c55e 36%,
+    #14b8a6 54%,
+    #3b82f6 72%,
+    #ec4899 90%,
+    #ff6b6b 100%
+  );
 }
 
 @keyframes preview-loading-progress {
