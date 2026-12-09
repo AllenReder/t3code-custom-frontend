@@ -20,6 +20,9 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 
+/** Matches `duration-200` on the sliding card; a transition that never starts leaves no transitionend. */
+const SLIDE_EXIT_MS = 200;
+
 export function ThreadDetailsCard({
   threadRef,
   anchor,
@@ -73,6 +76,37 @@ export function ThreadDetailsCard({
     panels.setThreadPanelOpen(threadRef, "inline", true);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
+  // The inline card is plain conditional rendering, so it stays mounted until its exit
+  // transition ends; the popover popup is kept mounted by base-ui for the same reason.
+  const [inlineMounted, setInlineMounted] = useState(inlineOpen);
+  const [inlineWasOpen, setInlineWasOpen] = useState(inlineOpen);
+  const [inlineElement, setInlineElement] = useState<HTMLElement | null>(null);
+  if (inlineWasOpen !== inlineOpen) {
+    setInlineWasOpen(inlineOpen);
+    if (inlineOpen) setInlineMounted(true);
+  }
+  // Keeps the mounted inline card's exit transition and its fallback timer in step with the
+  // closed state, so the card leaves the tree once the slide has finished.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the DOM listener and fallback timer that unmount the card after its exit slide
+  useLayoutEffect(() => {
+    if (inlineOpen || !inlineElement) return;
+    const unmount = () => setInlineMounted(false);
+    // Reduced motion removes the transition, so no transitionend arrives.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      unmount();
+      return;
+    }
+    const onTransitionEnd = (event: TransitionEvent) => {
+      // The top transition can end first; only the slide decides when the card is gone.
+      if (event.target === inlineElement && event.propertyName === "translate") unmount();
+    };
+    inlineElement.addEventListener("transitionend", onTransitionEnd);
+    const timer = window.setTimeout(unmount, SLIDE_EXIT_MS + 60);
+    return () => {
+      inlineElement.removeEventListener("transitionend", onTransitionEnd);
+      window.clearTimeout(timer);
+    };
+  }, [inlineOpen, inlineElement]);
   const { environmentId, threadId } = threadRef;
   // Re-measures when the density or measurement key changes, so each density's
   // height is measured once it renders.
@@ -162,14 +196,17 @@ export function ThreadDetailsCard({
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
-      {placement && inlineOpen ? (
+      {placement && inlineMounted ? (
         <aside
+          ref={setInlineElement}
           {...detailsArea}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
-          // Skip the return transition to avoid overlapping the rising preview.
+          // `starting:` covers the mount frame, the closed classes cover the exit while it stays mounted.
           className={cn(
-            "absolute z-20",
-            topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
+            "absolute z-20 transition-[translate,opacity] duration-200 ease-out starting:translate-x-12 starting:opacity-0 motion-reduce:transition-none",
+            // Skip the return transition to avoid overlapping the rising preview.
+            topInset > 0 && "transition-[translate,opacity,top]",
+            !inlineOpen && "pointer-events-none translate-x-12 opacity-0",
           )}
           style={{
             right: placement.right,
@@ -201,7 +238,7 @@ export function ThreadDetailsCard({
         collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
         side="bottom"
         sideOffset={topInset}
-        variant="panel"
+        variant="panel-slide"
         padding="none"
       >
         {mode === "popover" ? (
