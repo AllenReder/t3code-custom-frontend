@@ -20,6 +20,8 @@ interface Edges {
 const LEAD: Edge = { stiffness: 784, damping: 48.2 };
 const TRAIL: Edge = { stiffness: 289, damping: 29.2 };
 const CHOSEN = "[data-glide-chosen]";
+// Fading clones of removed rows keep the mark; they are inert and hidden from assistive tech.
+const isLive = (element: Element) => !element.closest('[inert], [aria-hidden="true"]');
 const STEPS_PER_SECOND = 240;
 const STEPS_PER_FRAME = 4;
 const FRAME_MS = (1000 * STEPS_PER_FRAME) / STEPS_PER_SECOND;
@@ -69,6 +71,17 @@ function edgesAt(frames: readonly Edges[], elapsed: number): Edges {
   };
 }
 
+/** Animations moving the item or a wrapper of it, such as a list's reorder FLIP. */
+function runningAnimations(item: Element, box: Element) {
+  const found: Animation[] = [];
+  for (let node: Element | null = item; node && node !== box; node = node.parentElement) {
+    for (const animation of node.getAnimations()) {
+      if (animation.playState === "running") found.push(animation);
+    }
+  }
+  return found;
+}
+
 /** Layout offsets ignore transforms, so a popup still scaling in measures at its final size. */
 function offsetWithin(element: Element, root: Element) {
   let top = 0;
@@ -96,6 +109,9 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
   let disabled = false;
   let hideTimer = 0;
   let pending = 0;
+  let yielding = false;
+  // A popped-out picker runs in another window, whose frames and media queries are its own.
+  const view = thumb.ownerDocument.defaultView ?? window;
   const scope = (): HTMLElement | null =>
     thumb.closest<HTMLElement>("[data-glide-scope]") ?? thumb.parentElement;
 
@@ -132,26 +148,27 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
     };
   };
   const hide = () => {
-    clearTimeout(hideTimer);
+    view.clearTimeout(hideTimer);
     hideTimer = 0;
     visible = false;
     thumb.dataset.hidden = "";
-    delete scope()?.dataset.glide;
+    delete scope()?.dataset.glideOn;
   };
 
   const place = () => {
+    if (disabled || yielding) return disabled ? hide() : undefined;
     const box = scope();
     const frameElement = thumb.offsetParent;
-    const chosen = box?.querySelectorAll(CHOSEN) ?? [];
+    const chosen = Array.from(box?.querySelectorAll(CHOSEN) ?? []).filter(isLive);
     const item = chosen.length === 1 ? chosen[0] : undefined;
-    if (disabled || !box || !(frameElement instanceof HTMLElement)) return hide();
+    if (!box || !(frameElement instanceof HTMLElement)) return hide();
     if (!(item instanceof HTMLElement) || item.offsetHeight === 0) {
       // A navigation can clear the old choice a render before it marks the new one; wait for it
       // so the thumb glides over instead of fading out and back in.
-      if (visible && !hideTimer) hideTimer = window.setTimeout(hide, 150);
+      if (visible && !hideTimer) hideTimer = view.setTimeout(hide, 150);
       return;
     }
-    clearTimeout(hideTimer);
+    view.clearTimeout(hideTimer);
     hideTimer = 0;
     const itemOffset = offsetWithin(item, box);
     const frameOffset =
@@ -175,24 +192,42 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
     if (visible && !keyChanged && rest?.top === top && rest.bottom === bottom) return;
     // The new choice has not reached the DOM yet; keep the glide for when it does.
     if (keyChanged && item === placedItem && rest?.top === top) return;
+    // The chosen row is sliding to its new place (a reorder). Hand the fill back to the row until
+    // it lands, since the thumb cannot follow a transform it does not own.
+    const moving = !keyChanged && visible ? runningAnimations(item, box) : [];
+    if (moving.length > 0) {
+      yielding = true;
+      stop();
+      thumb.dataset.instant = "";
+      hide();
+      void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
+        yielding = false;
+        schedule();
+      });
+      return;
+    }
     placedKey = wantedKey;
     placedItem = item;
     const glide =
       visible &&
       keyChanged &&
       rest !== null &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      !view.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (glide) glideTo(top, bottom);
     else settle(top, bottom);
     rest = { top, bottom };
     visible = true;
     delete thumb.dataset.hidden;
-    box.dataset.glide = "";
+    box.dataset.glideOn = "";
+    // Back from yielding: swap with the row's own fill in one frame, then fade normally again.
+    if (thumb.dataset.instant !== undefined) {
+      view.requestAnimationFrame(() => delete thumb.dataset.instant);
+    }
   };
   // Observers fire in bursts during a render; one read per frame, before it paints, covers them.
   const schedule = () => {
     if (!pending) {
-      pending = requestAnimationFrame(() => {
+      pending = view.requestAnimationFrame(() => {
         pending = 0;
         place();
       });
@@ -204,17 +239,20 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
   const onMutations = (records: MutationRecord[]) => {
     if (records.some((record) => record.target !== thumb)) schedule();
   };
-  // Choices anywhere below, but only the scope's own rows coming, going or reordering: text and
-  // controls changing inside a row cannot move it.
+  // Choices and text anywhere below (a title that wraps moves the rows under it), and rows
+  // coming, going or reordering in the scope or its `[data-glide-rows]` list.
   const marks = new MutationObserver(onMutations);
   const rows = new MutationObserver(onMutations);
   if (box) {
     marks.observe(box, {
       subtree: true,
+      characterData: true,
       attributes: true,
       attributeFilter: observeStyle ? ["data-glide-chosen", "style"] : ["data-glide-chosen"],
     });
-    rows.observe(box, { childList: true });
+    for (const list of [box, ...box.querySelectorAll("[data-glide-rows]")]) {
+      rows.observe(list, { childList: true });
+    }
   }
   return {
     choose(key: string | null, off: boolean) {
@@ -224,12 +262,12 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
     },
     dispose() {
       stop();
-      cancelAnimationFrame(pending);
-      clearTimeout(hideTimer);
+      view.cancelAnimationFrame(pending);
+      view.clearTimeout(hideTimer);
       stopResize();
       marks.disconnect();
       rows.disconnect();
-      delete box?.dataset.glide;
+      delete box?.dataset.glideOn;
     },
   };
 }
@@ -237,7 +275,7 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
 /**
  * A raised fill under the one `[data-glide-chosen]` item of its scope (the nearest
  * `[data-glide-scope]`, else its parent). A new `chosenKey` springs it to the new item; a layout
- * change moves it at once. While it is placed the scope carries `data-glide`, which clears the
+ * change moves it at once. While it is placed the scope carries `data-glide-on`, which clears the
  * chosen item's own fill (index.css). Chosen items must sit above it (positioned, later in order).
  */
 export function GlideThumb(props: {
@@ -272,7 +310,7 @@ export function GlideThumb(props: {
     "aria-hidden": true,
     "data-hidden": "",
     className: cn(
-      "pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 motion-reduce:transition-none",
+      "pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 data-instant:transition-none motion-reduce:transition-none",
       props.className,
     ),
   });
