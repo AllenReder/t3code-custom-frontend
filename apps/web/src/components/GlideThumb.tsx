@@ -7,11 +7,12 @@ interface Edge {
   readonly stiffness: number;
   readonly damping: number;
 }
-interface Spring {
-  x: number;
-  v: number;
-  to: number;
-  edge: Edge;
+/** Both edges of the thumb, in px from its frame's top, with their velocities in px/s. */
+interface Edges {
+  top: number;
+  bottom: number;
+  topVelocity: number;
+  bottomVelocity: number;
 }
 
 // The front edge runs a fast spring and the back edge a slow one, so the thumb stretches toward
@@ -19,6 +20,54 @@ interface Spring {
 const LEAD: Edge = { stiffness: 784, damping: 48.2 };
 const TRAIL: Edge = { stiffness: 289, damping: 29.2 };
 const CHOSEN = "[data-glide-chosen]";
+const STEPS_PER_SECOND = 240;
+const STEPS_PER_FRAME = 4;
+const FRAME_MS = (1000 * STEPS_PER_FRAME) / STEPS_PER_SECOND;
+
+/**
+ * Runs both springs to rest once and keeps one sample per 60 Hz frame. The samples become
+ * keyframes, so the glide plays on the compositor and a busy main thread cannot stall it.
+ */
+function trajectory(from: Edges, top: number, bottom: number, topEdge: Edge, bottomEdge: Edge) {
+  const h = 1 / STEPS_PER_SECOND;
+  const state = { ...from };
+  const frames: Edges[] = [{ ...state }];
+  for (let step = 1; step <= STEPS_PER_SECOND * 2; step += 1) {
+    state.topVelocity +=
+      (-topEdge.stiffness * (state.top - top) - topEdge.damping * state.topVelocity) * h;
+    state.top += state.topVelocity * h;
+    state.bottomVelocity +=
+      (-bottomEdge.stiffness * (state.bottom - bottom) -
+        bottomEdge.damping * state.bottomVelocity) *
+      h;
+    state.bottom += state.bottomVelocity * h;
+    const settled =
+      Math.abs(state.top - top) < 0.05 &&
+      Math.abs(state.bottom - bottom) < 0.05 &&
+      Math.abs(state.topVelocity) < 1 &&
+      Math.abs(state.bottomVelocity) < 1;
+    if (settled) break;
+    if (step % STEPS_PER_FRAME === 0) frames.push({ ...state });
+  }
+  frames.push({ top, bottom, topVelocity: 0, bottomVelocity: 0 });
+  return frames;
+}
+
+/** Where a running glide stands `elapsed` ms in, so a new target keeps its momentum. */
+function edgesAt(frames: readonly Edges[], elapsed: number): Edges {
+  const position = Math.max(0, elapsed / FRAME_MS);
+  const index = Math.floor(position);
+  const a = frames[Math.min(index, frames.length - 1)]!;
+  const b = frames[Math.min(index + 1, frames.length - 1)]!;
+  const t = position - index;
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  return {
+    top: mix(a.top, b.top),
+    bottom: mix(a.bottom, b.bottom),
+    topVelocity: mix(a.topVelocity, b.topVelocity),
+    bottomVelocity: mix(a.bottomVelocity, b.bottomVelocity),
+  };
+}
 
 /** Layout offsets ignore transforms, so a popup still scaling in measures at its final size. */
 function offsetWithin(element: Element, root: Element) {
@@ -33,46 +82,54 @@ function offsetWithin(element: Element, root: Element) {
   return node === root ? { top, left } : null;
 }
 
-/** Springs the thumb's two edges on animation frames while they move; idle, it schedules nothing. */
+/**
+ * Keeps the thumb on its scope's chosen item. Layout reads happen at most once a frame, and a
+ * glide costs one trajectory up front; while it plays, no script runs.
+ */
 function createGlide(thumb: HTMLElement, observeStyle: boolean) {
-  let top: Spring | null = null;
-  let bottom: Spring | null = null;
-  let frame = 0;
-  let last = 0;
+  let rest: { top: number; bottom: number } | null = null;
+  let motion: { animation: Animation; frames: Edges[] } | null = null;
   let visible = false;
   let wantedKey: string | null = null;
   let placedKey: string | null = null;
   let placedItem: Element | null = null;
   let disabled = false;
   let hideTimer = 0;
+  let pending = 0;
   const scope = (): HTMLElement | null =>
     thumb.closest<HTMLElement>("[data-glide-scope]") ?? thumb.parentElement;
 
-  const draw = () => {
-    if (!top || !bottom) return;
-    thumb.style.transform = `translateY(${top.x}px)`;
-    thumb.style.height = `${Math.max(0, bottom.x - top.x)}px`;
+  const stop = () => {
+    motion?.animation.cancel();
+    motion = null;
   };
-  const step = (now: number) => {
-    const dt = Math.min(0.5, Math.max(0.001, (now - last) / 1000));
-    last = now;
-    const steps = Math.ceil(dt * 240);
-    const h = dt / steps;
-    let moving = false;
-    for (const spring of [top, bottom]) {
-      if (!spring) continue;
-      for (let index = 0; index < steps; index += 1) {
-        spring.v +=
-          (-spring.edge.stiffness * (spring.x - spring.to) - spring.edge.damping * spring.v) * h;
-        spring.x += spring.v * h;
-      }
-      if (Math.abs(spring.x - spring.to) < 0.05 && Math.abs(spring.v) < 1) {
-        spring.x = spring.to;
-        spring.v = 0;
-      } else moving = true;
-    }
-    draw();
-    frame = moving ? requestAnimationFrame(step) : 0;
+  const settle = (top: number, bottom: number) => {
+    stop();
+    thumb.style.transform = `translateY(${top}px)`;
+    thumb.style.height = `${Math.max(0, bottom - top)}px`;
+  };
+  const glideTo = (top: number, bottom: number) => {
+    const running = motion;
+    const elapsed = Number(running?.animation.currentTime ?? 0);
+    const from: Edges = running
+      ? edgesAt(running.frames, elapsed)
+      : { top: rest!.top, bottom: rest!.bottom, topVelocity: 0, bottomVelocity: 0 };
+    const down = top >= from.top;
+    const frames = trajectory(from, top, bottom, down ? TRAIL : LEAD, down ? LEAD : TRAIL);
+    const height = Math.max(1, bottom - top);
+    // The resting box is the target; the keyframes squeeze and stretch it from the top edge.
+    settle(top, bottom);
+    const animation = thumb.animate(
+      frames.map((frame) => ({
+        transform: `translateY(${frame.top}px) scaleY(${Math.max(0.01, (frame.bottom - frame.top) / height)})`,
+      })),
+      { duration: (frames.length - 1) * FRAME_MS, easing: "linear" },
+    );
+    const current = { animation, frames };
+    motion = current;
+    animation.onfinish = () => {
+      if (motion === current) motion = null;
+    };
   };
   const hide = () => {
     clearTimeout(hideTimer);
@@ -99,65 +156,65 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
     const itemOffset = offsetWithin(item, box);
     const frameOffset =
       offsetWithin(frameElement, box) ?? (frameElement === box ? { top: 0, left: 0 } : null);
-    let start: number;
+    let top: number;
     let left: number;
     if (itemOffset && frameOffset) {
-      start = itemOffset.top - frameOffset.top;
+      top = itemOffset.top - frameOffset.top;
       left = itemOffset.left - frameOffset.left;
     } else {
       const rect = item.getBoundingClientRect();
       const frameRect = frameElement.getBoundingClientRect();
-      start = rect.top - frameRect.top - frameElement.clientTop + frameElement.scrollTop;
+      top = rect.top - frameRect.top - frameElement.clientTop + frameElement.scrollTop;
       left = rect.left - frameRect.left - frameElement.clientLeft + frameElement.scrollLeft;
     }
-    const end = start + item.offsetHeight;
+    const bottom = top + item.offsetHeight;
     thumb.style.left = `${left}px`;
     thumb.style.width = `${item.offsetWidth}px`;
     const keyChanged = wantedKey !== placedKey;
     // Nothing moved: leave a glide under way alone.
-    if (visible && !keyChanged && top?.to === start && bottom?.to === end) return;
+    if (visible && !keyChanged && rest?.top === top && rest.bottom === bottom) return;
     // The new choice has not reached the DOM yet; keep the glide for when it does.
-    if (keyChanged && item === placedItem && top?.to === start) return;
+    if (keyChanged && item === placedItem && rest?.top === top) return;
     placedKey = wantedKey;
     placedItem = item;
     const glide =
       visible &&
       keyChanged &&
-      top !== null &&
-      bottom !== null &&
+      rest !== null &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (glide && top && bottom) {
-      const down = start >= top.to;
-      Object.assign(top, { to: start, edge: down ? TRAIL : LEAD });
-      Object.assign(bottom, { to: end, edge: down ? LEAD : TRAIL });
-      if (!frame) {
-        last = performance.now();
-        frame = requestAnimationFrame(step);
-      }
-    } else {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      top = { x: start, v: 0, to: start, edge: TRAIL };
-      bottom = { x: end, v: 0, to: end, edge: LEAD };
-      draw();
-    }
+    if (glide) glideTo(top, bottom);
+    else settle(top, bottom);
+    rest = { top, bottom };
     visible = true;
     delete thumb.dataset.hidden;
     box.dataset.glide = "";
   };
+  // Observers fire in bursts during a render; one read per frame, before it paints, covers them.
+  const schedule = () => {
+    if (!pending) {
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        place();
+      });
+    }
+  };
 
   const box = scope();
-  const stopResize = box ? observeResize(box, () => place()) : () => {};
-  const mutations = new MutationObserver((records) => {
-    if (records.some((record) => record.target !== thumb)) place();
-  });
+  const stopResize = box ? observeResize(box, schedule) : () => {};
+  const onMutations = (records: MutationRecord[]) => {
+    if (records.some((record) => record.target !== thumb)) schedule();
+  };
+  // Choices anywhere below, but only the scope's own rows coming, going or reordering: text and
+  // controls changing inside a row cannot move it.
+  const marks = new MutationObserver(onMutations);
+  const rows = new MutationObserver(onMutations);
   if (box) {
-    mutations.observe(box, {
+    marks.observe(box, {
       subtree: true,
-      childList: true,
       attributes: true,
       attributeFilter: observeStyle ? ["data-glide-chosen", "style"] : ["data-glide-chosen"],
     });
+    rows.observe(box, { childList: true });
   }
   return {
     choose(key: string | null, off: boolean) {
@@ -166,10 +223,12 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
       place();
     },
     dispose() {
-      cancelAnimationFrame(frame);
+      stop();
+      cancelAnimationFrame(pending);
       clearTimeout(hideTimer);
       stopResize();
-      mutations.disconnect();
+      marks.disconnect();
+      rows.disconnect();
       delete box?.dataset.glide;
     },
   };
@@ -192,7 +251,7 @@ export function GlideThumb(props: {
   const thumbRef = useRef<HTMLElement>(null);
   const glideRef = useRef<ReturnType<typeof createGlide> | null>(null);
   const observeStyle = props.observeStyle ?? false;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the observers and spring frames that keep the thumb on its scope's chosen item while mounted.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the observers and animations that keep the thumb on its scope's chosen item while mounted.
   useLayoutEffect(() => {
     const thumb = thumbRef.current;
     if (!thumb) return;
@@ -213,7 +272,7 @@ export function GlideThumb(props: {
     "aria-hidden": true,
     "data-hidden": "",
     className: cn(
-      "pointer-events-none absolute top-0 left-0 transition-opacity duration-150 data-hidden:opacity-0 motion-reduce:transition-none",
+      "pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 motion-reduce:transition-none",
       props.className,
     ),
   });
