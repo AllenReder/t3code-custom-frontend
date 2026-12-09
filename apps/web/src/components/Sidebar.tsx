@@ -283,6 +283,7 @@ import {
   usePromotingDraftThreadKeys,
 } from "../composerDraftStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
+import { GlideThumb } from "./GlideThumb";
 import {
   SidebarSearchResultRow,
   SortableThreadRow,
@@ -3727,6 +3728,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       "after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-30 after:h-px after:content-['']",
                   )}
                 >
+                  <GlideThumb
+                    as="li"
+                    chosenKey={routeRowThreadKey}
+                    disabled={dragState !== null}
+                    className="rounded-md bg-sidebar-row-active shadow-xs/5 light:ring-1 light:ring-sidebar-border/70 light:ring-inset"
+                  />
                   {(() => {
                     const draggedOutline =
                       dragState === null || isContextDrag

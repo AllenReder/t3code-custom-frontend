@@ -28,6 +28,7 @@ import {
   type RefObject,
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
+import { GlideThumb } from "../GlideThumb";
 import { ModelListRow } from "./ModelListRow";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
@@ -279,11 +280,14 @@ function ModelPickerList({
   itemKeys,
   extraData,
   renderItem,
+  glideKey,
 }: {
   listRef: RefObject<LegendListRef | null>;
   itemKeys: ReadonlyArray<string>;
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
+  /** The selected model's key when one row is selected; a raised thumb marks it. */
+  glideKey: string | null | undefined;
 }) {
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
@@ -297,6 +301,7 @@ function ModelPickerList({
 
   return (
     <div
+      data-glide-scope
       className={cn(
         "relative min-h-0 overflow-hidden pr-px",
         itemKeys.length > 0 ? "flex-1" : "h-0",
@@ -314,6 +319,18 @@ function ModelPickerList({
           recycleItems
           contentContainerClassName="pl-2 pr-px"
           ItemSeparatorComponent={ModelListSeparator}
+          // A zero-height header scrolls with the rows, so the thumb inside it does too.
+          ListHeaderComponent={
+            glideKey === undefined ? null : (
+              <div className="relative h-0">
+                <GlideThumb
+                  chosenKey={glideKey}
+                  observeStyle
+                  className="rounded-sm bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
+                />
+              </div>
+            )
+          }
           onLayout={updateScrollFades}
           onScroll={updateScrollFades}
           onReady={updateScrollFades}
@@ -1146,6 +1163,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
             <ModelPickerList
               listRef={modelListRef}
+              glideKey={selectedModelKeys === undefined ? activeModelKey : undefined}
               itemKeys={filteredItemKeys}
               extraData={modelListExtraData}
               renderItem={({ item: modelKey, index }) => {
@@ -1236,6 +1254,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         ? selectedModelKeySet.has(modelKey)
                         : modelKey === activeModelKey
                     }
+                    glideSelection={selectedModelKeys === undefined}
                     favoriteStarOnHover={selectedInstanceId === "favorites" && !isSearching}
                     showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
                     showNewBadge={model.badge === "new"}

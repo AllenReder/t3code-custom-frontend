@@ -2680,6 +2680,21 @@ code {
   );
 }
 
+/* A GlideThumb draws the chosen item's fill; the item's own would show under it mid-glide.
+   Unlayered, so these outrank the items' utility classes. */
+[data-glide] [data-glide-chosen] {
+  background-color: transparent;
+  background-image: none;
+}
+[data-glide] [data-glide-chosen]:not(:focus-visible) {
+  box-shadow: none;
+}
+/* Under a thumb that marks the selection, a highlighted or hovered row only tints. */
+[data-glide]
+  [data-glide-item]:is([data-highlighted], :hover):not([data-glide-chosen], [data-disabled]) {
+  background-color: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+}
+
 @keyframes preview-loading-progress {
   from {
     transform: scaleX(0.04);
