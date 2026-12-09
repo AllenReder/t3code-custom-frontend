@@ -12,6 +12,7 @@ import { ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
+import { type Edges, edgesAt, FRAME_MS, trajectory } from "~/lib/edgeSpring";
 import { cn } from "~/lib/utils";
 import {
   Menu,
@@ -333,6 +334,7 @@ function EffortSlider(props: {
   // A drag moves the pill continuously; the level changes when it is released.
   const [dragPosition, setDragPosition] = useState<number | null>(null);
   const pointerStart = useRef<number | null>(null);
+  const releasedAt = useRef<number | null>(null);
   const shown = dragPosition !== null ? Math.round(dragPosition) : index;
   const startsAtOff = OFF_LEVEL_IDS.has(choices[0]?.id ?? "");
   const withBars = count <= MAX_LEVELS_WITH_BARS;
@@ -368,11 +370,62 @@ function EffortSlider(props: {
   const endDrag = () => {
     pointerStart.current = null;
     if (dragPosition === null) return;
+    releasedAt.current = dragPosition;
     pick(Math.round(dragPosition));
     setDragPosition(null);
   };
   const valueLabel = current?.label ?? traits.currentLabel(descriptor) ?? "";
   const pillPosition = dragPosition ?? index;
+  const pillRef = useRef<HTMLSpanElement>(null);
+  // Where the pill rests, in cells, and the glide carrying it there.
+  const pillGlide = useRef<{
+    index: number;
+    count: number;
+    motion: { animation: Animation; frames: Edges[] } | null;
+  } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Springs the pill's two edges on the compositor when the level changes; render only sets where it rests.
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    const placed = pillGlide.current;
+    const running = placed?.motion?.animation.playState === "running" ? placed.motion : null;
+    if (!pill || dragPosition !== null || index < 0) {
+      placed?.motion?.animation.cancel();
+      pillGlide.current = null;
+      return;
+    }
+    const released = releasedAt.current;
+    releasedAt.current = null;
+    // Positions are in cells: translateX percentages are of the pill, which is one cell wide.
+    let from: Edges | null = null;
+    if (released !== null) {
+      from = { start: released, end: released + 1, startVelocity: 0, endVelocity: 0 };
+    } else if (running && placed?.count === count) {
+      from = edgesAt(running.frames, Number(running.animation.currentTime ?? 0));
+    } else if (placed) {
+      const scale = count / placed.count;
+      from = {
+        start: placed.index * scale,
+        end: (placed.index + 1) * scale,
+        startVelocity: 0,
+        endVelocity: 0,
+      };
+    }
+    placed?.motion?.animation.cancel();
+    const next: NonNullable<typeof pillGlide.current> = { index, count, motion: null };
+    pillGlide.current = next;
+    const still = pill.ownerDocument.defaultView?.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (!from || still || (from.start === index && from.end === index + 1)) return;
+    const frames = trajectory(from, index, index + 1, 0.002);
+    const animation = pill.animate(
+      frames.map((frame) => ({
+        transform: `translateX(${frame.start * 100}%) scaleX(${Math.max(0.01, frame.end - frame.start)})`,
+      })),
+      { duration: (frames.length - 1) * FRAME_MS, easing: "linear" },
+    );
+    next.motion = { animation, frames };
+  }, [index, count, dragPosition, pillRef, pillGlide, releasedAt]);
   const levelsKey = choices.map((choice) => choice.id).join(" ");
   const trackRef = useRef<HTMLDivElement>(null);
   const lastLayout = useRef<{ key: string; centers: Map<string, number> } | null>(null);
@@ -466,11 +519,12 @@ function EffortSlider(props: {
         >
           {index >= 0 || dragPosition !== null ? (
             <span
+              ref={pillRef}
               aria-hidden="true"
-              className="absolute top-0.5 bottom-0.5 rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 transition-[left,width] duration-500 ease-spring group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset group-data-dragging/slider:transition-none motion-reduce:transition-none dark:bg-foreground/15 dark:ring-white/10"
+              className="absolute top-0.5 bottom-0.5 left-0.5 origin-left rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset dark:bg-foreground/15 dark:ring-white/10"
               style={{
-                left: `calc(2px + (100% - 4px) * ${pillPosition} / ${count})`,
                 width: `calc((100% - 4px) / ${count})`,
+                transform: `translateX(${pillPosition * 100}%)`,
               }}
             />
           ) : null}

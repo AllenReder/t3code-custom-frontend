@@ -1,75 +1,12 @@
 import { createElement, useLayoutEffect, useRef } from "react";
 
+import { type Edges, edgesAt, FRAME_MS, trajectory } from "~/lib/edgeSpring";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
-interface Edge {
-  readonly stiffness: number;
-  readonly damping: number;
-}
-/** Both edges of the thumb, in px from its frame's top, with their velocities in px/s. */
-interface Edges {
-  top: number;
-  bottom: number;
-  topVelocity: number;
-  bottomVelocity: number;
-}
-
-// The front edge runs a fast spring and the back edge a slow one, so the thumb stretches toward
-// the new item and then gathers in behind it.
-const LEAD: Edge = { stiffness: 784, damping: 48.2 };
-const TRAIL: Edge = { stiffness: 289, damping: 29.2 };
 const CHOSEN = "[data-glide-chosen]";
 // Fading clones of removed rows keep the mark; they are inert and hidden from assistive tech.
 const isLive = (element: Element) => !element.closest('[inert], [aria-hidden="true"]');
-const STEPS_PER_SECOND = 240;
-const STEPS_PER_FRAME = 4;
-const FRAME_MS = (1000 * STEPS_PER_FRAME) / STEPS_PER_SECOND;
-
-/**
- * Runs both springs to rest once and keeps one sample per 60 Hz frame. The samples become
- * keyframes, so the glide plays on the compositor and a busy main thread cannot stall it.
- */
-function trajectory(from: Edges, top: number, bottom: number, topEdge: Edge, bottomEdge: Edge) {
-  const h = 1 / STEPS_PER_SECOND;
-  const state = { ...from };
-  const frames: Edges[] = [{ ...state }];
-  for (let step = 1; step <= STEPS_PER_SECOND * 2; step += 1) {
-    state.topVelocity +=
-      (-topEdge.stiffness * (state.top - top) - topEdge.damping * state.topVelocity) * h;
-    state.top += state.topVelocity * h;
-    state.bottomVelocity +=
-      (-bottomEdge.stiffness * (state.bottom - bottom) -
-        bottomEdge.damping * state.bottomVelocity) *
-      h;
-    state.bottom += state.bottomVelocity * h;
-    const settled =
-      Math.abs(state.top - top) < 0.05 &&
-      Math.abs(state.bottom - bottom) < 0.05 &&
-      Math.abs(state.topVelocity) < 1 &&
-      Math.abs(state.bottomVelocity) < 1;
-    if (settled) break;
-    if (step % STEPS_PER_FRAME === 0) frames.push({ ...state });
-  }
-  frames.push({ top, bottom, topVelocity: 0, bottomVelocity: 0 });
-  return frames;
-}
-
-/** Where a running glide stands `elapsed` ms in, so a new target keeps its momentum. */
-function edgesAt(frames: readonly Edges[], elapsed: number): Edges {
-  const position = Math.max(0, elapsed / FRAME_MS);
-  const index = Math.floor(position);
-  const a = frames[Math.min(index, frames.length - 1)]!;
-  const b = frames[Math.min(index + 1, frames.length - 1)]!;
-  const t = position - index;
-  const mix = (x: number, y: number) => x + (y - x) * t;
-  return {
-    top: mix(a.top, b.top),
-    bottom: mix(a.bottom, b.bottom),
-    topVelocity: mix(a.topVelocity, b.topVelocity),
-    bottomVelocity: mix(a.bottomVelocity, b.bottomVelocity),
-  };
-}
 
 /** Animations moving the item or a wrapper of it, such as a list's reorder FLIP. */
 function runningAnimations(item: Element, box: Element) {
@@ -141,15 +78,14 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
     const elapsed = Number(running?.animation.currentTime ?? 0);
     const from: Edges = running
       ? edgesAt(running.frames, elapsed)
-      : { top: rest!.top, bottom: rest!.bottom, topVelocity: 0, bottomVelocity: 0 };
-    const down = top >= from.top;
-    const frames = trajectory(from, top, bottom, down ? TRAIL : LEAD, down ? LEAD : TRAIL);
+      : { start: rest!.top, end: rest!.bottom, startVelocity: 0, endVelocity: 0 };
+    const frames = trajectory(from, top, bottom);
     const height = Math.max(1, bottom - top);
     // The resting box is the target; the keyframes squeeze and stretch it from the top edge.
     settle(top, bottom);
     const animation = thumb.animate(
       frames.map((frame) => ({
-        transform: `translateY(${frame.top}px) scaleY(${Math.max(0.01, (frame.bottom - frame.top) / height)})`,
+        transform: `translateY(${frame.start}px) scaleY(${Math.max(0.01, (frame.end - frame.start) / height)})`,
       })),
       { duration: (frames.length - 1) * FRAME_MS, easing: "linear" },
     );
