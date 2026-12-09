@@ -1,5 +1,13 @@
-import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+} from "react";
 import { useStore } from "zustand";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { ChatCanvasContext, ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import type { ChatCanvasPreview } from "./chatCanvasLayout";
 import {
@@ -10,6 +18,9 @@ import {
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { observeResize } from "../../lib/observeResize";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+
+/** The details card's slide (`duration-200` in ThreadDetailsCard), which the chat lane follows. */
+const LANE_SLIDE_MS = 200;
 
 function panelWidthTransitions(element: HTMLElement) {
   const panels = element
@@ -155,6 +166,30 @@ export function ChatCanvas({
       ? false
       : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
   );
+  // Only toggling the card animates the lane: resizes and drags would trail the pointer,
+  // and a thread switch has nothing to slide from.
+  const laneThreadKey = threadRef === null ? null : scopedThreadKey(threadRef);
+  const [laneSlide, setLaneSlide] = useState({
+    threadKey: laneThreadKey,
+    open: detailsCardInlineOpen,
+    sliding: false,
+  });
+  if (laneSlide.threadKey !== laneThreadKey || laneSlide.open !== detailsCardInlineOpen) {
+    setLaneSlide({
+      threadKey: laneThreadKey,
+      open: detailsCardInlineOpen,
+      sliding: laneSlide.threadKey === laneThreadKey,
+    });
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- owns the timer that ends the lane slide; a lane that does not move fires no transitionend
+  useEffect(() => {
+    if (!laneSlide.sliding) return;
+    const timer = window.setTimeout(
+      () => setLaneSlide((current) => ({ ...current, sliding: false })),
+      LANE_SLIDE_MS + 60,
+    );
+    return () => window.clearTimeout(timer);
+  }, [laneSlide]);
   const model = resolveChatCanvasModel({
     measurements,
     detailsCardMeasurement,
@@ -193,6 +228,7 @@ export function ChatCanvas({
         ref={elementRef}
         data-chat-canvas
         data-preview-overlaps-chat={layout.overlapsChat || undefined}
+        data-lane-sliding={laneSlide.sliding || undefined}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col"
         style={
           {
