@@ -1,0 +1,169 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  collectLimitAccounts,
+  collectLimitPools,
+  displayLimitWindows,
+  type LimitPool,
+  type LimitPoolWindow,
+} from "@t3tools/shared/usageLimits";
+import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
+import { T, useGT, useMessages } from "gt-react";
+import { useState } from "react";
+
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { environmentPresentations } from "../../state/presentation";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { providerClients } from "../settings/providerDriverMeta";
+import { Button } from "../ui/button";
+import { RefreshIcon } from "../ui/refresh-icon";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { barColor, usePaceMark } from "./UsageLimits";
+
+function PoolRow({
+  pool,
+  color,
+  now,
+}: {
+  readonly pool: LimitPoolWindow;
+  readonly color: string;
+  readonly now: number;
+}) {
+  const m = useMessages();
+  // Sorted by time, so the first reset still ahead is the next one.
+  const nextReset = pool.resets.find((reset) => reset.at > now);
+  // The tick marks where even spending would be by now, as the usage page draws it.
+  const [barRef, paceMark] = usePaceMark(pool.paceRemainingPercent);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{pool.label}</span>
+        {/* The reset sits beside the percentage, so a window takes two lines instead of three. */}
+        {/* The bar reads as remaining usage, so the percentage needs no "left" after it. */}
+        <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+          {nextReset ? (
+            <span className="text-2xs text-muted-foreground">
+              {formatDuration(nextReset.at - now, m)}
+            </span>
+          ) : null}
+          <span className="text-xs font-medium text-foreground">{pool.remainingPercent}%</span>
+        </span>
+      </div>
+      <div ref={barRef} className="relative h-1.5 w-full">
+        {/* Clip both layers so the pace gap exposes even a translucent surface. */}
+        <div className="absolute inset-0" style={paceMark?.gap}>
+          <div className="absolute inset-0 rounded-full bg-muted" />
+          <div
+            className="absolute inset-y-0 left-0 rounded-full"
+            style={{ width: `${pool.remainingPercent}%`, backgroundColor: color }}
+          />
+        </div>
+        {paceMark ? (
+          <span
+            aria-hidden
+            className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+            style={paceMark.tick}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
+  const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
+  const color = barColor(pool.driver);
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+        <ProviderInstanceIcon
+          driverKind={pool.driver}
+          displayName={label}
+          indicatorBackground="var(--popover)"
+          className="size-4"
+          iconClassName="size-3 text-foreground/80"
+        />
+        {label}
+      </h3>
+      <div className="flex flex-col gap-1.5">
+        {displayLimitWindows(pool).map((window) => (
+          <PoolRow key={`${window.kind}:${window.id}`} pool={window} color={color} now={now} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Compact limits for every provider on every environment; the hover card on the sidebar's usage button. */
+export function UsageLimitsPreview() {
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  // A minute is the finest the reset countdowns and pace marks show.
+  const now = Date.parse(`${useNowMinute()}:00Z`);
+  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const gt = useGT();
+
+  // The usage page's Limits refresh at its manual setting: providers read their limits again.
+  const refresh = () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    void settlePromise(() =>
+      Promise.all(
+        [...presentations].flatMap(([environmentId, presentation]) => {
+          if (presentation.connection.phase !== "connected" || presentation.serverConfig === null)
+            return [];
+          return [
+            refreshUsageLimits(environmentId, () =>
+              refreshProviders({
+                environmentId,
+                input: { limitsOnly: true, fresh: true },
+              }),
+            ),
+          ];
+        }),
+      ),
+    ).finally(() => setRefreshing(false));
+  };
+
+  return (
+    <div className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-foreground">
+          <T>Usage</T>
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="text-2xs text-muted-foreground">
+            <T>All providers</T>
+          </span>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                aria-label={gt`Refresh limits`}
+                disabled={refreshing}
+                onClick={refresh}
+                size="icon-micro"
+                variant="ghost-muted"
+              />
+            }
+            label={gt`Refresh limits`}
+          >
+            <RefreshIcon refreshing={refreshing} />
+          </SharedTooltipTrigger>
+        </span>
+      </div>
+      {pools.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          <T>No provider reports subscription limits.</T>
+        </p>
+      ) : (
+        pools.map((pool) => <PoolPreview key={pool.driver} pool={pool} now={now} />)
+      )}
+    </div>
+  );
+}
