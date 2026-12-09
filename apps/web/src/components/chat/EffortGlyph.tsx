@@ -53,8 +53,14 @@ function effortBarHeights(count: number, maxBar: number): number[] {
 /**
  * Rising bars on whole pixels so they stay sharp on 1x displays. Color follows the text.
  * The box is centered like the icons beside it; the bars sit on the text baseline inside it.
+ * A tone colors the filled bars instead.
  */
-export function EffortGlyph(props: { count: number; filled: number; size?: ComposerControlSize }) {
+export function EffortGlyph(props: {
+  count: number;
+  filled: number;
+  size?: ComposerControlSize;
+  tone?: string | null;
+}) {
   const height = props.size === "xs" ? GLYPH_HEIGHT_XS : GLYPH_HEIGHT_SM;
   const step = 4;
   const width = step * props.count - 2;
@@ -81,7 +87,7 @@ export function EffortGlyph(props: { count: number; filled: number; size?: Compo
             y={maxBar - barHeight}
             width={2}
             height={barHeight}
-            fill="currentColor"
+            fill={index < props.filled ? (props.tone ?? "currentColor") : "currentColor"}
             opacity={index < props.filled ? 1 : 0.4}
           />
         );

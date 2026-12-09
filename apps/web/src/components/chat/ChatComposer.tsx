@@ -137,6 +137,7 @@ import {
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
+import { nudgeEffortMark } from "./ComposerModelEffort";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
@@ -4054,6 +4055,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             expandedCursorAfterReplace: change.cursor,
           });
         }
+        nudgeEffortMark(composerFormRef.current?.closest('[data-slot="composer-shell"]'));
       },
       toggleModelPicker: () => {
         if (isComposerModelPickerOpen) {

@@ -111,15 +111,16 @@ export function describeComposerEffort(
     columnControls(visibility.selectDescriptors, visibility.booleanDescriptors).effort
       ?.descriptor ?? null;
   const ultrathink = visibility.ultrathinkPromptControlled && reasoning === primary;
-  const glyph =
-    reasoning?.type === "select"
-      ? resolveEffortGlyph(
-          reasoning,
-          ultrathink
-            ? "ultrathink"
-            : getDescriptorStringValue(reasoning, modelSelection, traits.reportedModelSelection),
-        )
-      : null;
+  const level =
+    reasoning?.type !== "select"
+      ? null
+      : ultrathink
+        ? "ultrathink"
+        : getDescriptorStringValue(reasoning, modelSelection, traits.reportedModelSelection);
+  const glyph = reasoning?.type === "select" ? resolveEffortGlyph(reasoning, level) : null;
+  const spectrum = level === "ultra" || level === "ultrathink";
+  const tone = level ? (EFFORT_TONES[level] ?? null) : null;
+  const toneStyle = tone ? { color: tone } : undefined;
   // Workflow levels such as Ultracode always show their name; the setting names every level.
   const word = glyph
     ? (glyph.special ?? (effortDisplay === "label" ? glyph.label : null))
@@ -157,12 +158,29 @@ export function describeComposerEffort(
           size === "sm" && "-ms-0.5",
         )}
       >
-        {word ? (
-          <span data-composer-control-label className="max-w-24 truncate">
-            {word}
+        {word || glyph ? (
+          <span data-effort-mark className="relative flex min-w-0 items-center">
+            {word ? (
+              <span
+                data-composer-control-label
+                className={cn("max-w-24 truncate", spectrum && SPECTRUM_TEXT)}
+                style={toneStyle}
+              >
+                {word}
+              </span>
+            ) : glyph ? (
+              <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} tone={tone} />
+            ) : null}
+            <span
+              aria-hidden="true"
+              data-effort-nudge
+              className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-md bg-popover px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap opacity-0 shadow-md/5 ring-1 ring-border"
+            >
+              <span className={cn(spectrum && SPECTRUM_TEXT)} style={toneStyle}>
+                {glyph?.label ?? word}
+              </span>
+            </span>
           </span>
-        ) : glyph ? (
-          <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} />
         ) : null}
         {fast ? <FastBolt ultra={display.speedLabel === "Ultrafast"} /> : null}
         {display.ultracode ? (
@@ -181,6 +199,38 @@ export function describeComposerEffort(
       </span>
     ),
   };
+}
+
+const SPECTRUM_TEXT = "effort-spectrum bg-clip-text text-transparent";
+
+/**
+ * Pops the trigger's level mark and names the new level above it. Shortcut steps change the
+ * level with the picker closed, so this is the only sign of which level they landed on.
+ */
+export function nudgeEffortMark(scope: ParentNode | null | undefined) {
+  const mark = Array.from(scope?.querySelectorAll<HTMLElement>("[data-effort-mark]") ?? []).find(
+    (element) =>
+      !element.closest("[inert]") && element.checkVisibility({ visibilityProperty: true }),
+  );
+  if (!mark) return;
+  for (const animation of mark.getAnimations({ subtree: true })) animation.cancel();
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!still) {
+    mark.animate([{ scale: 1 }, { scale: 1.3 }, { scale: 1 }], {
+      duration: 360,
+      easing: "cubic-bezier(0.34, 1.5, 0.64, 1)",
+    });
+  }
+  const lift = still ? "0px" : "3px";
+  mark.querySelector("[data-effort-nudge]")?.animate(
+    [
+      { opacity: 0, translate: `-50% ${lift}` },
+      { opacity: 1, translate: "-50% 0px", offset: 0.12 },
+      { opacity: 1, translate: "-50% 0px", offset: 0.75 },
+      { opacity: 0, translate: "-50% 0px" },
+    ],
+    { duration: 1300, easing: "ease-out" },
+  );
 }
 
 const BAND_ROW =
