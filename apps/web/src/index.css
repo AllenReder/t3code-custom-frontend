@@ -2681,17 +2681,16 @@ code {
 }
 
 /* A GlideThumb draws the chosen item's fill; the item's own would show under it mid-glide.
-   Unlayered, so these outrank the items' utility classes. */
-[data-glide] [data-glide-chosen] {
+   Unlayered, so these outrank the items' utility classes. Focus and drop-target states stay. */
+[data-glide-on] [data-glide-chosen]:not(:focus-visible) {
   background-color: transparent;
   background-image: none;
 }
-[data-glide] [data-glide-chosen]:not(:focus-visible) {
+[data-glide-on] [data-glide-chosen]:not(:focus-visible, [data-drop-target]) {
   box-shadow: none;
 }
-/* Under a thumb that marks the selection, a highlighted or hovered row only tints. */
-[data-glide]
-  [data-glide-item]:is([data-highlighted], :hover):not([data-glide-chosen], [data-disabled]) {
+/* Rows whose selection a thumb marks: hover and highlight only tint, the chosen row included. */
+[data-glide-item]:is([data-highlighted], :hover):not([data-disabled]) {
   background-color: color-mix(in oklab, var(--foreground) 4.5%, transparent);
 }
 

@@ -1808,6 +1808,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               aria-label={accessibility.label}
               aria-current={accessibility.current}
               data-glide-chosen={props.isActive || undefined}
+              data-drop-target={isFileDragOver || undefined}
               data-testid={
                 outline
                   ? "sidebar-row-outline"
@@ -2078,6 +2079,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={accessibility.label}
             aria-current={accessibility.current}
             data-glide-chosen={props.isActive || undefined}
+            data-drop-target={isFileDragOver || undefined}
             data-testid="sidebar-row-card"
             aria-busy={isRegeneratingTitle || undefined}
             className={rowSurfaceClassName}
