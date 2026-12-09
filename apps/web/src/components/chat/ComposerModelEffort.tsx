@@ -204,9 +204,63 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
 
 type TraitsSelection = ReturnType<typeof useTraitsSelection>;
 
+/** Level colors by id; a level outside this list stays neutral, and Ultra takes the spectrum. */
+const EFFORT_TONES: Readonly<Record<string, string>> = {
+  minimal: "var(--effort-low)",
+  low: "var(--effort-low)",
+  medium: "var(--effort-medium)",
+  high: "var(--effort-high)",
+  xhigh: "var(--effort-xhigh)",
+  max: "var(--effort-max)",
+};
+const SHORT_LEVEL_LABELS: Readonly<Record<string, string>> = {
+  minimal: "Min",
+  medium: "Med",
+  xhigh: "XHigh",
+};
+const LEVEL_BARS = 5;
+// Past this many levels the signal bars no longer fit beside each name.
+const MAX_LEVELS_WITH_BARS = 6;
+const OFF_LEVEL_IDS = new Set(["off", "none"]);
+
+/** Signal bars: as many filled as the level's rank, in its color when it is the selected one. */
+function LevelBars(props: { filled: number; tone: string | null; spectrum: boolean }) {
+  return (
+    <span aria-hidden="true" className="flex h-2.5 shrink-0 items-end gap-px">
+      {Array.from({ length: LEVEL_BARS }, (_, bar) => {
+        const filled = bar < props.filled;
+        return (
+          <span
+            key={bar}
+            className={cn(
+              "w-0.5 rounded-full",
+              filled
+                ? props.spectrum
+                  ? "effort-spectrum"
+                  : "bg-current"
+                : "bg-current opacity-25",
+            )}
+            style={{
+              height: `${40 + bar * 15}%`,
+              ...(filled && props.tone ? { backgroundColor: props.tone } : {}),
+              ...(filled && props.spectrum
+                ? {
+                    backgroundSize: `${LEVEL_BARS * 100}% 100%`,
+                    backgroundPosition: `${(bar / (LEVEL_BARS - 1)) * 100}% 0`,
+                  }
+                : {}),
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
 /**
- * The model's reasoning levels as one discrete slider. Left and Right step through them, Home and
- * End jump to the ends, and a typed letter finds a level by its name.
+ * The model's reasoning levels as a segmented track with a pill that slides between them. The pill
+ * follows a drag and snaps to the nearest level on release; a click jumps to a level. Left and Right
+ * step, Home and End jump to the ends, and a typed letter finds a level by its name.
  */
 function EffortSlider(props: {
   descriptor: SelectDescriptor;
@@ -216,22 +270,27 @@ function EffortSlider(props: {
   const gt = useGT();
   const messages = useMessages();
   const { descriptor, traits, locked } = props;
-  const trackRef = useRef<HTMLDivElement>(null);
   const choices = selectableProviderOptionChoices(descriptor);
   const value = traits.selectValue(descriptor);
   // An "Ultrathink:" prefix selects a level the slider does not offer.
   const index = choices.findIndex((choice) => choice.id === value);
   const current = choices[index];
-  const last = choices.length - 1;
-  const percent = index < 0 || last === 0 ? 0 : (index / last) * 100;
+  const count = choices.length;
+  const last = count - 1;
+  // A drag moves the pill continuously; the level changes when it is released.
+  const [dragPosition, setDragPosition] = useState<number | null>(null);
+  const pointerStart = useRef<number | null>(null);
+  const shown = dragPosition !== null ? Math.round(dragPosition) : index;
+  const startsAtOff = OFF_LEVEL_IDS.has(choices[0]?.id ?? "");
+  const withBars = count <= MAX_LEVELS_WITH_BARS;
   const pick = (next: number) => {
     const choice = choices[Math.min(last, Math.max(0, next))];
     if (choice && choice.id !== value) traits.changeSelect(descriptor, choice.id);
   };
-  const indexAt = (clientX: number) => {
-    const track = trackRef.current?.getBoundingClientRect();
-    if (!track || track.width === 0) return index;
-    return Math.round(Math.min(1, Math.max(0, (clientX - track.left) / track.width)) * last);
+  const positionAt = (element: HTMLElement, clientX: number) => {
+    const track = element.getBoundingClientRect();
+    const cell = (track.width - 4) / count;
+    return cell > 0 ? Math.min(last, Math.max(0, (clientX - track.left - 2) / cell - 0.5)) : 0;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (locked || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing)
@@ -253,7 +312,14 @@ function EffortSlider(props: {
     event.stopPropagation();
     pick(next);
   };
+  const endDrag = () => {
+    pointerStart.current = null;
+    if (dragPosition === null) return;
+    pick(Math.round(dragPosition));
+    setDragPosition(null);
+  };
   const valueLabel = current?.label ?? traits.currentLabel(descriptor) ?? "";
+  const pillPosition = dragPosition ?? index;
   return (
     <div className="px-2 pt-1 pb-1.5">
       <div className="flex h-7 items-center gap-2 text-sm">
@@ -283,47 +349,71 @@ function EffortSlider(props: {
           data-effort-row
           // Focus lands here after a model pick and on the effort shortcut.
           data-effort-level={locked ? undefined : valueLabel}
+          data-dragging={dragPosition !== null || undefined}
           className={cn(
-            "group/slider relative h-6 touch-none outline-none select-none",
-            locked ? "cursor-not-allowed opacity-64" : "cursor-pointer",
+            "group/slider relative grid h-8.5 touch-none rounded-full bg-foreground/[0.06] p-0.5 outline-none select-none",
+            locked
+              ? "cursor-not-allowed opacity-64"
+              : "cursor-pointer data-dragging:cursor-grabbing",
           )}
+          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
           onKeyDown={onKeyDown}
           onPointerDown={(event) => {
             if (locked || event.button !== 0) return;
             event.currentTarget.setPointerCapture(event.pointerId);
-            pick(indexAt(event.clientX));
+            pointerStart.current = event.clientX;
+            pick(Math.round(positionAt(event.currentTarget, event.clientX)));
           }}
           onPointerMove={(event) => {
-            if (event.currentTarget.hasPointerCapture(event.pointerId))
-              pick(indexAt(event.clientX));
+            const start = pointerStart.current;
+            if (start === null) return;
+            // A click that wobbles a pixel or two should not count as a drag.
+            if (dragPosition === null && Math.abs(event.clientX - start) < 3) return;
+            setDragPosition(positionAt(event.currentTarget, event.clientX));
           }}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
         >
-          {/* Inset by the thumb's radius, so the end levels sit inside the row. */}
-          <div ref={trackRef} className="absolute inset-x-2 top-1/2 h-1 -translate-y-1/2">
-            <div className="absolute inset-0 rounded-full bg-input" />
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-150 ease-out motion-reduce:transition-none"
-              style={{ width: `${percent}%` }}
+          {index >= 0 || dragPosition !== null ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-0.5 bottom-0.5 rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 transition-[left] duration-500 ease-spring group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset group-data-dragging/slider:transition-none motion-reduce:transition-none dark:bg-foreground/15 dark:ring-white/10"
+              style={{
+                left: `calc(2px + (100% - 4px) * ${pillPosition} / ${count})`,
+                width: `calc((100% - 4px) / ${count})`,
+              }}
             />
-            {choices.map((choice, stop) => (
+          ) : null}
+          {choices.map((choice, stop) => {
+            const selected = stop === shown;
+            const ultra = choice.id === "ultra";
+            return (
               <span
                 key={choice.id}
                 aria-hidden="true"
                 className={cn(
-                  "absolute top-1/2 size-1 -translate-1/2 rounded-full",
-                  stop <= index ? "bg-primary-foreground/70" : "bg-muted-foreground/40",
+                  "relative flex min-w-0 items-center justify-center gap-0.75 px-0.5 text-xs transition-colors",
+                  selected ? "font-semibold text-foreground" : "text-muted-foreground",
                 )}
-                style={{ left: `${(stop / last) * 100}%` }}
-              />
-            ))}
-            {index >= 0 ? (
-              <span
-                aria-hidden="true"
-                className="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border border-black/10 bg-background shadow-sm transition-[left] duration-150 ease-out group-focus-visible/slider:border-2 group-focus-visible/slider:border-ring motion-reduce:transition-none dark:border-white/20 dark:group-focus-visible/slider:border-ring"
-                style={{ left: `${percent}%` }}
-              />
-            ) : null}
-          </div>
+              >
+                {withBars ? (
+                  <LevelBars
+                    filled={Math.min(LEVEL_BARS, startsAtOff ? stop : stop + 1)}
+                    tone={selected && !ultra ? (EFFORT_TONES[choice.id] ?? null) : null}
+                    spectrum={selected && ultra}
+                  />
+                ) : null}
+                <span
+                  className={cn(
+                    "truncate",
+                    selected && ultra && "effort-spectrum bg-clip-text text-transparent",
+                  )}
+                >
+                  {SHORT_LEVEL_LABELS[choice.id] ?? choice.label}
+                </span>
+              </span>
+            );
+          })}
         </div>
       ) : null}
     </div>
