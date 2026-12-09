@@ -176,9 +176,12 @@ export function describeComposerEffort(
               data-effort-nudge
               className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-md bg-popover px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap opacity-0 shadow-md/5 ring-1 ring-border"
             >
-              <span className={cn(spectrum && SPECTRUM_TEXT)} style={toneStyle}>
-                {glyph?.label ?? word}
-              </span>
+              {/* Drawn from an attribute so the resting chip carries no hidden text. */}
+              <span
+                data-label={glyph?.label ?? word}
+                className={cn("after:content-[attr(data-label)]", spectrum && SPECTRUM_TEXT)}
+                style={toneStyle}
+              />
             </span>
           </span>
         ) : null}
