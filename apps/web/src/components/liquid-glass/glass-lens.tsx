@@ -413,7 +413,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           reflection: {
             height: tall,
             paint: (around, reach) => {
-              drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
+              // t3code: the body of the document the lens is in, a pop-out's own in a pop-out.
+              drawAround(around, root.ownerDocument.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
                 skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
                 onStale: () => {
                   view.dirty = true

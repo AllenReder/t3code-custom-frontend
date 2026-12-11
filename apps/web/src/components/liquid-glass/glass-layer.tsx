@@ -562,6 +562,9 @@ export function GlassLayer({
     const ctx = canvas?.getContext('2d')
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
+    // t3code: the document and window the host is in, which are a pop-out's own, not this page's.
+    const doc = host.ownerDocument
+    const win = doc.defaultView ?? window
 
     const clear = material === 'clear'
     let w = 0
@@ -1000,7 +1003,7 @@ export function GlassLayer({
             paint: (around, reach) => {
               const r = host.getBoundingClientRect()
               const box = { left: r.left + (r.width - w) / 2 - padX, top: r.top + (r.height - h) / 2 - padTop, width: w + 2 * padX + spare, height: h + padTop + padBottom }
-              drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach, {
+              drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? doc.body, box, reach, {
                 skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
                 onStale: dirty,
               })
@@ -1015,18 +1018,18 @@ export function GlassLayer({
                   page.fill = fill
                   back.fillStyle = fill
                   back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
-                  const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
+                  const root = (backdrop ? host.closest(backdrop) : null) ?? doc.body
                   const r = host.getBoundingClientRect()
                   const lx = r.left + (r.width - w) / 2
                   const ly = r.top + (r.height - h) / 2
                   const target = back.canvas
-                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}`
+                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(win.scrollX)}:${Math.round(win.scrollY)}`
                   const now = performance.now()
                   if (!page.ctx) page.ctx = page.canvas.getContext('2d')
                   const region = { left: lx - padX, top: ly - padTop, right: lx + w + padX, bottom: ly + h + padBottom }
                   // How far the glass has gone over the page since the picture was taken.
-                  const dx = lx - page.lx + scrollX - page.sx
-                  const dy = ly - page.ly + scrollY - page.sy
+                  const dx = lx - page.lx + win.scrollX - page.sx
+                  const dy = ly - page.ly + win.scrollY - page.sy
                   // Scrolling with the page, the glass keeps the same page behind it: the picture it has
                   // is still right. Not when something in it moves by itself, or is pinned to the
                   // viewport (a sticky header) and is in what the glass reads: in the page as it is
@@ -1039,7 +1042,7 @@ export function GlassLayer({
                     return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom
                   })
                   const still =
-                    scrollX === page.sx && scrollY === page.sy
+                    win.scrollX === page.sx && win.scrollY === page.sy
                       ? touching.every((el) => page.painted.includes(el))
                       : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom)
                   const rides = !live && still && page.size === `${target.width}:${target.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05
@@ -1087,8 +1090,8 @@ export function GlassLayer({
                     page.size = `${target.width}:${target.height}`
                     page.lx = lx
                     page.ly = ly
-                    page.sx = scrollX
-                    page.sy = scrollY
+                    page.sx = win.scrollX
+                    page.sy = win.scrollY
                     const rx = live ? 0 : roomX
                     const ry = live ? 0 : roomY
                     const ex = Math.round(rx * at.a)
@@ -1291,7 +1294,7 @@ export function GlassLayer({
       view.repaint = true
       engine.wake()
     }
-    if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
+    if (clear) win.addEventListener('scroll', onScroll, { passive: true, capture: true })
     engine.add(view)
 
     return () => {
@@ -1302,7 +1305,7 @@ export function GlassLayer({
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
       mo.disconnect()
-      removeEventListener('scroll', onScroll, { capture: true })
+      win.removeEventListener('scroll', onScroll, { capture: true })
       target.removeEventListener('pointerdown', onDown)
       target.removeEventListener('pointerup', onUp)
       target.removeEventListener('pointercancel', onUp)

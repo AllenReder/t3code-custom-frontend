@@ -3,6 +3,7 @@ import "~/index.css";
 import { expect, it, vi } from "vite-plus/test";
 
 import { fakeTimers, render } from "../../test/render";
+import { drawDom } from "../components/liquid-glass/dom-snapshot";
 import { AppWallpaper } from "./AppWallpaper";
 import {
   importWallpaperImage,
@@ -48,6 +49,25 @@ it("paints a color on a fixed element that takes no pointer events", async () =>
   expect(element.getAttribute("aria-hidden")).toBe("true");
   // The panes' translucent look is CSS keyed on this attribute.
   expect(document.documentElement.hasAttribute("data-has-wallpaper")).toBe(true);
+});
+
+// Clear glass refracts the kit's picture of the page, which must hold the wallpaper under the panes.
+it("sits under the panes in the picture glass takes of the page", async () => {
+  setup({ _tag: "Color", color: "#336699" });
+  // router: false, because neither the wallpaper nor the pane reads a route.
+  await using _screen = await render(
+    <>
+      <AppWallpaper />
+      <div data-testid="pane" style={{ height: 40, backgroundColor: "rgba(255, 255, 255, 0.5)" }} />
+    </>,
+    { router: false },
+  );
+  const pane = document.querySelector("[data-testid=pane]")!.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  drawDom(ctx, document.body, { origin: pane, region: pane });
+  const [red, , blue] = ctx.getImageData(20, 20, 1, 1).data;
+  // Half white over #336699, not the bare wallpaper (51, 102, 153).
+  expect([red, blue]).toEqual([expect.closeTo(153, -0.5), expect.closeTo(204, -0.5)]);
 });
 
 it("paints a stored image under a dim layer, and deletes the image when the setting moves on", async () => {

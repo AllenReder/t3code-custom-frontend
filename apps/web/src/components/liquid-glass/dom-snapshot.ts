@@ -205,8 +205,10 @@ function drawSvg(ctx: CanvasRenderingContext2D, svg: SVGSVGElement, color: strin
     const clone = svg.cloneNode(true) as SVGSVGElement
     const originals = [svg, ...svg.querySelectorAll('*')]
     const clones = [clone, ...clone.querySelectorAll('*')]
+    // t3code: the window the icon is in, which is another window's in a pop-out.
+    const view = svg.ownerDocument.defaultView ?? window
     originals.forEach((original, i) => {
-      const style = getComputedStyle(original)
+      const style = view.getComputedStyle(original)
       const target = clones[i] as SVGElement
       target.removeAttribute('class')
       target.style.fill = style.fill
@@ -732,7 +734,7 @@ export type DomSnapshotOptions = {
 /**
  * Paints `root` and everything inside it into `ctx`. The context must already be
  * scaled so that one unit is one CSS px. Boxes that clip their overflow clip their
- * children; fixed and sticky elements are painted last, on top.
+ * children; fixed and sticky elements are painted last, on top (t3code: unless their z-index is negative).
  */
 /** A computed `clip-path` of the `inset()` or `path()` kind as a canvas path; anything else is not clipped. */
 function clipShape(value: string, box: Box): Path2D | null {
@@ -782,16 +784,26 @@ function localeOf(lang: string) {
 }
 
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
-  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options
+  // t3code: the document and window `root` is in, which are a pop-out's own, not this page's.
+  const doc = root.ownerDocument
+  const win = doc.defaultView ?? window
+  const { origin, region, pinnedIn, skip, onStale, cacheKey = doc.documentElement.className, found } = options
   const originX = origin.left
   const originY = origin.top
   const deferred: { element: Element; opacity: number }[] = []
   const intersects = (rect: DOMRect) =>
     !region || (rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom)
-  const lang = localeOf(document.documentElement.lang)
-  const range = document.createRange()
+  const lang = localeOf(doc.documentElement.lang)
+  const range = doc.createRange()
 
-  const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
+  // t3code: one test for the pinned elements painted in place (below) and those painted last.
+  const reachesPinned = (element: Element) => {
+    if (!pinnedIn) return true
+    const rect = element.getBoundingClientRect()
+    return rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom
+  }
+
+  const walk = (element: Element, parentOpacity: number, isDeferred = false, style = win.getComputedStyle(element), measured?: DOMRect) => {
     if (skip?.(element)) return
     // (Each of these is read once: a computed value is worked out again on every read.)
     const display = style.display
@@ -800,9 +812,15 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     if (opacity < 0.01) return
     const position = isDeferred || element === root ? '' : style.position
     if (position === 'fixed' || position === 'sticky') {
-      deferred.push({ element, opacity: parentOpacity })
       found?.pinned.push(element)
-      return
+      // t3code: a negative z-index puts it under the content around it (the fixed wallpaper at z -10 sits under the panes), so it is painted here, in its layer, not on top at the end.
+      if (parseInt(style.zIndex, 10) < 0) {
+        if (!reachesPinned(element)) return
+        isDeferred = true
+      } else {
+        deferred.push({ element, opacity: parentOpacity })
+        return
+      }
     }
     const drawChildren = () => {
       const inFlexOrGrid = /flex|grid/.test(display)
@@ -817,7 +835,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           children.push({ node, childStyle: null, layer: 1, z: 0 })
           continue
         }
-        const childStyle = getComputedStyle(node)
+        const childStyle = win.getComputedStyle(node)
         // Most siblings on the way down to the region lie outside it, and nothing of such a box is
         // painted (see `walk`): it is left out here, before its place among its siblings is worked
         // out, which takes most of what is read of an element. Kept whatever its box: an element
@@ -907,7 +925,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         bounds.h = Math.min(box.y + box.h, region.bottom - originY) - bounds.y
       }
       // A fixed background is laid out in the viewport, whatever the element's box.
-      const area: Box = style.backgroundAttachment.includes('fixed') ? { x: -originX, y: -originY, w: innerWidth, h: innerHeight } : box
+      const area: Box = style.backgroundAttachment.includes('fixed') ? { x: -originX, y: -originY, w: win.innerWidth, h: win.innerHeight } : box
       ctx.save()
       ctx.beginPath()
       ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
@@ -976,7 +994,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, rounded(), style)
       return
     }
-    const clips = element !== root && style.overflow !== 'visible' && element !== document.body && element !== document.documentElement
+    const clips = element !== root && style.overflow !== 'visible' && element !== doc.body && element !== doc.documentElement
     if (clips) {
       ctx.save()
       ctx.beginPath()
@@ -988,10 +1006,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   }
   walk(root, 1)
   for (let i = 0; i < deferred.length; i++) {
-    if (pinnedIn) {
-      const rect = deferred[i].element.getBoundingClientRect()
-      if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue
-    }
+    if (!reachesPinned(deferred[i].element)) continue
     walk(deferred[i].element, deferred[i].opacity, true)
   }
   ctx.globalAlpha = 1
