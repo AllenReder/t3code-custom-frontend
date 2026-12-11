@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+
+import { refreshGlassBehind } from "~/components/liquid-glass-adapters/glassRefresh";
 import { useWallpaper, wallpaperStyle } from "./wallpaper";
 import { useWallpaperImageUrl } from "./useWallpaperImageUrl";
 
@@ -9,6 +12,15 @@ export function AppWallpaper() {
   const wallpaper = useWallpaper();
   const imageUrl = useWallpaperImageUrl(wallpaper._tag === "Image" ? wallpaper.imageId : null);
   const style = wallpaperStyle(wallpaper, imageUrl);
+  const paintKey = JSON.stringify(style);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Glass keeps a picture of what is behind it; a new background has to reach that picture once it has painted.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => refreshGlassBehind());
+    return () => cancelAnimationFrame(frame);
+  }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new background, whatever it is, has to reach every glass.
+    paintKey,
+  ]);
   if (style === null) return null;
   return (
     <div
