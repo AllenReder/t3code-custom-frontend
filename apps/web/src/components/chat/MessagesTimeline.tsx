@@ -1631,7 +1631,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
         <div
           ref={observeLaneWidth}
           // An HTML preview can run wider than this lane, which stays the chat column's width.
-          className={cn("chat-content-lane", item.kind !== "html-render" && "overflow-x-clip")}
+          // A user bubble's lift shadow paints past the lane's edge.
+          className={cn(
+            "chat-content-lane",
+            item.kind !== "html-render" &&
+              !(item.kind === "message" && item.message.role === "user") &&
+              "overflow-x-clip",
+          )}
           data-timeline-root="true"
         >
           <AudioPreviewUnmountContext value={onAudioUnmount}>

@@ -1,6 +1,7 @@
 /* Clerk injects its component styles into the clerk layer (clerkAppearance.cssLayerName). */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+@import "./my-frontend.css";
 
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
 @property --resizable-width {
@@ -2686,14 +2687,8 @@ code {
   background-color: transparent;
   background-image: none;
 }
-/* A theme may lift the chosen row with its own important shadow; the thumb borrows that shadow
-   (GlideThumb.tsx), so the row drops it. Repeated attributes outrank such theme selectors. */
-[data-glide-on]
-  [data-glide-chosen][data-glide-chosen][data-glide-chosen]:not(
-    :focus-visible,
-    [data-drop-target]
-  ) {
-  box-shadow: none !important;
+[data-glide-on] [data-glide-chosen]:not(:focus-visible, [data-drop-target]) {
+  box-shadow: none;
 }
 /* Rows whose selection a thumb marks: hover and highlight only tint, the chosen row included. */
 [data-glide-item]:is([data-highlighted], :hover):not([data-disabled]) {

@@ -1,0 +1,111 @@
+/* my-frontend: lifted surfaces and the stock look's dark palette. Kept in its own file so a
+   rebase onto a new upstream tag rarely touches it. */
+
+@theme inline {
+  --radius-composer: 1.5rem;
+  /* Inside the composer card's 1px frame. */
+  --radius-composer-inner: calc(1.5rem - 1px);
+  --shadow-lift: var(--lift-shadow);
+  --shadow-lift-row: var(--lift-row-shadow);
+}
+
+/* The composer, details card, user bubbles (shadow-lift) and the sidebar's chosen row (shadow-lift-row). */
+:root {
+  --lift-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 6%);
+  --lift-row-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 2px 8px rgb(0 0 0 / 6%);
+
+  @variant dark {
+    --lift-shadow:
+      0 1px 2px rgb(0 0 0 / 18%), 0 4px 12px rgb(0 0 0 / 16%), 0 10px 28px rgb(0 0 0 / 14%);
+    --lift-row-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 2px 5px rgb(0 0 0 / 8%);
+  }
+}
+
+/* Legend List gives each timeline row inline `contain: paint`, which would cut a user bubble's
+   lift shadow at the row's edge. A clip margin keeps the containment and lets the shadow show. */
+.messages-timeline-scroll .legend-list-content-container > div > div {
+  overflow-clip-margin: 2.5rem;
+}
+
+/* `:not([data-theme-id])` keeps these above the stock tokens whatever their order, and lets a
+   chosen theme win. */
+:root:not([data-theme-id]) {
+  @variant dark {
+    /* Graphite greys in place of true black: the chrome sits a step below the canvas, and
+       cards, popovers and the composer a step above it. */
+    --background: #1f1f1f;
+    --app-chrome-background: #181818;
+    --toolbar-border: #2b2b2b;
+    --toolbar-control: #313131;
+    --toolbar-control-hover: #3c3c3c;
+    --surface-raised: #252526;
+    --foreground: #f5f5f5;
+    --card: #252526;
+    --card-foreground: #f5f5f5;
+    --popover: #252526;
+    --popover-foreground: #f5f5f5;
+    --secondary-foreground: #f5f5f5;
+    --muted-foreground: #a1a1a1;
+    --accent: rgb(255 255 255 / 4%);
+    --accent-foreground: #f5f5f5;
+    --message-surface: #2d2d2d;
+    --message-action-hover: #2f60d9;
+    --border: #2b2b2b;
+    --input: #3c3c3c;
+    --sidebar: #181818;
+    --sidebar-control-surface: #252526;
+    --sidebar-row-hover: #2a2d2e;
+    --sidebar-row-active: #37373d;
+    --sidebar-row-selected: #37373d;
+    --sidebar-stage-fade: #181818;
+    --code-background: #181818;
+    --terminal-background: #181818;
+    --terminal-selection-background: #264f78;
+  }
+}
+
+:root:not([data-theme-id]) [data-app-sidebar] {
+  @variant dark {
+    --background: #181818;
+    --card: #181818;
+    --accent: #2a2d2e;
+    --muted: #252526;
+    --border: #2b2b2b;
+    --input: #3c3c3c;
+    --sidebar-row-hover: #2a2d2e;
+    --sidebar-row-active: #37373d;
+    --sidebar-row-selected: #37373d;
+  }
+}
+
+/* index.css gives these their themed look only under `html[data-theme-id]`; the stock theme
+   keeps it here. Header actions are filled controls, chat code blocks sit on the code tokens. */
+:root:not([data-theme-id]) {
+  &
+    [data-chat-header]
+    :is([data-slot="button"], [data-slot="menu-trigger"], [data-toolbar-control]) {
+    --control-icon-color: var(--contrast-toolbar-control-foreground);
+    background-color: var(--toolbar-control);
+    border-color: var(--contrast-toolbar-border);
+    color: var(--contrast-toolbar-control-foreground);
+
+    &:hover,
+    &[data-pressed] {
+      background-color: var(--toolbar-control-hover);
+    }
+  }
+
+  & [data-chat-header] [data-slot="separator"] {
+    background-color: var(--contrast-toolbar-border);
+  }
+
+  & :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock {
+    background-color: var(--code-background);
+    border-color: var(--contrast-border);
+    color: var(--code-foreground);
+  }
+
+  & :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock pre {
+    background-color: transparent;
+  }
+}

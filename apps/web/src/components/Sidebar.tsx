@@ -3719,7 +3719,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <GlideThumb
                     chosenKey={routeRowKey}
                     disabled={dragState !== null}
-                    className="rounded-md bg-sidebar-row-active shadow-xs/5 light:ring-1 light:ring-sidebar-border/70 light:ring-inset"
+                    className="rounded-md bg-sidebar-row-active shadow-lift-row light:ring-1 light:ring-sidebar-border/70 light:ring-inset"
                   />
                   <ul
                     ref={attachTreeRef}

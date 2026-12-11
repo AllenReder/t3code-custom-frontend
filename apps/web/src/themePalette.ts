@@ -482,11 +482,76 @@ function legacyThemeMode(theme: ThemePreference): ThemeAppearance | null {
   return theme === LEGACY_T3_CHAT_DARK_THEME_ID ? "dark" : null;
 }
 
+// my-frontend: the graphite dark palette index.css paints (my-frontend.css), for previews and solves.
+const MY_FRONTEND_DARK_COLORS: Partial<ThemeColors> = {
+  searchMatchBackground: "#8c6c1f",
+  searchMatchForeground: "#f5f5f5",
+  searchMatchActiveBackground: "#eea52b",
+  searchMatchActiveForeground: "#21180a",
+  canvas: "#1f1f1f",
+  chrome: "#181818",
+  toolbar: "#1f1f1f",
+  toolbarForeground: "#f5f5f5",
+  toolbarBorder: "#2b2b2b",
+  toolbarControl: "#313131",
+  toolbarControlForeground: "#f5f5f5",
+  toolbarControlHover: "#3c3c3c",
+  surface: "#252526",
+  surfaceRaised: "#252526",
+  surfaceOverlay: "#252526",
+  text: "#f5f5f5",
+  textMuted: "#a1a1a1",
+  border: "#2b2b2b",
+  input: "#3c3c3c",
+  focus: "#346bf1",
+  accent: "#346bf1",
+  accentForeground: "#ffffff",
+  secondary: "#ffffff08",
+  secondaryForeground: "#f5f5f5",
+  muted: "#ffffff08",
+  mutedForeground: "#a1a1a1",
+  placeholder: "#a1a1a1",
+  secondaryLabel: "#a1a1a1",
+  iconMuted: "#a1a1a1",
+  error: "#fb414a",
+  errorForeground: "#ff6467",
+  errorSurface: "#fb414a29",
+  warning: "#fe9a00",
+  warningForeground: "#ffb900",
+  warningSurface: "#fe9a0029",
+  update: "#346bf1",
+  updateForeground: "#51a2ff",
+  updateSurface: "#121b34",
+  accentSurface: "#ffffff0a",
+  accentSurfaceForeground: "#f5f5f5",
+  messageSurface: "#2d2d2d",
+  messageForeground: "#f5f5f5",
+  messageAction: "#346bf1",
+  messageActionForeground: "#ffffff",
+  messageActionHover: "#2f60d9",
+  codeBackground: "#181818",
+  codeForeground: "#f5f5f5",
+  sidebar: "#181818",
+  sidebarForeground: "#f1f3f7",
+  sidebarMutedForeground: "#a3a3a3",
+  sidebarControlSurface: "#252526",
+  sidebarRowHover: "#2a2d2e",
+  sidebarRowActive: "#37373d",
+  sidebarRowSelected: "#37373d",
+  sidebarBorder: "#2b2b2b",
+  terminalBackground: "#181818",
+  terminalForeground: "#f5f5f5",
+  terminalCursor: "#b4cbff",
+  terminalSelection: "#264f78",
+  terminalScrollbar: "#222222",
+  terminalScrollbarHover: "#363636",
+};
+
 export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors {
   if (appearance === "dark") {
     return (standardDarkThemeColors ??= decodeThemeColors({
       ...T3_CODE_DARK_THEME_COLORS,
-      canvas: "#000000",
+      ...MY_FRONTEND_DARK_COLORS,
     }));
   }
   return (standardLightThemeColors ??= decodeThemeColors(T3_CODE_LIGHT_THEME_COLORS));
@@ -495,7 +560,7 @@ export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors
 // index.css paints the light bubble a step darker than the shared palette mobile uses.
 const STANDARD_WEB_PAINTED_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
   light: { messageSurface: "#ebebed" },
-  dark: { canvas: "#000000", messageSurface: "#1e1e1e" },
+  dark: {},
 };
 
 /** The standard theme as index.css paints it, for solves that measure the page. */
