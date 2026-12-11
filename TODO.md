@@ -43,12 +43,14 @@
 
 ## 待定问题（由对应阶段的测量回答）
 
-- [ ] Q1 每个 button 都挂 GlassLayer 会不会超预算？busiest 页面上可能有几百个按钮。由 LG-5 的性能门回答。超了的话，ghost 和 icon 按钮用 kit 首帧前的 CSS 外观，不挂 WebGL。
+- [x] Q1 每个 button 都挂 GlassLayer 会不会超预算？busiest 页面上可能有几百个按钮。由 LG-5 的性能门回答。超了的话，ghost 和 icon 按钮用 kit 首帧前的 CSS 外观，不挂 WebGL。
+  - 回答（LG-5，软件 GL 实测）：会超。300 个 ghost 一直挂着就是 600 个 canvas；画出来的按钮每个约 25 到 35ms，悬停时 kit 的聚合计算会量所有附近已画的按钮（30 个时一次悬停 220ms）。所以实色变体（default、destructive、secondary 等）随按钮挂载，ghost 和 outline 只在第一次悬停、按下或键盘聚焦时才挂，ghost 离开 900ms 后释放。开发版聊天页静止时只有 3 个玻璃宿主。真 GPU 上的数字还没测
 - [ ] Q2 Composer、标题栏这类悬浮在时间线上的玻璃，用 `clear` 还是 `tinted`？`clear` 在内部容器滚动时约每 120ms 重拍一次背后的 DOM（`glass-layer.tsx` 1072 到 1080 行）。由 LG-3 的滚动探针回答。
 - [ ] Q3 GlassPopup 的触发方式是松手才展开（按住时按钮先被拉动），Base UI Menu 是按下就打开，并支持按住拖到菜单项上松手选择。两者冲突时取哪个？LG-4 实测后决定，属于交互变化，需要用户看过。
 - [ ] Q4 GlassToast 每次出现会让整页"向它倾斜"，需要拍整页快照。t3code 的 toast 很频繁（227 个文件引用）。由 LG-9 的性能门回答，超了就只保留升起动画。
 - [ ] Q5 右键菜单（`contextMenuFallback.ts`）没有锚点按钮，GlassPopup 的 grow 和 morph 都需要锚点。LG-4 决定是从指针位置生长，还是只用玻璃面板淡入。
-- [ ] Q6 大面板用透明玻璃（D8），时间线在面板里滚动时，kit 会把这次滚动当成玻璃后面有变化，约每 120ms 重拍一次背景，并上传一张面板大小的纹理（`glass-layer.tsx` 的 `onScroll`）。由 LG-3 的滚动探针回答。超预算时按顺序试两个办法：先给 kit 打补丁，让 `onScroll` 忽略宿主内部的滚动容器，补丁记进 LG-0 的补丁清单；不行再让大面板退回 kit 的 CSS 外观。
+- [x] Q6 大面板用透明玻璃（D8），时间线在面板里滚动时，kit 会把这次滚动当成玻璃后面有变化，约每 120ms 重拍一次背景，并上传一张面板大小的纹理（`glass-layer.tsx` 的 `onScroll`）。由 LG-3 的滚动探针回答。超预算时按顺序试两个办法：先给 kit 打补丁，让 `onScroll` 忽略宿主内部的滚动容器，补丁记进 LG-0 的补丁清单；不行再让大面板退回 kit 的 CSS 外观。
+  - 回答（LG-3）：真 GPU（M5 Pro，Metal）上不超预算。1000×800 的玻璃里滚 3 秒，不打补丁是 181 帧、p95 17ms、重拍 23 次、没有超过 50ms 的长任务；打补丁后重拍 0 次。补丁还是留着，因为软件渲染下它是 7fps 和 60fps 的差别。纹理内存：DPR 1 时一块约 3.3MB 画布加 4.4MB 纹理，DPR 2 推算三块面板合计 80 到 90MB（推断，没实测）
 
 ## 尺寸表（📐 检查点填写）
 
@@ -62,7 +64,7 @@
 | 分段控件             | 轨道 28、圆角 8、内缩 2，选项 24；侧栏线程卡片 78 高，胶囊铺满、圆角 6 | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |                    |
 | 开关                 | 开关 30×18（sm 26×16，窄屏 38×22），复选框和单选 16，档位滑块轨道 34   | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |                    |
 | 输入框               | 侧栏和设置搜索框 26 到 28                                              | sm 32，md 40，lg 48                     | S7（LG-9）     |                    |
-| 面板布局             | 侧栏贴边，内容区直角铺满                                               | 卡片默认圆角 28                         | S1（LG-3）     |                    |
+| 面板布局             | 侧栏贴边，内容区直角铺满，标题栏 52                                    | 卡片默认圆角 28                         | S1（LG-3）     |                    |
 | 对话框和警告框       | 圆角 rounded-2xl                                                       | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |                    |
 | toast、tooltip、徽章 | 到检查点时量                                                           | 到检查点时量                            | S7（LG-9）     |                    |
 | Composer 和悬浮控件  | Composer 圆角 24                                                       | 到检查点时量                            | S8（LG-10）    |                    |
@@ -125,6 +127,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 每个 kit 文件第一行加 `// @ts-nocheck`。仓库的 `noUncheckedIndexedAccess` 和 `exactOptionalPropertyTypes` 下 kit 报 230 个错，只开 `strict` 时是 0 个（原型目录 `tsconfig.kit.json` 对比 `tsconfig.kit-relaxed.json`）
   - `engine.ts` 的 `getGlassEngine()`：`<html data-glass-disabled>` 时返回 `null`，玻璃退回 kit 的 CSS 外观（LG-1，D7）
   - `controls/glass/runtime.ts` 的 `getGlassRuntime()`：同一条件下在缓存之前 reject，失败结果不会被缓存（LG-1）
+  - `glass-layer.tsx` 的 `onScroll`：宿主自己内部的滚动不再让它重拍背后的画面（LG-3，Q6）
+  - `glass-layer.tsx` 的 `GLASS_CSS`：去掉 `@layer components{:where([data-glass-host])…}`，同一条规则挪进 `index.css` 的 components 层。React 把 kit 的 `<style precedence>` 放在 `<head>` 最前面，kit 声明的 layer 就成了页面的第一个 layer，排在 base 前面，第一个玻璃按钮挂上时聊天列的 `margin-inline:auto` 失效（LG-5）
+  - `glass-layer.tsx` 挂载时：如果宿主已经在指针下面，一开始就算悬停。按需挂载的按钮否则第一次悬停不会鼓起（LG-5）
   - 不是对 kit 文件的改动，但相关：`apps/web/vite.config.ts` 让 React Compiler 跳过 `components/liquid-glass/`。kit 自己管理 ref 和 rAF，编译后会插入 18 处缓存调用，排除后是 0 处（LG-1）
 - [x] 结果：应用外观不变，kit 能在 web 包里编译。commit `d086be4d80`
 - [x] 验证
@@ -196,23 +201,31 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-3 面板玻璃化和材质令牌
 
-- [ ] 依赖：LG-1、LG-2
-- [ ] 文件：`index.css`，`my-frontend.css`，`components/ui/sidebar.tsx`，`components/AppSidebarLayout.tsx`，`components/ChatView.tsx`（标题栏、工作区和对话区容器的底色），`components/preview/PreviewPanelShell.tsx`，`components/DiffPanelShell.tsx`
-- [ ] 改动：先减后加。
-  - 先减：去掉侧栏容器、标题栏（`ChatView.tsx:3975`）、工作区（`:3949`）、对话区（`:4063`）、右侧面板（`PreviewPanelShell.tsx:191`）和 diff 面板（`DiffPanelShell.tsx:31`）的不透明底色
-  - 再加：侧栏、主内容面板、右侧面板改成 GlassCard 透明玻璃，用 kit 默认参数（D8），叠在根背景上
-  - `surface-glass`、`dropdown-glass`、`dialog-glass`、`alert-glass`、`dialog-backdrop` 改成 kit 的参数。它们是 kit 首帧之前和 `data-glass-off` 下的外观，所以必须和 kit 的 CSS 外观一致
-  - 侧栏行的悬停和选中改成玻璃高光
-- [ ] 📐 S1 面板布局：侧栏和内容面板之间的间距、面板离窗口边缘的距离、面板圆角、标题栏高度。截图配对照页的 GlassCard，通知用户
-- [ ] 结果：没有设背景时，看起来接近现在（玻璃叠在纯色上）；设了背景后，三个面板都透出背景，效果和文档演示的 GlassCard 一样。
+- [x] 依赖：LG-1、LG-2
+- [x] 文件：新增 `liquid-glass-adapters/GlassPane.tsx`（包一层 GlassCard，tint 和 blur 走 `glassTuning("panel")`），`ui/sidebar.tsx`，`AppSidebarLayout.tsx`，`ThreadRouteView.tsx`，`ChatView.tsx`（14 行），`PreviewPanelShell.tsx`，`DiffPanelShell.tsx`，`ThreadTerminalDrawer.tsx`，8 个页面外层容器，`index.css`，`my-frontend.css`，`test/browserSetup.ts`，`knip.jsonc`。commit `fdd04f37de`，测试修正 `6cfdea951e`，换背景后玻璃立即刷新 `12a3bb124b`
+- [x] 改动：先减后加。
+  - 先减：侧栏容器的 `border-r` 和 `bg-sidebar surface-grain`、`SidebarInset` 的 `bg-background surface-grain`、聊天标题栏、工作区、对话区、右侧面板和 diff 面板（inline、embedded）的不透明底色，以及 8 个页面外层的 `bg-background`
+  - 再加：侧栏、主内容、右侧面板换成 GlassPane。聊天路由里聊天列和右侧面板各是一块玻璃，中间隔 `--pane-gap`。面板嵌在面板里（PR 页、Issues 页的内联右侧面板）退化成普通 div
+  - `surface-glass`、`dropdown-glass`、`dialog-glass`、`alert-glass` 改成 kit 的 CSS 外观（60% tint，白色，深色 `#282828`；模糊 10.25px；饱和度 1.5）。Glass opacity 设置仍然生效，80% 对应 kit 的 60%。`dialog-backdrop` 改成 30% 黑，去掉模糊
+  - 侧栏行高亮：只做了一半。stock 浅色和 graphite 深色的行悬停、选中改成半透明叠色。真正的玻璃高亮由 LG-6 的 GlideThumb 和 LG-4 的菜单项做
+  - 测试：`test/browserSetup.ts` 给所有浏览器测试加 `data-glass-disabled`，因为测试浏览器用软件 WebGL，面板大小的玻璃每帧约 150ms。测玻璃本身的测试自己打开、结束时恢复原状态
+  - 换背景后的刷新：透明玻璃只在被唤醒时重拍背后的画面，换背景后侧栏一直显示旧背景。`AppWallpaper` 在新背景画出后用 kit 的 `glass-measure` 唤醒所有玻璃宿主（`liquid-glass-adapters/glassRefresh.ts`）。开发版实测换色后两块面板立即跟着变
+- [ ] 📐 S1 面板布局：侧栏和内容面板之间的间距、面板离窗口边缘的距离、面板圆角、标题栏高度。已通知用户，等回复。四个值是 `index.css` `:root` 里的 `--pane-gap`、`--pane-inset`、`--pane-radius`、`--pane-header-height`，默认是今天的贴边直角 52。截图在参考目录 `shots/S1/`（开发版实机，深色，网格渐变壁纸）
+  - A 今天：0、0、0、52
+  - B 浮起：间距 8、边距 8、圆角 16、52
+  - C kit 卡片：间距 12、边距 12、圆角 28、52
+- [x] 结果：设了背景后，三个面板都透出背景（开发版实测纯色和图片两种）。没有设背景时玻璃叠在 `--app-chrome-background` 上
 - [ ] 验证
-  - [ ] 单元：`vp run typecheck`
-  - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-off`。每张都分别在无背景、纯色、图片三种背景下截
+  - [x] 单元：`vp run typecheck` 通过。Sidebar、preview、RightPanelTabs、AppSidebarLayout、ChatView 的浏览器测试通过。`ChatView.modelPick` 和 `ChatView.handoffCompaction` 在基础代码上同样超时失败，不是这次引入的
+  - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-disabled`。每张都分别在无背景、纯色、图片三种背景下截。目前只截了聊天页深色的纯色和图片，其余等 S1 定下后补
   - [ ] 可读性：长回复、代码块、diff 在浅色和深色图片背景上都要能看清。看不清的地方记下来，交给 LG-12 的设置项或用户决定，不在这里私自改 tint
+  - [ ] 主题（从 LG-1 挪来）：玻璃明暗跟着 `--app-chrome-background` 的亮度翻转，文字令牌带对比度设置。但 tint 颜色固定是白或 `#282828`，不跟主题色；侧栏和内容现在是同一种玻璃，graphite 里侧栏比内容暗一档的层次没了；T3 Chat 主题的粉色侧栏分隔线没了（容器的 `border-r` 去掉了）。要跟主题，可以在宿主上设 `--glass-tint`，留给 LG-12 或用户决定
   - [ ] 性能
-    - [ ] 滚动探针，用来回答 Q6：长线程滚动 3 秒，掉帧比基线多 5% 以上或单个长任务超过 50ms 就算失败，然后按 Q6 的顺序处理。每种办法的数字都写在这里
-    - [ ] 滚动探针，用来回答 Q2：composer 用 `clear` 时，同样的失败条件，失败就改用 `tinted`
-    - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限；GC 后 heap 增加不超过 10%
+    - [x] 滚动探针，用来回答 Q6：见 Q6 的回答
+    - [ ] 滚动探针，用来回答 Q2：composer 用 `clear` 时，同样的失败条件，失败就改用 `tinted`。没测，挪到 LG-10（composer 在那里换材质）
+    - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限；GC 后 heap 增加不超过 10%。另外要看 GPU 内存（DPR 2 推算 80 到 90MB）
+  - [ ] Electron 实机：macOS 红绿灯位置、`wco`、内缩时顶部拖动条能不能拖、非零间距下侧栏拖拽调宽的手感
+  - [ ] 开发版加载时控制台有 3 条 "flushSync was called from inside a lifecycle method"，来源还没查，不确定是不是这个分支引入的
 
 ## LG-4 弹层 ⏸
 
@@ -228,9 +241,13 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-5 按钮 ⏸
 
-- [ ] 依赖：LG-1
-- [ ] 文件：`components/ui/button.tsx`，`components/ui/toggle.tsx`，`components/ui/group.tsx`
-- [ ] 改动：按钮变体对应到 kit 材质。default 用 `tinted` 加 primary 色，outline 和 glass 用 `clear`，ghost 平时透明、悬停和按下时出现玻璃。有拖拽的地方（侧栏线程行）关掉 `pull`。
+- [x] 依赖：LG-1
+- [x] 文件：`components/ui/button.tsx`，`components/ui/toggle.tsx`，`components/ui/group.tsx`，`ui/dialog.tsx`，`ui/alert-dialog.tsx`，新增 `liquid-glass-adapters/buttonGlass.tsx` 和它的测试，D12 列出的各处尺寸，3 个可拖动侧栏行，`index.css`，kit 两处补丁。commit `aca1b6473f`
+- [x] 改动：按钮变体对应到 kit 材质。default 用 `tinted` 加 primary 色，outline 和 glass 用 `clear`，ghost 平时透明、悬停和按下时出现玻璃。有拖拽的地方（侧栏线程行）关掉 `pull`。
+  - 实际做法（Q1 的回答决定）：`default`、`destructive`、`secondary`、`overlay`、`media-close` 是 tinted、随按钮挂载；`glass` 是 clear、随按钮挂载；ghost 一族、`media-navigation`、`warning-outline` 是 tinted、第一次碰到时才挂，离开 900ms 后释放；`outline`、`destructive-outline` 是 clear、碰到时才挂，挂上就不释放；`link` 没有玻璃。`Group` 里的按钮随组挂载、关掉 `pull`，分体按钮两半融成一块。对应表在 `ui/button.tsx` 的 `buttonGlass` 和 `ui/toggle.tsx` 的 `toggleGlass`
+  - `Button` 多了可选的 `pull` 属性，在 `SidebarThreadGroup.tsx`、`SidebarProjectFolderHeader.tsx`、`SidebarRowLayoutRow.tsx` 三处可拖动行上关掉
+  - 修了两个只有挂上玻璃才出现的问题：kit 样式层级打乱页面 layer 顺序（见补丁清单）；按下时挂载玻璃会重建按钮的子节点，Chromium 丢掉这次点击（`buttonGlass.tsx` 的 `wrap(children)` 保持结构不变）
+  - 已知：outline 按钮在碰到之前保持原来的 CSS 外观，在玻璃面板上会显得不透明。相邻 6px 内的玻璃按钮会融在一起（kit 默认）
 - [x] 📐 S3 按钮尺寸落到哪些位置（已定，见 D12）。2026-12-12 盘点（1,092 个 `Button` 调用点，误差约 ±10%）发现尺寸档和用途对不上：主操作多数是 32 或 28px 的对话框底部按钮，24 和 28px 两档在设置表单、横幅、卡片里混用，标题栏、侧栏头部、composer 底部这几处工具栏大多不是 `Button`。所以按位置来定，不按尺寸档来定。提议如下，等用户确认：
 
   | 位置                                                            | 现状                         | 提议                                                   | 改在哪（一处改动覆盖多处）                                                                                                                                                                                               |
@@ -242,10 +259,10 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   | 菜单触发按钮，74 处                                             | 20 到 32，散在工具栏和表单里 | A：跟随所在位置（工具栏里 32，表单里同表单）。用户选 A | 无统一入口，B 要逐处改                                                                                                                                                                                                   |
   | 设置表单、横幅、空状态、卡片内操作，约 640 处                   | 24 或 28                     | A：保持 24 或 28。用户选 A                             | `ui/button.tsx` 的尺寸表，一处改全部                                                                                                                                                                                     |
 
-- [ ] 结果：按钮悬停时鼓起，按下时变大，点下后有光。
+- [x] 结果：按钮悬停时鼓起，按下时变大，点下后有光（参考目录 `shots/LG-5/` 的 before/after 各 12 张）。开发版聊天页标题栏按钮已是 32，聊天列恢复居中
 - [ ] 验证
-  - [ ] 单元：`vp run typecheck`；`button` 的 339 个使用处不改调用方式
-  - [ ] 实机：侧栏、标题栏、设置页的按钮各录一段，再试一次侧栏拖拽
+  - [x] 单元：`vp run typecheck` 通过；`Button` 的调用方式不变。`apps/web` 浏览器测试 226 个文件只有基线就失败的 2 个没过。新增 `buttonGlass.browser.test.tsx` 三个用例，各自在被保护的行为坏掉时失败
+  - [ ] 实机：侧栏、标题栏、设置页的按钮各录一段，再试一次侧栏拖拽。分体按钮接缝处截图里有一道细线，要在实机里看
   - [ ] 性能，用来回答 Q1：数出最忙页面上存活的 GlassLayer 个数。挂载开销让切换 p75 超过 noise 下限、GC 后 heap 增加超过 10%，或滚动掉帧比基线多 5% 以上，就让 ghost 和 icon 按钮不挂 WebGL
 
 ## LG-6 分段控件和滑块 ⏸
