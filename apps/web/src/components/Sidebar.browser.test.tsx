@@ -469,9 +469,6 @@ describe("sidebar render isolation", () => {
     // Keep visibility subscriptions fixed while counting route-driven renders.
     using _observer = stubGlobal("IntersectionObserver", undefined);
     using stack = new DisposableStack();
-    // The selected row's glass thumb needs an IntersectionObserver.
-    document.documentElement.toggleAttribute("data-glass-disabled", true);
-    stack.defer(() => document.documentElement.toggleAttribute("data-glass-disabled", false));
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
