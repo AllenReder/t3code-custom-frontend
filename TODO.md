@@ -224,21 +224,26 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 侧栏行高亮：只做了一半。stock 浅色和 graphite 深色的行悬停、选中改成半透明叠色。真正的玻璃高亮由 LG-6 的 GlideThumb 和 LG-4 的菜单项做
   - 测试：`test/browserSetup.ts` 给所有浏览器测试加 `data-glass-disabled`，因为测试浏览器用软件 WebGL，面板大小的玻璃每帧约 150ms。测玻璃本身的测试自己打开、结束时恢复原状态
   - 换背景后的刷新：透明玻璃只在被唤醒时重拍背后的画面，换背景后侧栏一直显示旧背景。`AppWallpaper` 在新背景画出后用 kit 的 `glass-measure` 唤醒所有玻璃宿主（`liquid-glass-adapters/glassRefresh.ts`）。开发版实测换色后两块面板立即跟着变
-- [ ] 📐 S1 面板布局：侧栏和内容面板之间的间距、面板离窗口边缘的距离、面板圆角、标题栏高度。已通知用户，等回复。四个值是 `index.css` `:root` 里的 `--pane-gap`、`--pane-inset`、`--pane-radius`、`--pane-header-height`，默认是今天的贴边直角 52。截图在参考目录 `shots/S1/`（开发版实机，深色，网格渐变壁纸）
-  - A 今天：0、0、0、52
-  - B 浮起：间距 8、边距 8、圆角 16、52
-  - C kit 卡片：间距 12、边距 12、圆角 28、52
-- [x] 结果：设了背景后，三个面板都透出背景（开发版实测纯色和图片两种）。没有设背景时玻璃叠在 `--app-chrome-background` 上
+- [x] 📐 S1 面板布局：用户选 A，底层面板平铺（D13）。截图在参考目录 `shots/S1/`
+- [x] LG-3b 按 D13 重做（commit `65e9599b01`，分支 `lg-3b-flat-panes`）
+  - 先减：删掉 `GlassPane.tsx`、`--pane-*` 变量、内缩时的标题栏偏移、Electron 拖动条、ThreadRouteView 和 SidebarInset 的 `glass` 开关、`glassTuning` 的 `"panel"`。另外 15 个 LG-3 改过的面板文件和 `main` 逐字节一致，只换了下面的类名
+  - 再加：新增 `bg-pane`，替换面板里内层填充的 `bg-background`（ChatView、页面外层、内联的 PreviewPanelShell 和 DiffPanelShell）。`AppWallpaper` 在 `<html>` 上设 `data-has-wallpaper`，这时侧栏和主内容变成自身 `--sidebar`、`--background` 的 85%（浅色）或 62%（深色），`bg-pane` 变透明避免叠色。右侧面板在主内容里，共用这层底色，保留自己的 `border-l`。侧栏 `border-r` 恢复，graphite 行颜色恢复到 `my-frontend.css`
+  - 模糊加在背景图上（3px，四周放大避免边缘发虚），不加在面板上。Chrome 真 Metal、2x、关 vsync 的滚动探针：不透明面板每秒 8.4k 帧，背景图模糊 9.3k，面板 `backdrop-filter` 1.44k（每帧多约 0.6ms，面积越大越慢）。另外面板上的 `backdrop-filter` 会让 `fixed` 子元素以它为包含块。只用了模糊，没加 kit 卡片的 `saturate(1.5)`
+  - 无背景时和 `main` 一致：同一个面板外壳在 `main` worktree 和本分支里，所有面板层的计算样式和尺寸相同，2x 截图浅色、深色 pixelmatch 阈值 0 下 0 像素差异（`shots/LG-3b/parity/`）。开发版实测无背景时侧栏 `rgb(24,24,24)`、内容 `rgb(31,31,31)`，有图片背景时是同色 62%
+  - 背景图解码后才唤醒玻璃：`AppWallpaper` 用 `Image.decode()` 等图片解码完再唤醒，图片还在读取时什么都不做，有测试覆盖
+  - 遗留，交给 LG-3c（分支 `lg-3c-snapshot`）：kit 的 DOM 快照把所有 `fixed` 元素放到最后画，固定在 z -10 的背景被画在主内容面板和文字上面，主内容上的透明玻璃折射的是光秃秃的背景（`shots/LG-3b/finding-snapshot-wallpaper-over-main-dark.png`）。同一批修 LG-8 发现的弹出窗口问题；快照忽略 CSS `filter`，玻璃折射的是没模糊的背景，便宜就一起修
+  - 待定：右侧面板里有几个标签页内容在有背景时仍不透明（`FileBrowserPanel`、`PullRequestDetailPanel`、`FilePreviewPanel`、`PreviewView`、DiffPanel 内容区），当作内容处理，和 LG-3 一样。stock 浅色主题的侧栏行在有背景时用原来的不透明令牌
+- [x] 结果：设了背景后，侧栏和主内容透出模糊的背景（开发版实测图片背景）；没有设背景时和 `main` 一样不透明
 - [ ] 验证
   - [x] 单元：`vp run typecheck` 通过。Sidebar、preview、RightPanelTabs、AppSidebarLayout、ChatView 的浏览器测试通过。`ChatView.modelPick` 和 `ChatView.handoffCompaction` 在基础代码上同样超时失败，不是这次引入的
   - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-disabled`。每张都分别在无背景、纯色、图片三种背景下截。目前只截了聊天页深色的纯色和图片，其余等 S1 定下后补
   - [ ] 可读性：长回复、代码块、diff 在浅色和深色图片背景上都要能看清。看不清的地方记下来，交给 LG-12 的设置项或用户决定，不在这里私自改 tint
-  - [ ] 主题（从 LG-1 挪来）：玻璃明暗跟着 `--app-chrome-background` 的亮度翻转，文字令牌带对比度设置。但 tint 颜色固定是白或 `#282828`，不跟主题色；侧栏和内容现在是同一种玻璃，graphite 里侧栏比内容暗一档的层次没了；T3 Chat 主题的粉色侧栏分隔线没了（容器的 `border-r` 去掉了）。要跟主题，可以在宿主上设 `--glass-tint`，留给 LG-12 或用户决定
+  - [x] 主题：LG-3b 后面板颜色取各自的主题色，graphite 的层次和 T3 Chat 的粉色分隔线都回来了。浮层玻璃的色调仍固定白或 `#282828`，按 D16 留给 LG-12
   - [ ] 性能
     - [x] 滚动探针，用来回答 Q6：见 Q6 的回答
     - [ ] 滚动探针，用来回答 Q2：composer 用 `clear` 时，同样的失败条件，失败就改用 `tinted`。没测，挪到 LG-10（composer 在那里换材质）
-    - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限；GC 后 heap 增加不超过 10%。另外要看 GPU 内存（DPR 2 推算 80 到 90MB）
-  - [ ] Electron 实机：macOS 红绿灯位置、`wco`、内缩时顶部拖动条能不能拖、非零间距下侧栏拖拽调宽的手感
+    - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限；GC 后 heap 增加不超过 10%。面板不再是 WebGL，原来推算的 80 到 90MB 显存不存在了，GPU 内存只看浮层
+  - [ ] Electron 实机：macOS 红绿灯位置、`wco`、标题栏拖动（LG-3b 后恢复成 main 的行为）
   - [ ] 开发版加载时控制台有 3 条 "flushSync was called from inside a lifecycle method"，来源还没查，不确定是不是这个分支引入的
 
 ## LG-4 弹层 ⏸
@@ -294,7 +299,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] 改动：`toggle-group` 的 segmented 单选变体换成 Base UI `RadioGroup`（`role="radiogroup"`、`radio`、`aria-checked`，只有一个 Tab 停靠点，方向键选中并循环），挂 GlassLens。多选和其他变体不变。再点已选中的项不再清空选择。RightPanelTabs 是可拖动排序、带关闭按钮的 `aria-pressed` 按钮，不是 `role="tab"`，没挂。GlideThumb 保留弹簧逻辑，滑块换成 kit 的 tinted 玻璃胶囊（clear 会把上面的行文字折射两次），顺带修好了它的 React Compiler 覆盖失败
   - 尺寸变量：分段控件在 `toggle-group.tsx` 的 `SEGMENTED_SIZE`（`--segmented-item-h`、`--segmented-item-px`、`--segmented-inset`、`--segmented-radius`，选项圆角 = 轨道圆角 − 内缩，保持同心）。GlideThumb 的内缩是 `--glide-thumb-inset`，圆角在各调用处的 class 里
   - 遗留：`ui/toggle.tsx` 里的 segmented 变体现在没人用了，LG-5 改 toggle.tsx 时顺手删
-- [ ] 📐 S4 分段控件高度、圆角，GlideThumb 胶囊的高度和内缩距离。已通知用户，等回复。选项和截图在参考目录 `shots/S4/`（组件对照，2x）和 `shots/S4/live/`（开发版实机）
+- [x] 📐 S4 分段控件高度、圆角，GlideThumb 胶囊的高度和内缩距离。用户选 B 加胶囊圆角、侧栏方案 2（D14）。LG-3b 落地（commit `5a07743cab`）：选项 28、内缩 2、轨道 32、内边距 12，圆角 = 选项高 / 2 + 内缩，各档实测都是胶囊（`toggle-group.tsx:17`）；侧栏胶囊内缩 4、`rounded-xl` 12（`Sidebar.tsx:3722`）；模型选择器两处内缩 2、全圆。截图 `shots/LG-3b/segmented-switch-*`、`capsule-*`
   - 分段控件：今天（轨道 28，选项 24，内缩 2，圆角 8）；B 工具栏 32（选项 28，内缩 2，圆角 16，和 D12 的工具栏 32 对齐）；kit sm（选项 28，内缩 4，轨道 36，圆角 18）；kit md（选项 32，内缩 4，轨道 40，圆角 20）
   - 侧栏胶囊：今天（铺满，圆角 6）；内缩 4、圆角 12；内缩 2、圆角 18。侧栏线程卡片实际 78 高，所以 kit 的"胶囊形"在这里会变成很大的跑道形，只在模型列表这类 32 到 36 高的行上合适
 - [x] 结果：切换分段时选中块变成放大镜一样的玻璃滑过去（组件对照里的 travel 截图，滑动中约 110ms）。开发版里用量页的分段控件和侧栏胶囊都正常显示
@@ -314,7 +319,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 开关可以拖动，拖回原位不触发 `onCheckedChange`
   - 没接 `glassTuning("control")`：kit 控件没有 tint 和 blur 参数，旋钮是固定磨砂。LG-12 要接只需改 `GlassControlScene.draw` 一处
   - 尺寸只在 `glassControlSizes.ts` 一处，`glassControlSize` 指向 `today`、`kitSm`、`kitMd` 三个预设之一
-- [ ] 📐 S5 开关、复选框、单选、档位滑块的尺寸。已通知用户，等回复。截图在参考目录 `shots/S5/`（组件对照，2x，`S5-compare-{light,dark}.png`）和 `shots/S5/live/`（开发版设置页）
+- [x] 📐 S5 开关、复选框、单选、档位滑块的尺寸。用户选 (b) kit sm（D15）。LG-3b 落地：`glassControlSizes.ts` 只留 kit sm，实测开关 50×22、sm 41×18，复选框和单选 18，档位滑块轨道 32（`h-8`）。开关的 CSS 外观改读尺寸类里的 `--thumb-size` 和 `--switch-travel`；DiffPanel 去掉自己的 `--thumb-size`，跟着变大。截图 `shots/LG-3b/controls-*`
   - (a) 现有：开关 30×18（sm 26×16），复选框和单选 16，档位滑块轨道 34
   - (b) kit sm：开关 50×22（sm 41×18），复选框和单选 18，档位滑块 28
   - (c) kit md：开关 64×28（sm 50×22），复选框和单选 22，档位滑块 32
