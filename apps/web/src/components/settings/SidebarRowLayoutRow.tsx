@@ -567,6 +567,7 @@ function ItemFormMenu(props: { layout: SidebarRowLayout; token: SidebarRowToken;
         render={
           <Button
             type="button"
+            pull={false}
             size="icon-xs"
             variant="ghost-muted"
             aria-label={gt`Show ${{ item: props.name }} as`}

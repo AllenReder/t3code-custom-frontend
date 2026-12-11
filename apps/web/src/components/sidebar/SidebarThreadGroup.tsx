@@ -340,6 +340,7 @@ export function SidebarThreadGroup(props: {
           render={
             <Button
               data-sidebar-action-for={id}
+              pull={false}
               size="icon-xs"
               variant="ghost-muted"
               aria-label={gt`Group actions for ${{ name: group.name }}`}

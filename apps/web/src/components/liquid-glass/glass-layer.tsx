@@ -290,8 +290,7 @@ const GROW_WIDE = 128
 /** The CSS the glass relies on. Rendered once per page by <GlassStyles /> (React 19 dedupes it). */
 export const GLASS_CSS = `
 ${TEMPO_CSS}
-/* Layered, so a utility class on the host (absolute, fixed) still wins over relative. */
-@layer components{:where([data-glass-host]){position:relative;isolation:isolate}}
+/* t3code: the host's position and isolation are in index.css, in its components layer. React puts this style first in <head>, and a layer named here would then be the first layer of the page, below base. */
 /* Unlayered on purpose: once the glass draws, it must beat the host's own fill utilities. */
 /* No grey flash on a tap: the glass answers the press itself. */
 [data-glass-host],[data-glass-anchor]{-webkit-tap-highlight-color:transparent}
@@ -1253,6 +1252,8 @@ export function GlassLayer({
     target.addEventListener('pointercancel', onUp)
     target.addEventListener('pointerenter', onEnter)
     target.addEventListener('pointerleave', onLeave)
+    // t3code: glass mounted on first touch is already under the pointer, so it starts hovered.
+    if (swell && !isDisabled() && matchMedia('(hover: hover)').matches && target.matches(':hover')) hovered = true
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting
       dirty()

@@ -4,9 +4,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
 import { cn } from "~/lib/utils";
+import {
+  useButtonGlass,
+  type ButtonGlassSpec,
+} from "~/components/liquid-glass-adapters/buttonGlass";
 
 const buttonVariants = cva(
-  "[--control-icon-color:currentColor] [&_svg]:-mx-0.5 relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[var(--control-radius)] border font-medium text-base outline-none transition-[box-shadow,scale] [&:not([aria-haspopup]):not(:disabled):not([aria-disabled=true])]:will-change-[scale] [&:active:not([aria-haspopup])]:scale-[0.97] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--control-radius)-1px)] pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 aria-disabled:cursor-not-allowed aria-disabled:opacity-64 sm:text-sm [&_svg:not([class*='text-'])]:text-[var(--control-icon-color)] [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "[--control-icon-color:currentColor] [&_svg]:-mx-0.5 relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[var(--control-radius)] border font-medium text-base outline-none transition-[box-shadow,scale] data-glass-ready:transition-none [&:not([aria-haspopup]):not(:disabled):not([aria-disabled=true])]:will-change-[scale] [&:active:not([aria-haspopup]):not([data-glass-ready])]:scale-[0.97] before:pointer-events-none data-glass-ready:before:hidden before:absolute before:inset-0 before:rounded-[calc(var(--control-radius)-1px)] pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-glass-ready:focus-visible:outline-2 data-glass-ready:focus-visible:outline-solid data-glass-ready:focus-visible:-outline-offset-2 data-glass-ready:focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64 aria-disabled:cursor-not-allowed aria-disabled:opacity-64 sm:text-sm [&_svg:not([class*='text-'])]:text-[var(--control-icon-color)] [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     defaultVariants: {
       size: "default",
@@ -84,17 +88,54 @@ const buttonVariants = cva(
 type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
 
+const tintedAtRest = { material: "tinted", mount: "rest" } as const;
+const tintedOnTouch = { material: "tinted", mount: "touch" } as const;
+const clearOnTouch = { material: "clear", mount: "touch" } as const;
+
+// Tinted glass takes its colour from the button's own fill, so a transparent button draws nothing
+// until its hover or pressed fill shows. Outline buttons are the most numerous, and clear glass
+// takes a picture of the page behind it that scrolling redraws.
+const buttonGlass: Record<ButtonVariant, ButtonGlassSpec | null> = {
+  default: tintedAtRest,
+  destructive: tintedAtRest,
+  secondary: tintedAtRest,
+  overlay: tintedAtRest,
+  "media-close": tintedAtRest,
+  ghost: tintedOnTouch,
+  "ghost-muted": tintedOnTouch,
+  "ghost-destructive": tintedOnTouch,
+  "ghost-warning": tintedOnTouch,
+  "media-navigation": tintedOnTouch,
+  "warning-outline": tintedOnTouch,
+  outline: clearOnTouch,
+  "destructive-outline": clearOnTouch,
+  glass: { material: "clear", mount: "rest" },
+  link: null,
+};
+
 interface ButtonProps extends useRender.ComponentProps<"button"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Hold and drag moves the button after the pointer. Off for a button on a row that drags. */
+  pull?: boolean;
 }
 
-function Button({ className, variant, size, render, ...props }: ButtonProps) {
+function Button({
+  className,
+  variant = "default",
+  size,
+  pull,
+  render,
+  children,
+  ...props
+}: ButtonProps) {
   const typeValue: React.ButtonHTMLAttributes<HTMLButtonElement>["type"] = render
     ? undefined
     : "button";
+  const glass = useButtonGlass(buttonGlass[variant], pull);
 
   const defaultProps = {
+    children: glass.wrap(children),
     className: cn(buttonVariants({ className, size, variant })),
     "data-slot": "button",
     type: typeValue,
@@ -102,10 +143,17 @@ function Button({ className, variant, size, render, ...props }: ButtonProps) {
 
   return useRender({
     defaultTagName: "button",
-    props: mergeProps<"button">(defaultProps, props),
+    props: mergeProps<"button">(defaultProps, glass.hostProps, props),
     render,
   });
 }
+
+/**
+ * A dialog's actions are 40px pills. Callers pass their own sizes, and a close or confirm action
+ * carries the dialog's `data-slot` in place of the button's.
+ */
+export const DIALOG_FOOTER_BUTTONS_CLASS =
+  "[&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:h-10 [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:rounded-full [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:px-5 [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:before:rounded-full";
 
 export { Button, buttonVariants, type ButtonSize, type ButtonVariant };
 

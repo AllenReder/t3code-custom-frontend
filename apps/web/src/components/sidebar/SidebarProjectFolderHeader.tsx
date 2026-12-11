@@ -132,6 +132,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           render={
             <Button
               data-sidebar-action-for={rowId}
+              pull={false}
               size="icon-xs"
               variant="ghost-muted"
               aria-label={gt`New thread in ${{ project: group.displayName }}`}

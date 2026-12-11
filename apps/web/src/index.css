@@ -179,7 +179,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @variant sm {
     --workspace-gutter: 1.25rem;
-    --workspace-titlebar-control-size: 1.75rem;
   }
 
   /* Reasoning levels in the model picker; Ultra uses .effort-spectrum instead. */
@@ -863,6 +862,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @layer components {
+  /* The kit's glass host, in a layer where a utility class on the host (absolute, fixed) still wins. */
+  :where([data-glass-host]) {
+    position: relative;
+    isolation: isolate;
+  }
+
   /* AnimatedHeight owns resizing for its contents. Nested collapsibles must
      expose their final layout immediately, otherwise each animation frame
      restarts the parent's transition and the dialog trails behind its content. */
