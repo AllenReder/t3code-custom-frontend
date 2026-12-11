@@ -60,7 +60,7 @@
 | 按钮                 | default 32，sm 28，xs 24，icon 32、28、24                              | sm 32，md 40，lg 48，xl 64              | S0、S3（LG-5） | 按位置定（D12）    |
 | 菜单和选择框         | 行高 32，圆角 rounded-lg；设置页选择框高 28                            | 行高 40，面板圆角 24，内边距 6，字号 15 | S2（LG-4）     |                    |
 | 分段控件             | 轨道 28、圆角 8、内缩 2，选项 24；侧栏线程卡片 78 高，胶囊铺满、圆角 6 | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |                    |
-| 开关                 | 30×18（设置页实测）                                                    | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |                    |
+| 开关                 | 开关 30×18（sm 26×16，窄屏 38×22），复选框和单选 16，档位滑块轨道 34   | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |                    |
 | 输入框               | 侧栏和设置搜索框 26 到 28                                              | sm 32，md 40，lg 48                     | S7（LG-9）     |                    |
 | 面板布局             | 侧栏贴边，内容区直角铺满                                               | 卡片默认圆角 28                         | S1（LG-3）     |                    |
 | 对话框和警告框       | 圆角 rounded-2xl                                                       | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |                    |
@@ -266,15 +266,25 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-7 开关、复选框、单选、档位滑块 ⏸
 
-- [ ] 依赖：LG-1
-- [ ] 文件：`components/ui/switch.tsx`，`components/ui/checkbox.tsx`，`components/ui/radio-group.tsx`，`components/chat/ComposerModelEffort.tsx`
-- [ ] 改动：用 kit 的 `controls/glass/*` 渲染器画外观，交互仍然用 Base UI。kit 的 `controls/Switch.tsx` 等文件依赖 `@ui-sdk`，只能参考，不能复制。
-- [ ] 📐 S5 开关、复选框、单选、档位滑块的尺寸
-- [ ] 结果：开关的旋钮移动时鼓成透明玻璃，勾选标记在透明盖子下画出来，档位滑块拖动时展开成镜头。
+- [x] 依赖：LG-1
+- [x] 文件：`components/ui/switch.tsx`，`components/ui/checkbox.tsx`，`components/ui/radio-group.tsx`，`components/chat/ComposerModelEffort.tsx`，新增 `liquid-glass-adapters/glassControl.tsx`、`glassSwitch.tsx`、`glassCap.tsx`（复选框和单选共用）、`glassStepper.tsx`、`glassPalette.ts`、`glassControlSizes.ts`、`glassControls.browser.test.tsx`。commit `3e732691b4`，kit 文件没有补丁
+- [x] 改动：用 kit 的 `controls/glass/*` 渲染器画外观，交互仍然用 Base UI，公共 props 不变。
+  - 画布尺寸取宿主实测大小，调用处自己的尺寸 class 仍然有效。第一帧玻璃画出之前和 `data-glass-disabled` 下保留原来的 CSS 外观，画出后宿主打 `data-glass-drawn`
+  - 颜色取 t3code 主题变量（`--primary`、`--input`、`--foreground` 等），不用 kit 的蓝色，用户主题能传进去
+  - `cursorLight` 关掉：开着时 50 个开关里鼠标移动 60 次会触发 2,976 次 GPU 绘制，关掉是 0 次
+  - 开关可以拖动，拖回原位不触发 `onCheckedChange`
+  - 没接 `glassTuning("control")`：kit 控件没有 tint 和 blur 参数，旋钮是固定磨砂。LG-12 要接只需改 `GlassControlScene.draw` 一处
+  - 尺寸只在 `glassControlSizes.ts` 一处，`glassControlSize` 指向 `today`、`kitSm`、`kitMd` 三个预设之一
+- [ ] 📐 S5 开关、复选框、单选、档位滑块的尺寸。已通知用户，等回复。截图在参考目录 `shots/S5/`（组件对照，2x，`S5-compare-{light,dark}.png`）和 `shots/S5/live/`（开发版设置页）
+  - (a) 现有：开关 30×18（sm 26×16），复选框和单选 16，档位滑块轨道 34
+  - (b) kit sm：开关 50×22（sm 41×18），复选框和单选 18，档位滑块 28
+  - (c) kit md：开关 64×28（sm 50×22），复选框和单选 22，档位滑块 32
+  - kit 没有档位滑块的尺寸，(b)、(c) 的滑块高度借用分段控件的 28 和 32。选 (b) 或 (c) 时，DiffPanel 里那个自定了 `--thumb-size` 的开关会跟着变大
+- [x] 结果：开关的旋钮移动时鼓成透明玻璃，勾选标记在透明盖子下画出来，档位滑块拖动时展开成镜头（组件对照里的 held 截图）。开发版设置页 8 个开关都画出了玻璃
 - [ ] 验证
-  - [ ] 单元：表单值、`disabled`、键盘操作不变
-  - [ ] 实机：设置页任选一屏，开关来回切 10 次并录屏
-  - [ ] 性能：设置页一屏有几十个开关，静止时 rAF 归零，GC 后 heap 增加不超过 5%
+  - [x] 单元：7 个 Base UI 控件的现有测试通过。新增 `glassControls.browser.test.tsx` 两个用例（拖动和点按、表单值；`data-glass-disabled` 下没有 canvas），分别破坏对应代码后都会失败
+  - [ ] 实机：设置页任选一屏，开关来回切 10 次并录屏。等 S5 定下后做
+  - [x] 性能：开发版设置页（8 个开关）静止 2 秒 rAF 0 次。打开设置页的最长 LoAF，玻璃开 60、56ms，关 70、61ms，看不出差别（runtime 已预热）。第一次画时要编译着色器，agent 在无头软件 GL 下测到单帧 127ms，真 GPU 上没单独测。50 个开关的探针：每个开关 3 个 canvas、约 260 KB 画布内存，全部画完 217ms（CSS 版 75ms）。GC 后 heap 的对比等 `report:client` 跑
 
 ## LG-8 对话框 ⏸
 
