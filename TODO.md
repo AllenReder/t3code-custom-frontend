@@ -144,6 +144,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - `glass-layer.tsx` 挂载时：如果宿主已经在指针下面，一开始就算悬停。按需挂载的按钮否则第一次悬停不会鼓起（LG-5）
   - `glass-popup.tsx` 的 `setTuning({tint, blur})`：弹层卡片的色调和磨砂来自 `glassTuning("popup")`，否则 kit 的 `CARD` 常量改不到（LG-4，D10）
   - `glass-popup.tsx` 的 `setByKey(boolean)`：幽灵宿主在弹层打开之后才挂载，kit 看不到是键盘还是指针打开的，由适配层从 `glassPopupHold` 的记录传进去，键盘打开和关闭仍然是瞬间的（LG-4）
+  - `glass-popup.tsx` 的 `from: 'side'`：morph 带出的方向跟着弹层所在的一侧，开在上方的 popover 从按钮里升起，不再先冲过头再落回（LG-4b）
+  - `glass-popup.tsx`：用宿主自己的 document 和 window（快照、滚动位置、滚动和按键监听、合成按压的 `view`），线程弹出窗口里的弹层折射的是弹出窗口自己的内容（LG-4b）。`window.devicePixelRatio` 和 `onScroll` 里的 `instanceof Element` 仍按主窗口
   - `dom-snapshot.ts` 的 `walk`：`fixed`、`sticky` 且 z-index 为负的元素在原位画，不再推到最后画在上面。否则 z -10 的背景被画在主内容面板和文字上面，主内容上的透明玻璃折射的是光秃秃的背景（LG-3c，commit `713f7edd23`）。滚动时的重拍次数前后相同，3500 个元素整页快照约 17 到 18ms，前后相同
   - `dom-snapshot.ts`、`glass-layer.tsx`、`glass-lens.tsx`：快照用宿主自己的 `document` 和 `window`（`ownerDocument`），不再用主窗口的。否则线程弹出窗口里的玻璃折射的是主窗口的内容（LG-3c）。`glass-popup.tsx` 的同类改动交给 LG-4b。`engine.ts` 的窗口级监听（光标光、滚动刷新边缘、resize）仍只在主窗口
   - 不是对 kit 文件的改动，但相关：`apps/web/vite.config.ts` 让 React Compiler 跳过 `components/liquid-glass/`。kit 自己管理 ref 和 rAF，编译后会插入 18 处缓存调用，排除后是 0 处（LG-1）
@@ -260,13 +262,16 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] Q5：右键菜单只用玻璃外观加从指针角落淡入缩放 150ms，减少动效时直接移除。没有锚点元素，做 grow 要给命令式 DOM 包一层 React 根，而且只能从一个点长出来
 - [ ] 📐 S2 菜单行高、面板圆角、内边距、字号。三套截图已发给用户，代码默认仍是今天的尺寸（`glassPopupSize = presets.today`）
 - [ ] 结果：菜单从按钮里长出来，选择框和按钮之间有一段会拉断的颈部，关闭时原路收回。
-  - [ ] 实机发现的问题，交给 LG-4b（分支 `lg-4b-popup-fixes`）：
-    - 模型选择 popover 的 morph 落点比弹层实际位置高约 20px，最后一帧往下跳并从亮青色突然变成深青色，之后再往下滑约 12px（逐帧图 `shots/LG-4/live/popover-*-30fps.png`）
-    - 分支组合框 stretch 时，搜索框文字和滚动条比玻璃早出现约 8 帧，浮在下一行上面（`combobox-open-30fps.png`）
-    - 应用里多数菜单带 `anchor`（Git 操作、项目脚本、线程详情面板、PR 面板），现在只是淡入；"选择编辑器"菜单也是淡入。改成从 anchor 元素长出来
+  - [x] 实机发现的问题，LG-4b 已修（commit `1b89dbbeab`、`2ef0a5effe`）
+    - morph 落点：kit 的 morph 把面板往外带 60px（`MORPH.drop`）再落回来，适配层用的是默认 `from: 'top'`，所以开在按钮上方的 popover 先往上冲过头再落下来。给 kit 加了 `from: 'side'`，方向跟着弹层所在的一侧。实机复查：从按钮里升起后落到位，最后约 400ms 有一段 9px 左右的弹簧收尾，没有跳变。亮青色是 kit 自己的按压光，约 700ms 平滑褪到静止色，和 kit 的 GlassPopover 一样
+    - 内容先于玻璃出现：kit 只给 `role=option` 排队，搜索框、分组标题、状态行、滚动条不在队列里。组合框的内容包进 `data-glass-list`，`index.css` 让 stretch 弹层的列表透明度跟着第一个选项走。探针：组合框 20 帧到 0 帧，选择框分组标题 4 帧到 0 帧。实机复查分支组合框没有提前出现的内容
+    - 色调：kit 的 GlassSelect 也是从淡紫变深，和我们一致，不改
+    - 覆盖面：`anchor` 是元素或 ref 时，幽灵宿主盖在 anchor 上，玻璃从它长出来；函数或矩形这类虚拟 anchor 仍然淡入。Git 操作、项目脚本两处、"选择编辑器"现在是玻璃（实机确认 Git 操作菜单）。`ComposerSelectControl` 以前没注册成触发器，现在注册了。245 个调用点的去向在 `shots/LG-4b/call-sites.tsv`：选择框 102、菜单 68 走玻璃，子菜单 16、popover 14 等走淡入
+    - 弹出窗口：`glass-popup.tsx` 用宿主自己的 document 和 window，kit 的按键、指针抬起、取消监听也挂到宿主窗口
+  - [ ] 实机又发现一个（LG-4 时就有）：模型选择 popover 用 Esc 关闭、指针停在触发按钮上时，约 1.2 秒内原位置留着一块淡淡的磨砂矩形，触发按钮的文字被一块深色玻璃压暗，指针移开才消失（`shots/LG-4b/live/popover-close-trigger-5fps.png`）。分支组合框和 Git 操作菜单用 Esc 关闭没有残留。交给 LG-4c（分支 `lg-4c-popup-close`）
 - [ ] 验证
   - [x] 单元：`combobox.test.tsx`、右键菜单键盘测试、`popupGlass.browser.test.tsx` 4 个用例（按住拖选、键盘打开和 typeahead、选择框、弹出窗口里的菜单）通过。rebase 到 LG-3/LG-5 之后 7 个文件 15 个用例通过，typecheck 通过
-  - [ ] 实机：Git 操作菜单（淡入）、分支组合框（stretch）、模型选择（morph）、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`），问题见上。修完再录一次
+  - [ ] 实机：Git 操作菜单、分支组合框、模型选择、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`，修后 `shots/LG-4b/live/LG-4b-live.mp4`）。等 LG-4c 修完关闭残留再录一次
   - [ ] 性能：开发版关闭菜单后静止 1 秒 rAF 0 次，幽灵宿主已卸载。打开菜单的 INP 对比等 `report:client`
 
 ## LG-5 按钮 ⏸
