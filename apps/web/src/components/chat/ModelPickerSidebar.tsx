@@ -47,8 +47,10 @@ function describeUnavailableInstance(
 
 const PICKER_TOOLTIP_SIDE = "left" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
-const RAIL_BUTTON_CLASS_NAME =
-  "relative isolate flex w-full cursor-pointer aspect-square items-center justify-center rounded-md transition-colors hover:bg-foreground/[0.045] focus-visible:bg-foreground/10 focus-visible:outline-none";
+// The rail's p-1 inset matches the token, so the corner item stays concentric with the picker card.
+const RAIL_ITEM_RADIUS_CLASS_NAME = "rounded-card-inset";
+
+const RAIL_BUTTON_CLASS_NAME = `${RAIL_ITEM_RADIUS_CLASS_NAME} relative isolate flex w-full cursor-pointer aspect-square items-center justify-center transition-colors hover:bg-foreground/[0.045] focus-visible:bg-foreground/10 focus-visible:outline-none`;
 
 const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   entry: ProviderInstanceEntry;
@@ -175,7 +177,10 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
         <div className="relative flex min-h-full flex-col gap-1 p-1">
           <GlideThumb
             chosenKey={props.selectedInstanceId}
-            className="rounded-md bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
+            className={cn(
+              RAIL_ITEM_RADIUS_CLASS_NAME,
+              "bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset",
+            )}
           />
           {showFavorites ? (
             <>

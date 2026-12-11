@@ -5,6 +5,8 @@
   --radius-composer: 1.5rem;
   /* Inside the composer card's 1px frame. */
   --radius-composer-inner: calc(1.5rem - 1px);
+  /* An item inset one spacing step inside a card's 1px frame, so its corner stays concentric. */
+  --radius-card-inset: calc(var(--radius-2xl) - 1px - var(--spacing));
   --shadow-lift: var(--lift-shadow);
   --shadow-lift-row: var(--lift-row-shadow);
 }

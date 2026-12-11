@@ -584,6 +584,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         // and shrinks away from the trigger while the positioner already holds the final size.
         className={cn("before:hidden", docked && alignEnd && "left-auto! right-0!")}
         padding="none"
+        variant="card"
         touchBackdrop
       >
         {props.effortColumn ? (
