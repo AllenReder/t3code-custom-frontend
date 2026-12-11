@@ -357,7 +357,13 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] Q4：去掉整页倾斜，只保留升起。真 GPU 上倾斜加玻璃 12 轮里有 1 次 77ms 长任务，软件 GL 上 6 次里 1 次 57ms，而且倾斜让每个 toast 晚出现约 230ms
 - [ ] 📐 S7 toast 宽高、tooltip 内边距和字号、输入框各档高度、徽章和键帽尺寸。三套截图已发给用户，代码默认仍是今天的尺寸（`glassFeedbackSizes.ts`）
 - [ ] 结果：提示类元素和 kit 外观一致。
-  - [ ] 实机发现的问题，交给 LG-9b（分支 `lg-9b-still-glass`）：深色主题下命令面板页脚的键帽（↑ ↓ Enter Esc）画成不透明的白色键帽，字也被 kit 改成接近白色，看不清（`shots/LG-9/live/palette-kbd-crop.png`）。键帽默认底色是 `bg-foreground/[0.07]`，tinted 玻璃似乎丢了透明度。徽章的 error、info、success、warning、outline 变体底色同样很透明，可能有同样的问题
+  - [x] 实机发现的问题，LG-9b 已修（commit `ce2c1b41df`）：深色主题下命令面板页脚的键帽画成白色键帽，字看不清（`shots/LG-9/live/palette-kbd-crop.png`）
+    - 原因：tinted 材质把宿主的半透明底色叠在最近一个有底色的祖先上，而且丢掉祖先颜色的透明度（`glass-layer.tsx:789-830`、`engine.ts:904-910`）。命令面板页脚是 2.5% 的白，键帽的 7% 就被叠成整块白。近白文字来自 `command.tsx` 页脚自己的 `text-foreground`，不是 kit
+    - 修法：所有半透明底色改成用变体色按 `color-mix` 叠在 `var(--background)` 上的不透明色，kit 就能照画。`glassStill.tsx` 关掉内阴影、顶部反光、焦散和 fresnel，底色等于令牌色。警告框从 clear 玻璃改成同样的 tinted（clear 要 97% 以上色调才够对比度），所以警告框不再透出背景。没有 kit 补丁
+    - 顺带修了三处本来就不够 4.5 的对比度：键帽文字（浅色 4.0 到 6.2）、error 和 warning 警告框描述去掉 `/80`、destructive 徽章底色加深 20%（白字 3.5 到 5.2）
+    - 对比度：两个主题 × 无背景和两张网格壁纸 × 对话框和面板页脚，所有文字都 ≥ 4.56（`shots/LG-9b/contrast-table.md`）。剩下两个低于 4.5 的是浅色主题 success 和 warning 警告框的图标，图标令牌本来就是这个值
+    - 实机复查：命令面板页脚的键帽是深色底白字（`shots/LG-9/live/palette-kbd-after-crop.png`）
+    - 新增 `glassFeedback.browser.test.tsx` 用例：断言每个徽章、键帽、警告框的底色不透明，修之前失败
 - [ ] 验证
   - [x] 单元：`toast.browser.test.tsx`、`tooltip.browser.test.tsx`、`glassFeedback.browser.test.tsx` 通过。rebase 到 LG-4 之后 14 个文件 35 个用例通过，typecheck 通过
   - [ ] 实机：tooltip 正常，划过 7 个按钮。toast 还没在实机上看
