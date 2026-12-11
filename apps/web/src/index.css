@@ -2929,3 +2929,17 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* Base UI unmounts a popup when the popup's own animations end, but the Liquid Glass kit closes
+   its glass on a child. This stand-in keeps the popup mounted until glassPopupHold.ts finishes it.
+   The kit runs no exit under reduced motion, so nothing would finish it there. */
+@keyframes lg-hold {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-glass-popup][data-ending-style]:not([data-glass-off]) {
+    animation: lg-hold 60s linear forwards;
+  }
+}

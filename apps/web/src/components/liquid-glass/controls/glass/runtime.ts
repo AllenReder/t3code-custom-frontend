@@ -884,6 +884,8 @@ let runtime: ReturnType<typeof createRuntime> | null = null
 
 /** Lazily creates the shared renderer (client only). */
 export function getGlassRuntime() {
+  // t3code: ahead of the cache so a rejection is not kept. Glass already mounted keeps its runtime until it remounts.
+  if (document.documentElement.hasAttribute('data-glass-disabled')) return Promise.reject(new Error('WebGL2 is not available'))
   runtime ??= createRuntime()
   return runtime
 }

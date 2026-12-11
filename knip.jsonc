@@ -113,7 +113,11 @@
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
       // Vendored Liquid Glass kit: no callers yet, and adapters will use only part of it.
-      "ignore": ["src/components/liquid-glass/**"],
+      // glassTuning.ts is read by the glass surfaces that later steps add.
+      "ignore": [
+        "src/components/liquid-glass/**",
+        "src/components/liquid-glass-adapters/glassTuning.ts",
+      ],
     },
     "apps/docs": {
       // The blume CLI loads its config by file name.
