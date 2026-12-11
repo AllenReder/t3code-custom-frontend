@@ -12,7 +12,11 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
 import { render } from "../../../test/render";
-import { ComposerEffortColumn, describeComposerEffort } from "./ComposerModelEffort";
+import {
+  ComposerEffortColumn,
+  ComposerPickerFooter,
+  describeComposerEffort,
+} from "./ComposerModelEffort";
 import type { TraitsSelectionInput } from "./TraitsPicker";
 
 // Shaped like Devin over ACP: its session mode comes first, and its reasoning id is its own.
@@ -84,6 +88,12 @@ function Column() {
       <div data-model-picker-effort>
         <ComposerEffortColumn traits={traits} />
       </div>
+      <ComposerPickerFooter
+        traits={traits}
+        runtimeMode="full-access"
+        runtimeModeOptions={[]}
+        onRuntimeModeChange={() => {}}
+      />
       <p role="status">{describeComposerEffort(traits, "bars", "sm").suffix}</p>
     </>
   );
@@ -102,26 +112,20 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
     .element(screen.getByRole("slider", { name: "Session Mode" }))
     .not.toBeInTheDocument();
 
-  // Left and Right step through the levels; Up and Down walk the option rows without opening
-  // their menus.
+  // Left and Right step through the levels; the other options are chips in the footer.
   await userEvent.tab();
   await expect.element(slider).toHaveFocus();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(slider).toHaveAttribute("aria-valuetext", "High");
-  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
-  const speed = screen.getByRole("button", { name: "Speed: Standard" });
-  await expect.element(speed).toHaveFocus();
-  await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
-  await userEvent.keyboard("{ArrowRight}");
-  await expect.element(page.getByRole("menuitemradio", { name: "Standard" })).toHaveFocus();
-  await userEvent.keyboard("{ArrowLeft}");
-  await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
-  await expect.element(speed).toHaveFocus();
 
-  await userEvent.click(screen.getByText("Auto-approve tools"));
-  await expect
-    .element(screen.getByRole("switch", { name: "Auto-approve tools" }))
-    .toHaveAttribute("aria-checked", "true");
+  // A select besides reasoning opens its choices from a chip; a boolean toggles as one.
+  await userEvent.click(screen.getByRole("button", { name: "Speed: Standard" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Fast" }));
+  await expect.element(screen.getByRole("button", { name: "Speed: Fast" })).toBeInTheDocument();
+
+  const autoApprove = screen.getByRole("button", { name: "Auto-approve tools" });
+  await userEvent.click(autoApprove);
+  await expect.element(autoApprove).toHaveAttribute("aria-pressed", "true");
 
   await userEvent.click(screen.getByRole("button", { name: "Session Mode: Bypass Permissions" }));
   await userEvent.click(page.getByRole("menuitemradio", { name: "Plan" }));

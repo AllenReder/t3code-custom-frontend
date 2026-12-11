@@ -7,15 +7,18 @@ import {
 } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
+import { ChevronUpIcon } from "lucide-react";
 import {
   memo,
   type ReactNode,
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
@@ -154,6 +157,60 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const size = props.size ?? "sm";
   const docked = props.effortColumn !== undefined;
+  // A click opens on the effort levels under a row naming the model; that row grows the popup
+  // into the model list, and a pick shrinks it back. The toggle shortcut still opens the list.
+  const [effortFirst, setEffortFirst] = useState(false);
+  const [showModels, setShowModels] = useState(false);
+  const compact = docked && effortFirst && !showModels;
+  const alignEnd = (props.popupAlign ?? "start") === "end";
+  const modelRowRef = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const frameFrom = useRef<{ width: number; height: number } | null>(null);
+  const resizeFrame = (update: () => void) => {
+    const frame = frameRef.current;
+    frameFrom.current = frame ? { width: frame.offsetWidth, height: frame.offsetHeight } : null;
+    flushSync(update);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the popup's new size before paint and animates it from the size captured before the view switched.
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const from = frameFrom.current;
+    frameFrom.current = null;
+    if (!frame || !from) return;
+    for (const animation of frame.getAnimations()) animation.cancel();
+    // Base UI sizes the positioner only on open, so it gets the new size here and Floating UI
+    // places the popup once, collisions included, before the frame animates into it.
+    // It repositions a frame later, so an end-aligned positioner also moves its left edge now
+    // to keep the corner beside the trigger still.
+    const popup = popupRef.current;
+    const positioner = popup?.parentElement;
+    if (popup && positioner) {
+      const grow = popup.offsetWidth - positioner.offsetWidth;
+      const rise = popup.offsetHeight - positioner.offsetHeight;
+      positioner.style.setProperty("--positioner-width", `${popup.offsetWidth}px`);
+      positioner.style.setProperty("--positioner-height", `${popup.offsetHeight}px`);
+      if (alignEnd && positioner.style.left) {
+        positioner.style.left = `${Number.parseFloat(positioner.style.left) - grow}px`;
+      }
+      // Placed above the trigger by `top` (not `bottom`) until Floating UI next runs.
+      if (positioner.style.top) {
+        positioner.style.top = `${Number.parseFloat(positioner.style.top) - rise}px`;
+      }
+    }
+    const to = { width: frame.offsetWidth, height: frame.offsetHeight };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const options = { duration: 360, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
+    frame.animate(
+      [
+        { width: `${from.width}px`, height: `${from.height}px` },
+        { width: `${to.width}px`, height: `${to.height}px` },
+      ],
+      options,
+    );
+    frame
+      .querySelector("[data-model-picker-top]")
+      ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, duration: 240 });
+  }, [compact, alignEnd, frameRef, frameFrom, popupRef]);
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -194,18 +251,22 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
    * Focuses the reasoning slider (or a two-state reasoning switch). With `rows: "any"` it falls
    * back to the band's first enabled option. False when nothing took focus.
    */
-  const focusEffort = (rows: "levels" | "any") => {
+  const findEffort = (rows: "levels" | "any") => {
     const column = popupRef.current?.querySelector("[data-model-picker-effort]");
     const level =
       column?.querySelector<HTMLElement>(
         '[data-effort-level][aria-checked="true"]:not(:disabled)',
       ) ?? column?.querySelector<HTMLElement>("[data-effort-level]:not(:disabled)");
     // No aria-checked here: an On switch is checked but is not where focus belongs.
-    const row =
+    return (
       level ??
       (rows === "any"
-        ? column?.querySelector<HTMLElement>("[data-effort-row]:not(:disabled)")
-        : null);
+        ? (column?.querySelector<HTMLElement>("[data-effort-row]:not(:disabled)") ?? null)
+        : null)
+    );
+  };
+  const focusEffort = (rows: "levels" | "any") => {
+    const row = findEffort(rows);
     row?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: "nearest" });
     return row != null;
@@ -226,6 +287,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     if (!docked) {
       setIsMenuOpen(false);
       return;
+    }
+    if (effortFirst && showModels) {
+      resizeFrame(() => setShowModels(false));
+      // The picked row is gone, so focus moves now rather than falling to the popup first.
+      focusEffort("any");
     }
     // The band renders the new model's levels on commit.
     window.requestAnimationFrame(() => focusEffort("levels"));
@@ -298,6 +364,15 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     "data-chat-provider-model-picker-label": "true",
   } as const;
 
+  const expandModels = () => {
+    resizeFrame(() => setShowModels(true));
+    (isCoarsePointer ? popupRef.current : searchInputRef.current)?.focus({ preventScroll: true });
+  };
+  const collapseModels = () => {
+    resizeFrame(() => setShowModels(false));
+    if (!focusEffort("any")) modelRowRef.current?.focus({ preventScroll: true });
+  };
+
   const picker = (
     <ModelPickerContent
       searchInputRef={searchInputRef}
@@ -319,7 +394,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       {...(props.keybindings ? { keybindings: props.keybindings } : {})}
       modelOptionsByInstance={props.modelOptionsByInstance}
       terminalOpen={props.terminalOpen ?? false}
-      onRequestClose={() => setIsMenuOpen(false)}
+      onRequestClose={() => {
+        if (effortFirst && showModels) collapseModels();
+        else setIsMenuOpen(false);
+      }}
       {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
       {...(props.onAddProvider
         ? {
@@ -351,14 +429,27 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   return (
     <Popover
       open={isMenuOpen}
-      onOpenChange={(open) => {
+      onOpenChange={(open, details) => {
         if (props.disabled) {
           setIsMenuOpen(false);
           return;
         }
+        if (!open && details.reason === "escape-key" && effortFirst && showModels) {
+          details.cancel();
+          collapseModels();
+          return;
+        }
+        if (open && details.reason === "trigger-press" && docked && !props.selectedModels) {
+          setEffortFirst(true);
+          setShowModels(false);
+        }
         setIsMenuOpen(open);
       }}
       onOpenChangeComplete={(open) => {
+        if (!open) {
+          setEffortFirst(false);
+          setShowModels(false);
+        }
         const target = takeOpenTarget(triggerRef.current);
         if (open && docked && target) openTarget(target);
       }}
@@ -476,27 +567,81 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
+        initialFocus={() =>
+          isCoarsePointer
+            ? popupRef.current
+            : compact
+              ? (findEffort("any") ?? modelRowRef.current)
+              : searchInputRef.current
+        }
         align={props.popupAlign ?? "start"}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
         {...(docked
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
-        className="before:hidden"
+        // Docked, the popup is pinned to the positioner's corner beside the trigger, so it grows
+        // and shrinks away from the trigger while the positioner already holds the final size.
+        className={cn("before:hidden", docked && alignEnd && "left-auto! right-0!")}
         padding="none"
         touchBackdrop
       >
         {props.effortColumn ? (
-          <div className="flex max-h-(--available-height) flex-col">
+          <div
+            ref={frameRef}
+            // Bottom-aligned: the popup opens above the composer, so while it grows or shrinks
+            // the levels and footer hold still and the top edge moves.
+            className={cn(
+              "flex max-h-(--available-height) flex-col justify-end overflow-hidden",
+              compact && "w-94 max-w-full",
+            )}
+          >
             {/* One fixed height for the list and the effort band under it, so a model with more
                 options shortens the list instead of resizing the popup. Short windows shrink it
                 and keep the footer. */}
-            <div className="flex h-104 min-h-0 flex-col max-sm:h-auto">
-              {picker}
+            <div className={cn("flex min-h-0 flex-col", !compact && "h-104 max-sm:h-auto")}>
+              {compact ? (
+                <div data-model-picker-top className="flex shrink-0 justify-center px-1.5 pt-1.5">
+                  <button
+                    ref={modelRowRef}
+                    type="button"
+                    aria-expanded={false}
+                    aria-label={gt`Change model: ${{ model: triggerLabel }}`}
+                    className="flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm outline-none hover:bg-foreground/[0.07] focus-visible:bg-foreground/[0.07] [&>svg:last-child]:text-muted-foreground"
+                    onClick={expandModels}
+                    onKeyDown={(event) => {
+                      if (event.key !== "ArrowDown") return;
+                      event.preventDefault();
+                      focusEffort("any");
+                    }}
+                  >
+                    {activeEntry ? (
+                      <ProviderInstanceIcon
+                        driverKind={activeEntry.driverKind}
+                        displayName={activeEntry.displayName}
+                        accentColor={activeEntry.accentColor}
+                        acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+                        acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+                        className="size-4"
+                        iconClassName={cn("size-4", props.activeProviderIconClassName)}
+                      />
+                    ) : null}
+                    <span className="min-w-0 truncate font-medium">{triggerLabel}</span>
+                    {/* Up: the list opens above, growing the popup upward. */}
+                    <ChevronUpIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  data-model-picker-top
+                  className="flex min-h-0 flex-1 flex-col max-sm:flex-none"
+                >
+                  {picker}
+                </div>
+              )}
               <div
                 data-model-picker-effort
-                className="shrink-0 border-t border-border/70 empty:hidden"
+                className={cn("shrink-0 empty:hidden", !compact && "border-t border-border/70")}
                 onKeyDown={(event) => {
                   if (event.key !== "ArrowUp" || event.altKey || event.ctrlKey || event.metaKey)
                     return;
@@ -504,7 +649,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   if (!event.currentTarget.contains(event.target as Node)) return;
                   event.preventDefault();
                   event.stopPropagation();
-                  searchInputRef.current?.focus();
+                  (compact ? modelRowRef.current : searchInputRef.current)?.focus();
                 }}
               >
                 {props.effortColumn}
