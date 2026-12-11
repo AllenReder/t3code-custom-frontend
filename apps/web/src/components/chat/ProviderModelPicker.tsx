@@ -107,7 +107,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   disabled?: boolean;
   terminalOpen?: boolean;
   open?: boolean;
-  popupAlign?: "start" | "end";
+  popupAlign?: "start" | "center" | "end";
   triggerClassName?: string;
   triggerLabel?: string;
   triggerAriaLabel?: string;
@@ -162,7 +162,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const [effortFirst, setEffortFirst] = useState(false);
   const [showModels, setShowModels] = useState(false);
   const compact = docked && effortFirst && !showModels;
-  const alignEnd = (props.popupAlign ?? "start") === "end";
+  const popupAlign = props.popupAlign ?? "start";
   const modelRowRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const frameFrom = useRef<{ width: number; height: number } | null>(null);
@@ -180,8 +180,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     for (const animation of frame.getAnimations()) animation.cancel();
     // Base UI sizes the positioner only on open, so it gets the new size here and Floating UI
     // places the popup once, collisions included, before the frame animates into it.
-    // It repositions a frame later, so an end-aligned positioner also moves its left edge now
-    // to keep the corner beside the trigger still.
+    // It repositions a frame later, so an end- or center-aligned positioner also moves its left
+    // edge now to keep the popup's right edge or center still over the trigger.
     const popup = popupRef.current;
     const positioner = popup?.parentElement;
     if (popup && positioner) {
@@ -189,8 +189,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       const rise = popup.offsetHeight - positioner.offsetHeight;
       positioner.style.setProperty("--positioner-width", `${popup.offsetWidth}px`);
       positioner.style.setProperty("--positioner-height", `${popup.offsetHeight}px`);
-      if (alignEnd && positioner.style.left) {
-        positioner.style.left = `${Number.parseFloat(positioner.style.left) - grow}px`;
+      if (popupAlign !== "start" && positioner.style.left) {
+        const shift = popupAlign === "end" ? grow : grow / 2;
+        positioner.style.left = `${Number.parseFloat(positioner.style.left) - shift}px`;
       }
       // Placed above the trigger by `top` (not `bottom`) until Floating UI next runs.
       if (positioner.style.top) {
@@ -210,7 +211,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     frame
       .querySelector("[data-model-picker-top]")
       ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, duration: 240 });
-  }, [compact, alignEnd, frameRef, frameFrom, popupRef]);
+  }, [compact, popupAlign, frameRef, frameFrom, popupRef]);
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -574,15 +575,19 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               ? (findEffort("any") ?? modelRowRef.current)
               : searchInputRef.current
         }
-        align={props.popupAlign ?? "start"}
+        align={popupAlign}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
         {...(docked
           ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
           : {})}
-        // Docked, the popup is pinned to the positioner's corner beside the trigger, so it grows
-        // and shrinks away from the trigger while the positioner already holds the final size.
-        className={cn("before:hidden", docked && alignEnd && "left-auto! right-0!")}
+        // Docked, the popup is pinned to the positioner's corner or center over the trigger, so it
+        // grows and shrinks around that point while the positioner already holds the final size.
+        className={cn(
+          "before:hidden",
+          docked && popupAlign === "end" && "left-auto! right-0!",
+          docked && popupAlign === "center" && "left-1/2! -translate-x-1/2",
+        )}
         padding="none"
         variant="card"
         touchBackdrop
@@ -591,11 +596,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           <div
             ref={frameRef}
             // Bottom-aligned: the popup opens above the composer, so while it grows or shrinks
-            // the levels and footer hold still and the top edge moves.
-            className={cn(
-              "flex max-h-(--available-height) flex-col justify-end overflow-hidden",
-              compact && "w-94 max-w-full",
-            )}
+            // the levels and footer hold still and the top edge moves. One width for both views
+            // (inside the viewport's 5px collision padding and the popup border), so a switch only
+            // changes height.
+            className="flex max-h-(--available-height) w-[min(--spacing(100),calc(100vw-12px))] flex-col justify-end overflow-hidden"
           >
             {/* One fixed height for the list and the effort band under it, so a model with more
                 options shortens the list instead of resizing the popup. Short windows shrink it
