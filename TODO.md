@@ -26,7 +26,7 @@
   - 每种玻璃都用 kit 的默认参数，t3code 不另调：GlassCard 透明玻璃的 tint 浅色 0.85、深色 0.62，blur 3px；弹层和对话框是 60% tint、10.25px frost（`glass-popup.tsx` 文件头的说明）。
   - 面板里的消息、代码块、diff、终端保留各自现有的底色，叠在玻璃面板上。
 - **D9 尺寸由用户在 📐 检查点人工决定。** 用户 2026-12-12 决定。kit 的着色器按 120 单位高的镜头设计，再按实际高度缩放（`engine.ts` 的 `unit`），所以尺寸越小，鼓起、折射和高光越弱。每个检查点给出三张并排截图：kit 自带组件、t3code 现有尺寸、t3code 换成 kit 尺寸，三张用同一块背景。
-- **D10 tint 和 blur 只从一个地方读。** LG-1 的适配层统一提供所有玻璃的 tint 和 blur，默认值就是 kit 的默认值。以后要把透明度和模糊做成设置项（LG-12），只需要加设置界面和存储。kit 每一帧都会重新读 `GlassOptics`，改值不用重建玻璃，可以跟着滑块实时变。
+- **D10 tint 和 blur 只从一个地方读。** LG-1 的适配层统一提供所有玻璃的 tint 和 blur，默认值就是 kit 的默认值。以后要把透明度和模糊做成设置项（LG-12），只需要加设置界面和存储。kit 每一帧都会重新读 `GlassOptics`，改值不用重建玻璃，可以跟着滑块实时变。现有的 "Glass opacity" 设置在 LG-1 到 LG-11 期间保持原样，只影响 CSS 外观（见 LG-12 的发现）。
 
 ## 待定问题（由对应阶段的测量回答）
 
@@ -41,18 +41,18 @@
 
 "现状"是 t3code 桌面宽度下的值，"kit"是 kit 源码里的尺寸档。"决定"一列只由用户填。
 
-| 组件                 | 现状                                      | kit                                     | 检查点         | 决定 |
-| -------------------- | ----------------------------------------- | --------------------------------------- | -------------- | ---- |
-| 整体密度             | 控件以 28 到 32px 为主，正文 14px         | 组件默认 md 档，按钮和输入框 40px       | S0（LG-1）     |      |
-| 按钮                 | default 32，sm 28，xs 24，icon 32、28、24 | sm 32，md 40，lg 48，xl 64              | S0、S3（LG-5） |      |
-| 菜单和选择框         | 行高 32，圆角 rounded-lg                  | 行高 40，面板圆角 24，内边距 6，字号 15 | S2（LG-4）     |      |
-| 分段控件             | 到检查点时量                              | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |      |
-| 开关                 | 到检查点时量                              | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |      |
-| 输入框               | 到检查点时量                              | sm 32，md 40，lg 48                     | S7（LG-9）     |      |
-| 面板布局             | 侧栏贴边，内容区直角铺满                  | 卡片默认圆角 28                         | S1（LG-3）     |      |
-| 对话框和警告框       | 圆角 rounded-2xl                          | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |      |
-| toast、tooltip、徽章 | 到检查点时量                              | 到检查点时量                            | S7（LG-9）     |      |
-| Composer 和悬浮控件  | Composer 圆角 24                          | 到检查点时量                            | S8（LG-10）    |      |
+| 组件                 | 现状                                                          | kit                                     | 检查点         | 决定 |
+| -------------------- | ------------------------------------------------------------- | --------------------------------------- | -------------- | ---- |
+| 整体密度             | 聊天页按钮实测：24px 21 个，28px 12 个，32px 18 个；正文 16px | 组件默认 md 档，按钮和输入框 40px       | S0（LG-1）     |      |
+| 按钮                 | default 32，sm 28，xs 24，icon 32、28、24                     | sm 32，md 40，lg 48，xl 64              | S0、S3（LG-5） |      |
+| 菜单和选择框         | 行高 32，圆角 rounded-lg；设置页选择框高 28                   | 行高 40，面板圆角 24，内边距 6，字号 15 | S2（LG-4）     |      |
+| 分段控件             | 到检查点时量                                                  | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |      |
+| 开关                 | 30×18（设置页实测）                                           | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |      |
+| 输入框               | 侧栏和设置搜索框 26 到 28                                     | sm 32，md 40，lg 48                     | S7（LG-9）     |      |
+| 面板布局             | 侧栏贴边，内容区直角铺满                                      | 卡片默认圆角 28                         | S1（LG-3）     |      |
+| 对话框和警告框       | 圆角 rounded-2xl                                              | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |      |
+| toast、tooltip、徽章 | 到检查点时量                                                  | 到检查点时量                            | S7（LG-9）     |      |
+| Composer 和悬浮控件  | Composer 圆角 24                                              | 到检查点时量                            | S8（LG-10）    |      |
 
 ## kit 组件和 t3code 的对应
 
@@ -106,8 +106,10 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 依赖：无
 - [ ] 文件：`components/liquid-glass/**`（新增，原样复制），lint 和 format 的忽略配置，本文件
 - [ ] 改动：复制 kit 中不依赖 `@ui-sdk` 的文件，包括 `engine.ts`、`glass-layer.tsx`、`glass-popup.tsx`、`glass-lens.tsx`、`glass-card.tsx`、`dom-snapshot.ts`、`glass-gather.ts`、`glass-badge.tsx`、`glass-action-button.tsx`、`controls/glass/*`、`controls/Icon.tsx`、`controls/shared.ts`。如果 `vp run typecheck` 不通过，最小补丁逐条记在本节下面。
-- [ ] 对照页：在仓库外的 `/Users/allen/code/t3code-liquid-glass-reference` 建一个页面（AGENTS.md 要求额外的目录放在当前 checkout 旁边），用 kit 自带的 `@ui-sdk` 版组件，叠在和 t3code 相同的背景图上。它只用来给 📐 检查点和各阶段截对照图，不进仓库。可以从原型目录改出来。
-- [ ] 补丁清单：kit 文件的每一处改动都列在这里，写明原因（目前为空）
+- [x] 对照页：在仓库外的 `/Users/allen/code/t3code-liquid-glass-reference` 建一个页面（AGENTS.md 要求额外的目录放在当前 checkout 旁边），用 kit 自带的 `@ui-sdk` 版组件，叠在和 t3code 相同的背景图上。它只用来给 📐 检查点和各阶段截对照图，不进仓库。可以从原型目录改出来。
+  - 证据：`app/`（Vite，`?bg=mesh|soft|light|dark&theme=light|dark&section=…`），`ref-shot.cjs` 按区块截图到 `shots/kit/`。决策日志在同目录 `decisions.tsv`
+- [ ] 补丁清单：kit 文件的每一处改动都列在这里，写明原因
+  - 每个 kit 文件第一行加 `// @ts-nocheck`。仓库的 `noUncheckedIndexedAccess` 和 `exactOptionalPropertyTypes` 下 kit 报 230 个错，只开 `strict` 时是 0 个（原型目录 `tsconfig.kit.json` 对比 `tsconfig.kit-relaxed.json`）
 - [ ] 结果：应用外观不变，kit 能在 web 包里编译。
 - [ ] 验证
   - [ ] 单元：`vp run typecheck` 通过，`vp run check:changed` 通过（kit 目录不参与 lint 和 format）
@@ -302,15 +304,17 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 用户说以后可能要。等 LG-3 的可读性检查和日常使用给出理由再开工，现在不排期。
 
+**2026-12-12 发现：透明度已经有现成设置。** 外观设置里的 "Glass opacity"（`glassOpacity`，默认 80%，服务器同步的统一设置，见 `appInit.tsx:103` 和 `packages/contracts/src/settings.ts`）控制 `--glass-opacity`，到 100% 时把 `--glass-blur` 设成 0。LG-12 不新建"透明度"设置，而是让 kit 的 tint 跟着这个现有值走，只新增"模糊程度"一项。这样也不会多出一个和它打架的滑块。
+
 - [ ] 依赖：LG-1（统一来源，D10）、LG-2（复用外观设置里的"背景"一节）
 - [ ] 文件：`wallpaper/**` 或同目录的新文件，`components/settings/AppearanceSettingsPanel.tsx`，`i18n/translations/*.json`
 - [ ] 数据结构：
   ```ts
-  type GlassTuning = { tint: number | null; blur: number | null }; // null 表示用 kit 默认值
+  // 透明度：读现有的 settings.glassOpacity（50 到 100），默认 80 对应 kit 默认 tint
+  type GlassBlurTuning = { blur: number | null }; // null 表示用 kit 默认值；存 localStorage，和背景设置放在一起
   ```
-  - 存 localStorage，和背景设置放在一起
-  - 开工前先定一件事：滑块给的是绝对值，还是相对每种玻璃默认值的倍数。不同玻璃的默认值不同，面板是 0.85 和 3px，弹层是 60% 和 10.25px，用绝对值会把它们拉成一样
-- [ ] 改动：背景设置下面加"透明度"和"模糊程度"两个滑块，拖动时所有玻璃实时跟着变，另加一个"恢复默认"
+  - 开工前先定一件事：`glassOpacity` 和新的模糊值是绝对值，还是相对每种玻璃默认值的倍数。不同玻璃的默认值不同，面板是 0.85 和 3px，弹层是 60% 和 10.25px，用绝对值会把它们拉成一样。倾向用倍数：`glassOpacity` 80 等于 kit 默认，100 等于不透明
+- [ ] 改动：现有的 "Glass opacity" 滑块接到 kit 的 tint 上；背景设置下面加"模糊程度"滑块。拖动时所有玻璃实时跟着变，另加一个"恢复默认"
 - [ ] 验证
   - [ ] 实机：两个滑块各拉到两端和中间，截面板、菜单、对话框；`data-glass-off` 下 CSS 外观也跟着变
   - [ ] 性能：拖动滑块时只有 kit 引擎在重画，React 不重渲染（`--renders`）；松手 1 秒内 rAF 归零
