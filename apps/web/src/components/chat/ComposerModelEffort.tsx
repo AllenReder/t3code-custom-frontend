@@ -31,6 +31,9 @@ import {
 } from "../ui/menu";
 import type { ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
+import { GLASS_FOCUS_RING } from "../liquid-glass-adapters/glassControl";
+import { glassControlSize } from "../liquid-glass-adapters/glassControlSizes";
+import { GlassStepperCanvas, GlassStepperScene } from "../liquid-glass-adapters/glassStepper";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import {
@@ -330,6 +333,7 @@ function EffortSlider(props: {
   const last = count - 1;
   // A drag moves the pill continuously; the level changes when it is released.
   const [dragPosition, setDragPosition] = useState<number | null>(null);
+  const [glass] = useState(() => new GlassStepperScene());
   const pointerStart = useRef<number | null>(null);
   const releasedAt = useRef<number | null>(null);
   const shown = dragPosition !== null ? Math.round(dragPosition) : index;
@@ -365,6 +369,7 @@ function EffortSlider(props: {
     pick(next);
   };
   const endDrag = () => {
+    glass.hold(false);
     pointerStart.current = null;
     if (dragPosition === null) return;
     releasedAt.current = dragPosition;
@@ -483,7 +488,9 @@ function EffortSlider(props: {
           data-effort-level={locked ? undefined : valueLabel}
           data-dragging={dragPosition !== null || undefined}
           className={cn(
-            "group/slider relative grid h-8.5 touch-none rounded-full bg-foreground/[0.06] p-0.5 outline-none select-none",
+            "group/slider relative grid touch-none rounded-full bg-foreground/[0.06] p-0.5 outline-none select-none data-glass-drawn:bg-transparent",
+            glassControlSize.effort,
+            GLASS_FOCUS_RING,
             locked
               ? "cursor-not-allowed opacity-64"
               : "cursor-pointer data-dragging:cursor-grabbing",
@@ -493,6 +500,7 @@ function EffortSlider(props: {
           onPointerDown={(event) => {
             if (locked || event.button !== 0) return;
             event.currentTarget.setPointerCapture(event.pointerId);
+            glass.hold(true);
             pointerStart.current = event.clientX;
             pick(Math.round(positionAt(event.currentTarget, event.clientX)));
           }}
@@ -506,11 +514,12 @@ function EffortSlider(props: {
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
+          <GlassStepperCanvas scene={glass} count={count} index={index} drag={dragPosition} />
           {index >= 0 || dragPosition !== null ? (
             <span
               ref={pillRef}
               aria-hidden="true"
-              className="absolute top-0.5 bottom-0.5 left-0.5 origin-left rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset dark:bg-foreground/15 dark:ring-white/10"
+              className="in-data-glass-drawn:hidden absolute top-0.5 bottom-0.5 left-0.5 origin-left rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset dark:bg-foreground/15 dark:ring-white/10"
               style={{
                 width: `calc((100% - 4px) / ${count})`,
                 transform: `translateX(${pillPosition * 100}%)`,
