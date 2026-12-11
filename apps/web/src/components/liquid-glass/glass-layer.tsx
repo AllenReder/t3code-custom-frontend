@@ -1281,6 +1281,7 @@ export function GlassLayer({
       const box = e.target instanceof Element ? e.target : null
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
+      else if (host.contains(box)) return
       else {
         const a = box.getBoundingClientRect()
         const b = canvas.getBoundingClientRect()
