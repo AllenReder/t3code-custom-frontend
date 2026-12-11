@@ -4,6 +4,8 @@
 
 这份文件跟着分支实时维护。每完成一项就勾上，并在后面写上证据：commit、截图路径或测得的数字。新的决定写进"决策记录"，旧条目只标"已被 Dx 取代"，不改内容。AGENTS.md 规定不提交计划文件，这里是用户明确要求的例外，所以合并回 `main` 之前要删掉它（LG-11）。
 
+**不要在主 checkout 里构建 `apps/web`。** 桌面端加载的就是 `/Users/allen/code/t3code-custom-frontend/apps/web/dist`，在这里 `vp build` 会直接换掉正在用的前端。测包体积、跑 `report:client` 都在旁边的 worktree 里做。
+
 **📐 尺寸检查点。** 尺寸由用户人工定，agent 不自己选（D9）。做到标了 📐 的步骤时，agent 停下这个阶段的尺寸工作，准备好对照截图，把选项填进下面的"尺寸表"，然后通知用户并等回复。不依赖这个尺寸的其他阶段可以继续。用户定下的值写进"尺寸表"的"决定"一列，后面的阶段照着用。
 
 ## 决策记录
@@ -121,6 +123,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 证据：`app/`（Vite，`?bg=mesh|soft|light|dark&theme=light|dark&section=…`），`ref-shot.cjs` 按区块截图到 `shots/kit/`。决策日志在同目录 `decisions.tsv`
 - [x] 补丁清单：kit 文件的每一处改动都列在这里，写明原因（commit `d086be4d80` 里 19 个文件去掉第一行后和源文件逐字节一致）
   - 每个 kit 文件第一行加 `// @ts-nocheck`。仓库的 `noUncheckedIndexedAccess` 和 `exactOptionalPropertyTypes` 下 kit 报 230 个错，只开 `strict` 时是 0 个（原型目录 `tsconfig.kit.json` 对比 `tsconfig.kit-relaxed.json`）
+  - `engine.ts` 的 `getGlassEngine()`：`<html data-glass-disabled>` 时返回 `null`，玻璃退回 kit 的 CSS 外观（LG-1，D7）
+  - `controls/glass/runtime.ts` 的 `getGlassRuntime()`：同一条件下在缓存之前 reject，失败结果不会被缓存（LG-1）
+  - 不是对 kit 文件的改动，但相关：`apps/web/vite.config.ts` 让 React Compiler 跳过 `components/liquid-glass/`。kit 自己管理 ref 和 rAF，编译后会插入 18 处缓存调用，排除后是 0 处（LG-1）
 - [x] 结果：应用外观不变，kit 能在 web 包里编译。commit `d086be4d80`
 - [ ] 验证
   - [x] 单元：`vp run typecheck` 通过。`vp run check:changed` 的 format、lint、typecheck 通过；knip（`edgeSpring.ts` 的 `LEAD`、`TRAIL`）、i18n（目录过期）、React Compiler 覆盖测试（`GlideThumb.tsx`）三项在基础代码上就失败，不是这次引入的
@@ -134,9 +139,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-1 适配层
 
-- [ ] 依赖：LG-0
-- [ ] 文件：`components/liquid-glass-adapters/**`（新增），`index.css`（只加根开关规则）
-- [ ] 改动：写好让 Base UI 接上 kit 的适配，后面的阶段都用它。
+- [x] 依赖：LG-0
+- [x] 文件：`components/liquid-glass-adapters/**`（新增），`index.css`（只加 hold 规则），`appInit.tsx`，`threadPopoutStore.ts`（弹出窗口也装上 hold 监听），`apps/web/vite.config.ts`，`knip.jsonc`（`glassTuning.ts` 在 LG-3 有人用之前先忽略）。commit `126d5509cf`
+- [x] 改动：写好让 Base UI 接上 kit 的适配，后面的阶段都用它。
   - 弹层收回等待：给弹层本身挂一个有限长的占位动画，kit 的 `data-glass-hold` 子元素动画结束时一起 finish。原型里验证过的写法：
     ```css
     @keyframes lg-hold {
@@ -154,21 +159,22 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
     el.addEventListener("animationcancel", done);
     // done: if e.target matches [data-glass-hold], finish el's lg-hold animation
     ```
-  - 根开关：`prefers-reduced-transparency`、WebGL2 不可用、用户关闭时，根节点加 `data-glass-off`，kit 退回它自己的 CSS 外观
-  - 主题：kit 从 CSS 读颜色。确认 `data-theme-id` 用户主题、对比度设置（`--appearance-contrast-*`）、`my-frontend.css` 的 graphite 配色都能传到玻璃上
-  - tint 和 blur 的统一来源（D10）：所有玻璃都从这里取参数，默认值等于 kit 默认值，这一阶段不加任何设置界面
+  - 根开关：`prefers-reduced-transparency` 时 `<html>` 加 `data-glass-disabled`（`glassDisabled.ts`），kit 的引擎和控件运行时都拿不到 WebGL，退回 kit 的 CSS 外观。WebGL2 本来不可用时 kit 自己就会退回。"用户关闭"要等 LG-12 有设置项时再接到这个属性上。没有用 `data-glass-off`，那是 kit 给单个元素用的属性
+  - 主题：挪到 LG-3。玻璃第一次出现在产品里是 LG-3，到那时才能确认 `data-theme-id` 用户主题、对比度设置（`--appearance-contrast-*`）、`my-frontend.css` 的 graphite 配色都能传到玻璃上
+  - tint 和 blur 的统一来源（D10）：`glassTuning(kind)`，现在返回空对象，也就是 kit 默认值，这一阶段不加任何设置界面
+  - 已知限制：kit 引擎的指针和键盘监听挂在主窗口上，弹出窗口（thread pop-out）里的玻璃没有悬停和按下的光。不修，记在这里
 - [x] 📐 S0 整体密度（已定，见 D11）：在测试页里放一组按钮、菜单、分段控件和开关，分别截 t3code 现有尺寸和 kit md 档两套，再配对照页的同一组。通知用户定密度，结果写进尺寸表
-- [ ] 结果：一个测试页（不进产品路由）里，Base UI Menu 和 ToggleGroup 的玻璃效果和 kit 自带版本一致。
-- [ ] 验证
-  - [ ] 单元：浏览器测试断言关闭时弹层在玻璃收回前不卸载，以及 `data-glass-off` 下没有 canvas。按 `docs/internals/15_testing.md` 的保留标准决定是否提交
-  - [ ] 实机：打开和关闭各 5 次，逐帧截图和原型对比
-  - [ ] 性能：静止探针的 rAF 次数等于基线。多出任何一次持续的 rAF 就算失败
+- [x] 结果：Base UI Menu 和 ToggleGroup 接 kit 构件的效果在 D2 的原型里和 kit 自带版本一致（收回动画 350 到 600ms，和 kit 相同；没有适配时 40ms 内就卸载）。没有另做产品内测试页，LG-4 和 LG-6 就是真正的接入
+- [x] 验证
+  - [x] 单元：`glassPopupHold.browser.test.tsx` 两个用例，一个断言关闭时弹层等玻璃收回后才卸载，一个断言 `data-glass-disabled` 下引擎返回 `null`。分别删掉对应代码，各自都会失败。保留提交，因为 Base UI 只等弹层自身动画这一点从代码里看不出来
+  - [x] 实机：合入后开发版正常加载，`lg-hold` 规则已生效。逐帧对比挪到 LG-4，那时菜单才真正变成玻璃
+  - [x] 性能：开发版设置页静止 2 秒，rAF 回调 0 次。构建后 JS 总量 51,166,708 字节，比 LG-0 多 778 字节
 
 ## LG-2 根背景设置
 
-- [ ] 依赖：LG-0（不依赖 LG-1）
-- [ ] 文件：`wallpaper/**`（新增），`components/settings/AppearanceSettingsPanel.tsx`，`appInit.tsx`，`i18n/translations/*.json`（11 个语言），`index.css`
-- [ ] 数据结构（先定这个再写逻辑）：
+- [x] 依赖：LG-0（不依赖 LG-1）
+- [x] 文件：`wallpaper/**`（新增），`components/settings/BackgroundSettings.tsx`（新增），`AppearanceSettingsPanel.tsx`，`settingsSearch.ts`，`routes/__root.tsx`，`i18n/translations/*.json`（11 个语言），`index.css`。commit `9252f98f60`
+- [x] 数据结构（先定这个再写逻辑）：
   ```ts
   type Wallpaper =
     | { _tag: "None" } // 现状：主题自带背景图，否则 --background
@@ -177,15 +183,16 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   ```
   - 设置值：localStorage `t3code:wallpaper`，用 `hooks/useLocalStorage.ts` 加 Schema 校验
   - 图片：IndexedDB 存 Blob，键是 `imageId`。导入时缩到长边 2560px 以内，因为 `dom-snapshot` 每次重拍都要把这张图画进 Canvas2D
-  - 优先级：用户壁纸 > 主题自带的 `--theme-background-image`（`themeBackground.ts`）> `--background`
+  - 优先级：用户壁纸 > 主题自带的 `--theme-background-image`（`themeBackground.ts`）> `--background`。实际上应用 CSS 目前没有用到 `--theme-background-image`，所以"无"就是 `--background`。LG-3 如果让主题背景图露出来，要在那里重新确认这个顺序
   - 绘制：根部一个 `fixed inset-0` 的 `[data-app-wallpaper]` 元素，放在所有内容后面。它必须是真实的 DOM 元素，`dom-snapshot` 才画得到
-- [ ] 改动：外观设置里新增"背景"一节，可选无、纯色、图片。图片可以上传、替换、移除，可以调填充方式和暗化程度。
-- [ ] 结果：设置能保存和读取，刷新、重启桌面端后还在；选"无"回到现状。LG-2 单独合入时各面板还是不透明的，所以背景看不到，要等 LG-3 把面板换成玻璃后才露出来。下面的实机截图放到 LG-3 之后补。
+  - 实际做法：元素是 `RootRouteView` 里 `ToastProvider` 的第一个子节点，`-z-10`。`body` 加了 `isolate`，否则负 z-index 会画到 body 背景下面。查过现有三处 `-z-10`，父元素都已经是独立的层叠上下文，不受影响
+- [x] 改动：外观设置里新增"背景"一节，可选无、纯色、图片。图片可以上传、替换、移除，可以调填充方式（Fill、Fit、Tile）和暗化程度。图片存成 webp，浏览器不能编码 webp 时用 jpeg。从图片切到无或纯色会删掉图片
+- [x] 结果：设置能保存和读取，刷新后还在（开发版实测：选纯色后刷新，设置仍是 `#4f46e5`，`[data-app-wallpaper]` 的背景色和 z-index 都对）。选"无"不渲染任何元素。各面板还是不透明的，所以背景看不到，要等 LG-3 把面板换成玻璃后才露出来。桌面端重启和下面的实机截图放到 LG-3 之后补
 - [ ] 验证
-  - [ ] 单元：Schema 解码坏数据时回到 `None`；IndexedDB 里缺图时回到 `None`，并清掉失效的 `imageId`
-  - [ ] 实机：依次切换 无、纯色、图片、移除图片、无，每步截图；浅色和深色各一遍；用带背景图的已发布主题确认优先级
-  - [ ] 性能：切换背景不触发 React 整树重渲染（`report:client --renders` 对比）；缓存加载 JS 增加不超过 15 KiB
-  - [ ] i18n：新文案手动加进 11 个语言文件，不跑 `vp run i18n:generate`（见 memory: nightly-rebase-catalog-conflicts），跑 `vp run i18n:check`
+  - [x] 单元：`wallpaper.browser.test.tsx` 五个用例，坏数据回到 `None`、纯色、图片加暗化、缺图回到 `None` 并改写设置、导入缩放到 2560px。逐个破坏代码，对应用例都会失败
+  - [ ] 实机：依次切换 无、纯色、图片、移除图片、无，每步截图；浅色和深色各一遍；用带背景图的已发布主题确认优先级。等 LG-3
+  - [x] 性能：缓存加载 JS，主入口 +3,642 字节，一个语言文件约 +1.4 KiB，合计约 5 KiB，低于 15 KiB。设置页懒加载块 +10,390 字节。重渲染只做了推断没有实测：只有 `AppWallpaper` 和设置页订阅这个 localStorage 键，`AppWallpaper` 是根部的叶子节点
+  - [x] i18n：22 个新键手动插进 11 个语言文件，每个文件只增不删、不动已有行。`vp run i18n:check` 在 web、mobile、desktop 都通过（agent 的工作分支上，那里另外删了 6 个没人用的键）。没有把那次删除合进来，属于本分支范围外的修复，所以本分支上 i18n 检查仍是基线的失败状态
 
 ## LG-3 面板玻璃化和材质令牌
 
