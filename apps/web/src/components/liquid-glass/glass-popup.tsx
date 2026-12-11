@@ -244,6 +244,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let holdEl: HTMLElement | null = null
   let triggerView: GlassView | null = null
   let panelView: GlassView | null = null
+  // t3code: the document and window the popup is in, which are a pop-out's own, not this page's.
+  const docOf = () => (host ?? content)?.ownerDocument ?? document
+  const winOf = () => docOf().defaultView ?? window
 
   const open: Spring = { x: 0, v: 0 }
   const bridge: Spring = { x: 0, v: 0 }
@@ -877,7 +880,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           back.fillStyle = fill
           back.fillRect(0, 0, box.W, box.H)
           const target = back.canvas
-          const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`
+          const doc = docOf() // t3code
+          const win = winOf() // t3code
+          const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(win.scrollX)}:${Math.round(win.scrollY)}`
           const now = performance.now()
           if (!page.ctx) page.ctx = page.canvas.getContext('2d')
           const region = { left: box.L, top: box.T, right: box.L + box.W, bottom: box.T + box.H }
@@ -887,8 +892,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           const rides =
             page.rigid &&
             page.size === `${target.width}:${target.height}` &&
-            Math.abs(box.L - page.left + scrollX - page.sx) < 0.05 &&
-            Math.abs(box.T - page.top + scrollY - page.sy) < 0.05 &&
+            Math.abs(box.L - page.left + win.scrollX - page.sx) < 0.05 &&
+            Math.abs(box.T - page.top + win.scrollY - page.sy) < 0.05 &&
             !page.pinned.some((el) => {
               const b = el.getBoundingClientRect()
               return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom
@@ -922,8 +927,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.size = `${target.width}:${target.height}`
             page.left = box.L
             page.top = box.T
-            page.sx = scrollX
-            page.sy = scrollY
+            page.sx = win.scrollX
+            page.sy = win.scrollY
             if (page.canvas.width !== target.width || page.canvas.height !== target.height) {
               page.canvas.width = target.width
               page.canvas.height = target.height
@@ -932,7 +937,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.ctx.clearRect(0, 0, target.width, target.height)
             page.ctx.setTransform(back.getTransform())
             const found = { pinned: [] as Element[], touched: false, loose: false }
-            drawDom(page.ctx, document.body, {
+            drawDom(page.ctx, doc.body, {
               origin: { left: box.L, top: box.T },
               region,
               skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
@@ -971,7 +976,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   const mirrorOf = (box: Box, height: number): NonNullable<GlassLens['reflection']> => ({
     height,
     paint: (around, reach) => {
-      drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
+      drawAround(around, docOf().body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
         skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
         onStale: dirty,
       })
@@ -1039,6 +1044,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (!canvas || !el || !ctx || !engine) return () => {}
     const e = engine
     host = el
+    // t3code: the window the popup is in, which is a pop-out's own, not this page's.
+    const win = el.ownerDocument.defaultView ?? window
     el.dataset.glassAnchor = ''
     if (tempo) el.dataset.glassTempo = tempo
     const page = newPage()
@@ -1366,7 +1373,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         bubbles: true,
         cancelable: true,
         composed: true,
-        view: window,
+        view: win, // t3code
         pointerId: ev.pointerId,
         pointerType: ev.pointerType,
         isPrimary: ev.isPrimary,
@@ -1406,11 +1413,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const onPointer = () => {
       byKey = false
     }
-    addEventListener('keydown', onKey, { capture: true })
-    addEventListener('pointerdown', onPointer, { capture: true })
+    win.addEventListener('keydown', onKey, { capture: true })
+    win.addEventListener('pointerdown', onPointer, { capture: true })
     el.addEventListener('pointerdown', onGate, { capture: true })
-    addEventListener('pointerup', onRelease, { capture: true })
-    addEventListener('pointercancel', onRelease, { capture: true })
+    win.addEventListener('pointerup', onRelease, { capture: true })
+    win.addEventListener('pointercancel', onRelease, { capture: true })
     el.addEventListener('pointerdown', onDown)
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointercancel', onUp)
@@ -1431,14 +1438,14 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       if (panelView) panelView.repaint = true
       e.wake()
     }
-    addEventListener('scroll', onScroll, { passive: true, capture: true })
+    win.addEventListener('scroll', onScroll, { passive: true, capture: true })
     e.add(view)
     return () => {
-      removeEventListener('keydown', onKey, { capture: true })
-      removeEventListener('pointerdown', onPointer, { capture: true })
+      win.removeEventListener('keydown', onKey, { capture: true })
+      win.removeEventListener('pointerdown', onPointer, { capture: true })
       el.removeEventListener('pointerdown', onGate, { capture: true })
-      removeEventListener('pointerup', onRelease, { capture: true })
-      removeEventListener('pointercancel', onRelease, { capture: true })
+      win.removeEventListener('pointerup', onRelease, { capture: true })
+      win.removeEventListener('pointercancel', onRelease, { capture: true })
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointerup', onUp)
       el.removeEventListener('pointercancel', onUp)
@@ -1453,7 +1460,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
       ro.disconnect()
-      removeEventListener('scroll', onScroll, { capture: true })
+      win.removeEventListener('scroll', onScroll, { capture: true })
       for (const p of pages) clearTimeout(p.timer)
       delete el.dataset.glassReady
       delete el.dataset.glassTone

@@ -139,6 +139,15 @@ describe("glass popups keep Base UI's interaction", () => {
     const container = document.createElement("div");
     const popups = document.createElement("div");
     child.document.body.append(container, popups);
+    // Under the menu this page is red and the pop-out is green: the glass refracts the pop-out's.
+    const paint = (doc: Document, colour: string) => {
+      const block = document.createElement("div");
+      block.style.cssText = `position:fixed;inset:0;background:${colour}`;
+      doc.body.append(block);
+      return { [Symbol.dispose]: () => block.remove() };
+    };
+    using _red = paint(document, "rgb(255 0 0)");
+    using _green = paint(child.document, "rgb(0 255 0)");
     using _close = { [Symbol.dispose]: () => child.close() };
     // router: false - nothing here navigates.
     await using _screen = await render(
@@ -168,6 +177,36 @@ describe("glass popups keep Base UI's interaction", () => {
       )
       .toBe("1");
     expect(child.document.querySelector("[data-glass-ghost]")).not.toBeNull();
+    const glassColour = () => {
+      const canvas = child.document.querySelector<HTMLCanvasElement>(
+        "[data-slot=menu-popup] > canvas",
+      );
+      if (!canvas || canvas.width === 0) return null;
+      const scratch = document.createElement("canvas");
+      scratch.width = 32;
+      scratch.height = 32;
+      const ctx = scratch.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(canvas, 0, 0, 32, 32);
+      const { data } = ctx.getImageData(0, 0, 32, 32);
+      let [red, green, drawn] = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]! < 128) continue;
+        red += data[i]!;
+        green += data[i + 1]!;
+        drawn += 1;
+      }
+      return drawn === 0 ? null : { red: red / drawn, green: green / drawn };
+    };
+    await expect
+      .poll(
+        () => {
+          const colour = glassColour();
+          return colour !== null && colour.green > colour.red + 10;
+        },
+        { timeout: 8000 },
+      )
+      .toBe(true);
 
     child.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await expect
