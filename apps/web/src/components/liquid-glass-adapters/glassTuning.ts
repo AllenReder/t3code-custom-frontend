@@ -1,4 +1,4 @@
-export type GlassSurfaceKind = "panel" | "popup" | "dialog" | "control";
+export type GlassSurfaceKind = "popup" | "dialog" | "control";
 
 /** Left out, a field keeps the kit's own default. */
 export interface GlassTuning {

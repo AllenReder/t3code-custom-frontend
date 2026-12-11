@@ -511,12 +511,7 @@ export function AppSidebarLayout({
         {children}
         <BackgroundThreadAnnouncer />
         <SidebarControl showSidebar={showSidebar} />
-        {isElectron ? (
-          <>
-            <div aria-hidden className="drag-region fixed inset-x-0 top-0 h-(--pane-inset)" />
-            <HistorySwipeNavigation />
-          </>
-        ) : null}
+        {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>
   );

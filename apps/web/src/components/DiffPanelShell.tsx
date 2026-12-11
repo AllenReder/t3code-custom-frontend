@@ -29,7 +29,7 @@ export function DiffPanelShell(props: {
     <div
       className={cn(
         "flex h-full min-w-0 flex-col",
-        (props.mode === "sheet" || props.mode === "sidebar") && "bg-background",
+        props.mode === "sheet" || props.mode === "sidebar" ? "bg-background" : "bg-pane",
         props.mode === "inline"
           ? "w-[42vw] min-w-[360px] max-w-[560px] shrink-0 border-l border-border"
           : "w-full",

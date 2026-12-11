@@ -145,13 +145,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-saturation: 1.5;
   --glass-sheet-color: white;
   --glass-sheet-tint: max(calc(var(--glass-opacity) * 0.75), calc(var(--glass-opacity) * 2 - 100%));
-  /* Pane layout. The sidebar, the main content and the right panel are glass panes: the gap
-     between neighbours, the inset from the window edge, the corner radius and the header height.
-     The defaults are the flush, square layout. */
-  --pane-gap: 0px;
-  --pane-inset: 0px;
-  --pane-radius: 0px;
-  --pane-header-height: 52px;
   /* Sizes of dialogs, alerts and the command palette (S6), in one place; the defaults are
      today's. Alerts share the dialog's radius and footer. For the footer's buttons to sit
      concentric with the corner, radius = button height / 2 + footer inset (both insets equal).
@@ -166,17 +159,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --command-width: 36rem;
   --command-row-height: 1.75rem;
   --desktop-window-right-resize-inset: 0px;
-  --workspace-topbar-height: var(--pane-header-height);
-  --workspace-controls-top: var(--pane-inset);
+  --workspace-topbar-height: 52px;
+  --workspace-controls-top: 0px;
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;
   /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */
   --workspace-controls-left-inset: calc(
-    var(--pane-inset) + var(--sidebar-content-inset) + 0.5rem -
-      (var(--workspace-titlebar-control-size) - 1rem) / 2
+    var(--sidebar-content-inset) + 0.5rem - (var(--workspace-titlebar-control-size) - 1rem) / 2
   );
   --workspace-controls-left: calc(env(safe-area-inset-left) + var(--workspace-controls-left-inset));
-  --workspace-controls-right: calc(env(safe-area-inset-right) + var(--pane-inset) + 0.75rem);
+  --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 46rem;
@@ -217,8 +209,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 .wco {
   --native-titlebar-height: env(titlebar-area-height, 0px);
-  --workspace-topbar-height: max(40px, env(titlebar-area-height, var(--pane-header-height)));
-  --workspace-controls-top: calc(env(titlebar-area-y, 0px) + var(--pane-inset));
+  --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
+  --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + var(--workspace-controls-left-inset));
   --workspace-controls-right: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
@@ -1247,6 +1239,43 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   background-size: var(--surface-grain-size);
 }
 
+/* The base panes (the sidebar, the main content, the right panel) are flat and opaque. While a
+   wallpaper shows (AppWallpaper sets data-has-wallpaper on <html>), the sidebar and the main
+   content, which holds the right panel, take the kit card's tint over it: 85% of the pane's own
+   colour in light, 62% in dark. A fill inside them is bg-pane and goes clear, or the tints stack.
+   The card's 3px frost goes on the wallpaper image, once, not on each pane as a backdrop-filter:
+   that is redone on every frame a pane scrolls, 6x fewer frames a second in a flat-out scroll. */
+@utility bg-pane {
+  background-color: var(--background);
+}
+
+:root[data-has-wallpaper] {
+  --pane-tint: 85%;
+  --pane-frost: 3px;
+
+  @variant dark {
+    --pane-tint: 62%;
+  }
+}
+
+:root[data-has-wallpaper] [data-slot="sidebar-inner"] {
+  background-color: color-mix(in srgb, var(--sidebar) var(--pane-tint), transparent);
+}
+
+:root[data-has-wallpaper] [data-slot="sidebar-inset"] {
+  background-color: color-mix(in srgb, var(--background) var(--pane-tint), transparent);
+}
+
+:root[data-has-wallpaper] .bg-pane {
+  background-color: transparent;
+}
+
+/* The oversize keeps the blur's soft edge off the window. */
+[data-app-wallpaper="image"] {
+  inset: calc(var(--pane-frost) * -4);
+  filter: blur(var(--pane-frost));
+}
+
 /* Suppress all transitions during theme changes */
 .no-transitions,
 .no-transitions *,
@@ -1397,9 +1426,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --sidebar-foreground: var(--color-zinc-900);
   --sidebar-muted-foreground: var(--color-zinc-500);
   --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 6%, transparent);
-  --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 9%, transparent);
-  --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
+  --sidebar-row-hover: var(--color-zinc-25);
+  --sidebar-row-active: var(--color-white);
+  --sidebar-row-selected: var(--color-white);
   --sidebar-border: var(--color-zinc-200);
   --sidebar-stage-fade: var(--sidebar);
 

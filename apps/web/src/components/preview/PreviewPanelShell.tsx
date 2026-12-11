@@ -16,7 +16,6 @@ import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 
-import { GlassPane, useInsideGlassPane } from "../liquid-glass-adapters/GlassPane";
 import { RightPanelResizeHandle } from "./RightPanelResizeHandle";
 
 export type PreviewPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
@@ -85,7 +84,6 @@ function PreviewPanelShellFrame(
   const gt = useGT();
   const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt`Workspace panel`);
   const isInline = props.mode === "inline";
-  const nested = useInsideGlassPane();
   const collapsible = isInline && props.open !== undefined;
   const restoreFocusOnUnmount = props.restoreFocusOnUnmount ?? collapsible;
   const open = props.open ?? true;
@@ -174,8 +172,7 @@ function PreviewPanelShellFrame(
     host.toggleAttribute("inert", collapsed);
   }, [collapsible, open, hostRef]);
   return (
-    <GlassPane
-      glass={isInline}
+    <div
       ref={attachHost}
       onFocus={rememberFocusOrigin}
       onBlur={(event) => {
@@ -192,19 +189,18 @@ function PreviewPanelShellFrame(
       onMouseUp={props.onMouseUp}
       className={cn(
         "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch",
+        // Inline, the panel sits in the main pane and shares its fill; a sheet or a popup brings its own.
+        isInline ? "bg-pane" : "bg-background",
         isInline
-          ? cn(
-              "text-foreground!",
-              maximized
-                ? "flex-1"
-                : cn("shrink-0", nested ? "border-l border-border" : open && "ml-(--pane-gap)"),
-            )
-          : "w-full bg-background",
+          ? maximized
+            ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
+              "flex-1"
+            : "shrink-0 border-l border-border"
+          : "w-full",
         collapsible &&
-          "[[data-panel-animations=true]_&]:transition-[width,margin-left,visibility] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
+          "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
         collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
-        collapsible && !open && "pointer-events-none invisible",
-        collapsible && !open && !nested && "-ml-0.5",
+        collapsible && !open && "pointer-events-none",
       )}
       style={
         isInline
@@ -229,7 +225,7 @@ function PreviewPanelShellFrame(
       <div
         className={cn(
           "h-full min-h-0 w-full",
-          isInline && "overflow-clip rounded-[inherit]",
+          collapsible && "overflow-clip",
           collapsible && !maximized && "flex justify-end [--resizable-width:inherit]",
         )}
       >
@@ -240,13 +236,13 @@ function PreviewPanelShellFrame(
           )}
           style={
             collapsible && !maximized
-              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - ${nested ? 1 : 2}px)` }
+              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
               : undefined
           }
         >
           {props.children}
         </div>
       </div>
-    </GlassPane>
+    </div>
   );
 }

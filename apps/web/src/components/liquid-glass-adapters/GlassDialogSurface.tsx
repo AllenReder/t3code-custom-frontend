@@ -2,7 +2,6 @@ import type { ComponentProps, CSSProperties } from "react";
 
 import { GlassCard } from "../liquid-glass/glass-card";
 import { SURFACE_CARD } from "../liquid-glass/glass-popup";
-import { InsideGlassPane } from "./GlassPane";
 import { glassTuning } from "./glassTuning";
 
 // The card's CSS look, before its first frame and under data-glass-disabled, keeps following the
@@ -26,20 +25,18 @@ export function GlassDialogSurface({
   ...props
 }: ComponentProps<"div">) {
   return (
-    <InsideGlassPane value>
-      <GlassCard
-        {...SURFACE_CARD}
-        {...glassTuning("dialog")}
-        className={className ?? ""}
-        style={{ ...CSS_LOOK, ...style }}
-        {...props}
-      >
-        <span
-          aria-hidden
-          className="dialog-shadow pointer-events-none absolute inset-0 -z-[3] rounded-[inherit]"
-        />
-        {children}
-      </GlassCard>
-    </InsideGlassPane>
+    <GlassCard
+      {...SURFACE_CARD}
+      {...glassTuning("dialog")}
+      className={className ?? ""}
+      style={{ ...CSS_LOOK, ...style }}
+      {...props}
+    >
+      <span
+        aria-hidden
+        className="dialog-shadow pointer-events-none absolute inset-0 -z-[3] rounded-[inherit]"
+      />
+      {children}
+    </GlassCard>
   );
 }

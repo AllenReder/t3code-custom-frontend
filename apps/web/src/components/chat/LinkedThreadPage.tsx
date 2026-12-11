@@ -56,7 +56,7 @@ export function LinkedThreadPage(props: {
         visible
         autoConnect={props.autoConnect === true}
         renderHeader={(title) => (
-          <WorkspacePageHeader electron={isElectron} className="relative">
+          <WorkspacePageHeader electron={isElectron} className="relative bg-pane">
             <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
               <WorkspaceBreadcrumbItem current>
                 <h1 className="truncate">{title}</h1>

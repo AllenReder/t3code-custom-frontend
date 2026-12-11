@@ -74,6 +74,9 @@
     --muted: #252526;
     --border: #2b2b2b;
     --input: #3c3c3c;
+    --sidebar-row-hover: #2a2d2e;
+    --sidebar-row-active: #37373d;
+    --sidebar-row-selected: #37373d;
   }
 }
 

@@ -2,7 +2,7 @@ import "~/index.css";
 
 import { expect, it, vi } from "vite-plus/test";
 
-import { render } from "../../test/render";
+import { fakeTimers, render } from "../../test/render";
 import { AppWallpaper } from "./AppWallpaper";
 import {
   importWallpaperImage,
@@ -34,6 +34,7 @@ it("reads a stored value that fails to decode as None and paints nothing", async
     await using _screen = await render(<AppWallpaper />, { router: false });
     expect(readWallpaper()).toEqual(NO_WALLPAPER);
     expect(wallpaperElement()).toBeNull();
+    expect(document.documentElement.hasAttribute("data-has-wallpaper")).toBe(false);
   }
 });
 
@@ -45,6 +46,8 @@ it("paints a color on a fixed element that takes no pointer events", async () =>
   expect(style.backgroundColor).toBe("rgb(51, 102, 153)");
   expect([style.position, style.pointerEvents]).toEqual(["fixed", "none"]);
   expect(element.getAttribute("aria-hidden")).toBe("true");
+  // The panes' translucent look is CSS keyed on this attribute.
+  expect(document.documentElement.hasAttribute("data-has-wallpaper")).toBe(true);
 });
 
 it("paints a stored image under a dim layer, and deletes the image when the setting moves on", async () => {
@@ -61,6 +64,34 @@ it("paints a stored image under a dim layer, and deletes the image when the sett
   writeWallpaper(NO_WALLPAPER);
   await vi.waitFor(async () => expect(await readWallpaperImage("image")).toBeUndefined());
   await vi.waitFor(() => expect(wallpaperElement()).toBeNull());
+});
+
+it("wakes the glass behind the wallpaper only once the image has decoded", async () => {
+  await putWallpaperImage("image", new Blob(["pixels"], { type: "image/webp" }));
+  setup({ _tag: "Image", imageId: "image", fit: "cover", dim: 0 });
+  let finishDecode = () => {};
+  using _decode = vi.spyOn(HTMLImageElement.prototype, "decode").mockReturnValue(
+    new Promise<void>((resolve) => {
+      finishDecode = resolve;
+    }),
+  );
+  const host = document.createElement("div");
+  host.setAttribute("data-glass-host", "");
+  const woken = vi.fn();
+  host.addEventListener("glass-measure", woken);
+  document.body.append(host);
+  using _timers = fakeTimers();
+  try {
+    await using _screen = await render(<AppWallpaper />, { router: false });
+    await vi.waitFor(() => expect(wallpaperElement()).not.toBeNull());
+    // Glass that took its picture now would take it without the wallpaper.
+    vi.advanceTimersByTime(100);
+    expect(woken).not.toHaveBeenCalled();
+    finishDecode();
+    await vi.waitFor(() => expect(woken).toHaveBeenCalled());
+  } finally {
+    host.remove();
+  }
 });
 
 it("falls back to None and rewrites the setting when the stored image is gone", async () => {

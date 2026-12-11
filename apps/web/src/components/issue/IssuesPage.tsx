@@ -736,11 +736,11 @@ export function IssuesPage() {
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="relative flex min-h-0 flex-1">
-        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
+        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-pane">
           <WorkspacePageHeader
             electron={isElectron}
             reserveNativeControls={!rightPanelState.isOpen}
-            className="relative"
+            className="relative bg-pane"
           >
             <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
               <WorkspaceBreadcrumbItem current>

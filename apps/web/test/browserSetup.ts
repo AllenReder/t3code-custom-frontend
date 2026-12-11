@@ -31,8 +31,8 @@ await Promise.all(
   ),
 );
 
-// The test browser draws WebGL in software, about 150 ms a frame for a pane-sized glass, which
-// starves every click that waits for a stable layout. The kit falls back to its CSS look.
+// The test browser draws WebGL in software, which starves every click that waits for a stable
+// layout. The kit falls back to its CSS look.
 document.documentElement.setAttribute("data-glass-disabled", "");
 
 // Playwright's mouse outlives each test and each file, so whatever the next test mounts
