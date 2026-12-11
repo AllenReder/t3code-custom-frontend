@@ -177,10 +177,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
         <div className="relative flex min-h-full flex-col gap-1 p-1">
           <GlideThumb
             chosenKey={props.selectedInstanceId}
-            className={cn(
-              RAIL_ITEM_RADIUS_CLASS_NAME,
-              "bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset",
-            )}
+            className="[--glide-thumb-inset:2px] rounded-full bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
           />
           {showFavorites ? (
             <>

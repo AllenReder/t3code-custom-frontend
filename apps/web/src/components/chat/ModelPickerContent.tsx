@@ -326,7 +326,7 @@ function ModelPickerList({
                 <GlideThumb
                   chosenKey={glideKey}
                   observeStyle
-                  className="rounded-sm bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
+                  className="[--glide-thumb-inset:2px] rounded-full bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
                 />
               </div>
             )

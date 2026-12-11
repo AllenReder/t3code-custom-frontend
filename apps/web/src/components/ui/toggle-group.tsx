@@ -10,11 +10,12 @@ import { cn } from "~/lib/utils";
 import { Toggle as ToggleComponent, type toggleVariants } from "~/components/ui/toggle";
 
 /**
- * The segmented control's size, read from custom properties a group can override. The item's
- * corners are the track's minus the inset, so the two stay concentric and a pill-high item is a pill.
+ * The segmented control's size, read from custom properties a group can override. The track is a
+ * pill (half an item plus the inset) at every item height, and the item's corners are the track's
+ * minus the inset, so the two stay concentric.
  */
 const SEGMENTED_SIZE =
-  "[--segmented-item-h:1.5rem] [--segmented-item-px:0.625rem] [--segmented-inset:0.125rem] [--segmented-radius:var(--radius-lg)]";
+  "[--segmented-item-h:1.75rem] [--segmented-item-px:0.75rem] [--segmented-inset:0.125rem] [--segmented-radius:calc(var(--segmented-item-h)_/_2_+_var(--segmented-inset))]";
 
 const SEGMENTED_ITEM_HEIGHT = {
   compact: "[--segmented-item-h:1.75rem]",
