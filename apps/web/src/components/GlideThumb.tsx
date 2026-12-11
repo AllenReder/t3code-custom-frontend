@@ -1,5 +1,7 @@
-import { createElement, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
+import { GlassLayer } from "~/components/liquid-glass/glass-layer";
+import { glassTuning } from "~/components/liquid-glass-adapters/glassTuning";
 import { type Edges, edgesAt, FRAME_MS, trajectory } from "~/lib/edgeSpring";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
@@ -173,7 +175,7 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
   const box = scope();
   const stopResize = box ? observeResize(box, schedule) : () => {};
   const onMutations = (records: MutationRecord[]) => {
-    if (records.some((record) => record.target !== thumb)) schedule();
+    if (records.some((record) => !thumb.contains(record.target))) schedule();
   };
   // Choices and text anywhere below (a title that wraps moves the rows under it), and rows
   // coming, going or reordering in the scope or its `[data-glide-rows]` list.
@@ -209,20 +211,19 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
 }
 
 /**
- * A raised fill under the one `[data-glide-chosen]` item of its scope (the nearest
- * `[data-glide-scope]`, else its parent). A new `chosenKey` springs it to the new item; a layout
- * change moves it at once. While it is placed the scope carries `data-glide-on`, which clears the
- * chosen item's own fill (index.css). Chosen items must sit above it (positioned, later in order).
+ * A glass capsule under the one `[data-glide-chosen]` item of its scope (the nearest
+ * `[data-glide-scope]`, else its parent), which must sit above it. A new `chosenKey` springs it to
+ * the new item; while placed, the scope carries `data-glide-on` (index.css). `className` styles the
+ * capsule, whose colour and corners the glass takes; `--glide-thumb-inset` pulls it in from the item.
  */
 export function GlideThumb(props: {
   chosenKey: string | null;
   disabled?: boolean;
   /** Also follow `style` changes, for virtualized lists that position their rows inline. */
   observeStyle?: boolean;
-  as?: "span" | "li" | "div";
   className?: string;
 }) {
-  const thumbRef = useRef<HTMLElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
   const glideRef = useRef<ReturnType<typeof createGlide> | null>(null);
   const observeStyle = props.observeStyle ?? false;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the observers and animations that keep the thumb on its scope's chosen item while mounted.
@@ -240,14 +241,19 @@ export function GlideThumb(props: {
   useLayoutEffect(() => {
     glideRef.current?.choose(props.chosenKey, props.disabled ?? false);
   }, [props.chosenKey, props.disabled, glideRef]);
-  // oxlint-disable-next-line react/refs -- Hands the ref object to createElement; render never reads it.
-  return createElement(props.as ?? "span", {
-    ref: thumbRef,
-    "aria-hidden": true,
-    "data-hidden": "",
-    className: cn(
-      "pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 data-instant:transition-none motion-reduce:transition-none",
-      props.className,
-    ),
-  });
+  return (
+    <span
+      ref={thumbRef}
+      aria-hidden
+      data-hidden=""
+      className="pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 data-instant:transition-none motion-reduce:transition-none"
+    >
+      <span
+        data-glass-host=""
+        className={cn("absolute inset-[var(--glide-thumb-inset,0px)]", props.className)}
+      >
+        <GlassLayer material="tinted" pull={false} swell={false} {...glassTuning("control")} />
+      </span>
+    </span>
+  );
 }
