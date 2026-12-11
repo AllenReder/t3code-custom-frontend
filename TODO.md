@@ -144,6 +144,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - `glass-layer.tsx` 挂载时：如果宿主已经在指针下面，一开始就算悬停。按需挂载的按钮否则第一次悬停不会鼓起（LG-5）
   - `glass-popup.tsx` 的 `setTuning({tint, blur})`：弹层卡片的色调和磨砂来自 `glassTuning("popup")`，否则 kit 的 `CARD` 常量改不到（LG-4，D10）
   - `glass-popup.tsx` 的 `setByKey(boolean)`：幽灵宿主在弹层打开之后才挂载，kit 看不到是键盘还是指针打开的，由适配层从 `glassPopupHold` 的记录传进去，键盘打开和关闭仍然是瞬间的（LG-4）
+  - `dom-snapshot.ts` 的 `walk`：`fixed`、`sticky` 且 z-index 为负的元素在原位画，不再推到最后画在上面。否则 z -10 的背景被画在主内容面板和文字上面，主内容上的透明玻璃折射的是光秃秃的背景（LG-3c，commit `713f7edd23`）。滚动时的重拍次数前后相同，3500 个元素整页快照约 17 到 18ms，前后相同
+  - `dom-snapshot.ts`、`glass-layer.tsx`、`glass-lens.tsx`：快照用宿主自己的 `document` 和 `window`（`ownerDocument`），不再用主窗口的。否则线程弹出窗口里的玻璃折射的是主窗口的内容（LG-3c）。`glass-popup.tsx` 的同类改动交给 LG-4b。`engine.ts` 的窗口级监听（光标光、滚动刷新边缘、resize）仍只在主窗口
   - 不是对 kit 文件的改动，但相关：`apps/web/vite.config.ts` 让 React Compiler 跳过 `components/liquid-glass/`。kit 自己管理 ref 和 rAF，编译后会插入 18 处缓存调用，排除后是 0 处（LG-1）
 - [x] 结果：应用外观不变，kit 能在 web 包里编译。commit `d086be4d80`
 - [x] 验证
@@ -231,7 +233,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 模糊加在背景图上（3px，四周放大避免边缘发虚），不加在面板上。Chrome 真 Metal、2x、关 vsync 的滚动探针：不透明面板每秒 8.4k 帧，背景图模糊 9.3k，面板 `backdrop-filter` 1.44k（每帧多约 0.6ms，面积越大越慢）。另外面板上的 `backdrop-filter` 会让 `fixed` 子元素以它为包含块。只用了模糊，没加 kit 卡片的 `saturate(1.5)`
   - 无背景时和 `main` 一致：同一个面板外壳在 `main` worktree 和本分支里，所有面板层的计算样式和尺寸相同，2x 截图浅色、深色 pixelmatch 阈值 0 下 0 像素差异（`shots/LG-3b/parity/`）。开发版实测无背景时侧栏 `rgb(24,24,24)`、内容 `rgb(31,31,31)`，有图片背景时是同色 62%
   - 背景图解码后才唤醒玻璃：`AppWallpaper` 用 `Image.decode()` 等图片解码完再唤醒，图片还在读取时什么都不做，有测试覆盖
-  - 遗留，交给 LG-3c（分支 `lg-3c-snapshot`）：kit 的 DOM 快照把所有 `fixed` 元素放到最后画，固定在 z -10 的背景被画在主内容面板和文字上面，主内容上的透明玻璃折射的是光秃秃的背景（`shots/LG-3b/finding-snapshot-wallpaper-over-main-dark.png`）。同一批修 LG-8 发现的弹出窗口问题；快照忽略 CSS `filter`，玻璃折射的是没模糊的背景，便宜就一起修
+  - [x] LG-3c 已修（commit `713f7edd23`）：kit 的 DOM 快照把所有 `fixed` 元素放到最后画，固定在 z -10 的背景被画在主内容面板和文字上面（`shots/LG-3b/finding-snapshot-wallpaper-over-main-dark.png`）。修后玻璃中心像素从光秃秃的背景色变成面板色调叠背景（`shots/LG-3c/snapshot-{before,after}.png`）；开发版实测标题栏按钮的玻璃是深色面板色，不再是紫色背景（`shots/LG-3c/live/header-hover-crop.png`）。`wallpaper.browser.test.tsx` 新增用例，修前失败。弹出窗口问题同批修了，见补丁清单
+  - 没做：快照忽略 CSS `filter`，玻璃折射的是没模糊的背景。补丁 6 行（`shots/LG-3c/filter-blur.patch`），但有模糊的图片背景下 GPU 光栅时间多约 50%（按钮区域 1.7 到 2.85ms，600×500 对话框 7.0 到 10.3ms）。玻璃自己的色调盖在上面，差别不明显（`screen-wallpaper-blur-filter-{off,on}.png`），先不做
   - 待定：右侧面板里有几个标签页内容在有背景时仍不透明（`FileBrowserPanel`、`PullRequestDetailPanel`、`FilePreviewPanel`、`PreviewView`、DiffPanel 内容区），当作内容处理，和 LG-3 一样。stock 浅色主题的侧栏行在有背景时用原来的不透明令牌
 - [x] 结果：设了背景后，侧栏和主内容透出模糊的背景（开发版实测图片背景）；没有设背景时和 `main` 一样不透明
 - [ ] 验证
@@ -337,7 +340,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] 改动：Base UI 的 popup 以 kit 的 `GlassCard` 渲染，参数取 `SURFACE_CARD`（和弹层同一套玻璃）。四个 backdrop 加 `data-glass-skip`，玻璃拍到的是没变暗的页面。`DIALOG_RISE_CLASS` 是唯一一份升起动画。警告框按 Apple 布局做成等宽胶囊并排，放不下时换行，主操作在上。路由弹窗改成先关闭挂载再打开，所以设置弹窗现在也会升起（以前不会）。删掉了没人用的 `AlertDialogFooter` 的 `variant`
 - [ ] 📐 S6 对话框宽度和圆角，警告框按钮的高度和间距，命令面板的宽度和行高。截图已发给用户，代码默认仍是今天的尺寸
 - [ ] 结果：命令面板、设置弹窗、确认框都用同一种升起动画。
-  - [ ] 遗留：线程弹出窗口里的对话框，kit 拍的是主窗口的 `document.body`，玻璃里会是主窗口的内容。修法是 kit 补丁，把 `document.body` 换成 `host.ownerDocument.body`，LG-3 的面板（若还有玻璃）和 LG-4 的弹层同样受影响，放到 LG-10 统一做
+  - [ ] 遗留：线程弹出窗口里的对话框，kit 拍的是主窗口的 `document.body`。LG-3c 修了快照、`glass-layer.tsx`、`glass-lens.tsx`；对话框和弹层用的 `glass-popup.tsx` 交给 LG-4b。Electron 里的真实弹出窗口还没实测
   - [ ] 遗留：`ThemeImportDialog` 和附件预览的 popup 自带 `overflow-hidden`，会裁掉玻璃的投影，放到 LG-10
 - [ ] 验证
   - [x] 单元：5 个对话框、命令面板、路由弹窗测试文件 10 个用例通过；新增开着真玻璃的用例（Tab 不出对话框、嵌套警告框、Esc 先关最上层、焦点回到触发按钮）。rebase 到 LG-4/LG-9 之后 17 个文件 52 个用例通过，typecheck 通过
