@@ -38,21 +38,21 @@ function PoolRow({
   // The tick marks where even spending would be by now, as the usage page draws it.
   const [barRef, paceMark] = usePaceMark(pool.paceRemainingPercent);
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-xs text-muted-foreground">{pool.label}</span>
-        {/* The reset sits beside the percentage, so a window takes two lines instead of three. */}
-        {/* The bar reads as remaining usage, so the percentage needs no "left" after it. */}
-        <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
-          {nextReset ? (
-            <span className="text-2xs text-muted-foreground">
-              {formatDuration(nextReset.at - now, m)}
-            </span>
-          ) : null}
-          <span className="text-xs font-medium text-foreground">{pool.remainingPercent}%</span>
+    <div className="col-span-full grid grid-cols-subgrid items-baseline gap-y-1">
+      <span className="col-start-1 min-w-0 truncate text-xs text-muted-foreground">
+        {pool.label}
+      </span>
+      {/* The reset sits beside the percentage, so a window takes two lines instead of three. */}
+      {nextReset ? (
+        <span className="col-start-2 pl-2 text-right text-2xs tabular-nums text-muted-foreground">
+          {formatDuration(nextReset.at - now, m)}
         </span>
-      </div>
-      <div ref={barRef} className="relative h-1.5 w-full">
+      ) : null}
+      {/* The bar reads as remaining usage, so the percentage needs no "left" after it. */}
+      <span className="col-start-3 pl-1.5 text-right text-xs font-medium tabular-nums text-foreground">
+        {pool.remainingPercent}%
+      </span>
+      <div ref={barRef} className="relative col-span-full h-1.5 w-full">
         {/* Clip both layers so the pace gap exposes even a translucent surface. */}
         <div className="absolute inset-0" style={paceMark?.gap}>
           <div className="absolute inset-0 rounded-full bg-muted" />
@@ -73,12 +73,32 @@ function PoolRow({
   );
 }
 
+// This hover card leaves out Antigravity's Claude and GPT quota ("3p-*" windows).
+const isAntigravityThirdPartyWindow = (window: LimitPoolWindow) =>
+  window.id.startsWith("3p-") || /claude|gpt/i.test(window.label);
+
+// With only Gemini left, its group prefix says nothing: name windows as Codex and Claude do.
+const KIND_LABELS: Partial<Record<LimitPoolWindow["kind"], string>> = {
+  session: "Session",
+  weekly: "Weekly",
+};
+
+function previewWindows(pool: LimitPool) {
+  const windows = displayLimitWindows(pool);
+  if (pool.driver !== "antigravity") return windows;
+  return windows
+    .filter((window) => !isAntigravityThirdPartyWindow(window))
+    .map((window) => ({ ...window, label: KIND_LABELS[window.kind] ?? window.label }));
+}
+
 function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
+  const windows = previewWindows(pool);
+  if (windows.length === 0) return null;
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const color = barColor(pool.driver);
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+    <section className="col-span-full grid grid-cols-subgrid gap-y-2">
+      <h3 className="col-span-full flex items-center gap-1.5 text-xs font-medium text-foreground">
         <ProviderInstanceIcon
           driverKind={pool.driver}
           displayName={label}
@@ -88,8 +108,8 @@ function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: nu
         />
         {label}
       </h3>
-      <div className="flex flex-col gap-1.5">
-        {displayLimitWindows(pool).map((window) => (
+      <div className="col-span-full grid grid-cols-subgrid gap-y-1.5">
+        {windows.map((window) => (
           <PoolRow key={`${window.kind}:${window.id}`} pool={window} color={color} now={now} />
         ))}
       </div>
@@ -132,8 +152,9 @@ export function UsageLimitsPreview() {
   };
 
   return (
-    <div className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3">
-      <div className="flex items-center justify-between gap-3">
+    // Every row shares these columns (label, reset, percentage) through subgrids, so percentages line up.
+    <div className="grid w-72 max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)_auto_auto] gap-y-3 p-3">
+      <div className="col-span-full flex items-center justify-between gap-3">
         <span className="text-xs font-medium text-foreground">
           <T>Usage</T>
         </span>
@@ -158,7 +179,7 @@ export function UsageLimitsPreview() {
         </span>
       </div>
       {pools.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="col-span-full text-xs text-muted-foreground">
           <T>No provider reports subscription limits.</T>
         </p>
       ) : (
