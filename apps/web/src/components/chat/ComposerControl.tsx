@@ -4,6 +4,10 @@ import { useRender } from "@base-ui/react/use-render";
 import type { ComponentType, SVGProps } from "react";
 
 import { cn } from "~/lib/utils";
+import {
+  popupTriggerRef,
+  usePopupGlassContext,
+} from "~/components/liquid-glass-adapters/popupGlass";
 
 export type ComposerControlSize = "sm" | "xs";
 
@@ -68,13 +72,20 @@ export function ComposerSelectControl({
   className,
   children,
   size = "sm",
+  ref,
   ...props
 }: Omit<SelectPrimitive.Trigger.Props, "className"> & {
   className?: string | undefined;
   size?: ComposerControlSize;
 }) {
+  // The select's list grows out of this control, as it does out of `SelectTrigger`.
+  const triggerRef = popupTriggerRef(usePopupGlassContext(), ref);
   return (
-    <SelectPrimitive.Trigger className={composerControlClassName(size, className)} {...props}>
+    <SelectPrimitive.Trigger
+      className={composerControlClassName(size, className)}
+      ref={triggerRef}
+      {...props}
+    >
       {children}
     </SelectPrimitive.Trigger>
   );

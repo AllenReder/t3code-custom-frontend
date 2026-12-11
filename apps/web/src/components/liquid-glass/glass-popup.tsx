@@ -236,7 +236,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** `opening: 'grow'`: one shape, the control's outline growing into the surface's, on `open` alone. */
   const grows = opening === 'grow'
   /** Which way a morphing surface comes into place: 1 from above (the control is thrown down), -1 from below. */
-  const way = from === 'bottom' ? -1 : 1
+  // t3code: `from: 'side'` follows the side the surface lies on (set in `measure`): a surface above its control comes up out of it.
+  let way = from === 'bottom' ? -1 : 1
   let engine: GlassEngine | null = null
   let host: HTMLElement | null = null
   let content: HTMLElement | null = null
@@ -570,6 +571,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // (A morphing control is thrown as a whole, below: it is not squeezed.)
     const rc = morphs ? 0 : thrown
     if (c) dir = c.top < a.top ? -1 : 1
+    if (c && from === 'side') way = dir // t3code
     // The trigger: it sags towards the panel while they hold on, and jolts away when they part.
     // The pull on it grows as the panel comes out and eases off as it goes back in, so the
     // trigger is already at rest when the popup leaves.
@@ -1649,7 +1651,7 @@ export type GlassPopupOpening = 'stretch' | 'morph' | 'grow'
  * With `opening: 'morph'`, which way the surface comes into place. `top`: the control is thrown
  * down and the surface comes down from above. `bottom`: the other way up.
  */
-export type GlassPopupFrom = 'top' | 'bottom'
+export type GlassPopupFrom = 'top' | 'bottom' | 'side' // t3code: 'side'
 
 /**
  * Classes that centre a popup over its control, whatever the control's height: UI SDK keeps that

@@ -10,6 +10,7 @@ import {
   usePopupGlass,
   usePopupGlassContext,
   usePopupGlassMode,
+  glassPopupAttributes,
   popupTriggerRef,
 } from "~/components/liquid-glass-adapters/popupGlass";
 import { GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
@@ -71,15 +72,12 @@ function MenuPopup({
   keepMounted?: boolean;
   width?: "default" | "content";
 }) {
-  const glass = usePopupGlassMode(
-    usePopupGlassContext(),
-    plain || anchor !== undefined || keepMounted,
-  );
+  const glass = usePopupGlassMode(usePopupGlassContext(), plain || keepMounted, anchor);
   return (
     <MenuPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
       {keepMounted ? null : <OpenPopupRegistration />}
-      {glass ? <PopupGlassGhost glass={glass} /> : null}
+      {glass ? <PopupGlassGhost glass={glass} anchor={anchor} /> : null}
       <MenuPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
@@ -106,7 +104,7 @@ function MenuPopup({
             className,
           )}
           data-slot="menu-popup"
-          {...(glass ? { "data-glass-popup": "", "data-glass-skip": "" } : undefined)}
+          {...glassPopupAttributes(glass)}
           {...props}
         >
           {glass ? <GlassPopupSurface popup={glass.popup} /> : null}

@@ -8,6 +8,7 @@ import {
   usePopupGlass,
   usePopupGlassContext,
   usePopupGlassMode,
+  glassPopupAttributes,
   popupTriggerRef,
 } from "~/components/liquid-glass-adapters/popupGlass";
 import { GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
@@ -92,7 +93,8 @@ function PopoverPopup({
   const isPanelVariant = variant === "panel" || variant === "panel-slide";
   const glass = usePopupGlassMode(
     usePopupGlassContext(),
-    anchor !== undefined || keepMounted || tooltipStyle || isPanelVariant,
+    keepMounted || tooltipStyle || isPanelVariant,
+    anchor,
   );
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
@@ -104,7 +106,7 @@ function PopoverPopup({
     <PopoverPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
       {keepMounted ? null : <OpenPopupRegistration />}
-      {glass ? <PopupGlassGhost glass={glass} /> : null}
+      {glass ? <PopupGlassGhost glass={glass} anchor={anchor} /> : null}
       {touchBackdrop ? (
         // On touch, the backdrop consumes outside taps so closing cannot also activate the control beneath.
         <PopoverPrimitive.Backdrop
@@ -168,7 +170,7 @@ function PopoverPopup({
             className,
           )}
           data-slot="popover-popup"
-          {...(glass ? { "data-glass-popup": "", "data-glass-skip": "" } : undefined)}
+          {...glassPopupAttributes(glass)}
           {...props}
         >
           {glass ? <GlassPopupSurface popup={glass.popup} /> : null}

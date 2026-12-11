@@ -13,6 +13,7 @@ import {
   usePopupGlass,
   usePopupGlassContext,
   usePopupGlassMode,
+  glassPopupAttributes,
   popupTriggerRef,
 } from "~/components/liquid-glass-adapters/popupGlass";
 import { GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
@@ -142,11 +143,11 @@ function SelectPopup({
   matchTriggerWidth?: boolean;
   anchor?: SelectPrimitive.Positioner.Props["anchor"];
 }) {
-  const glass = usePopupGlassMode(usePopupGlassContext(), anchor !== undefined);
+  const glass = usePopupGlassMode(usePopupGlassContext(), false, anchor);
   return (
     <SelectPrimitive.Portal container={usePortalContainer()}>
       <OpenPopupRegistration />
-      {glass ? <PopupGlassGhost glass={glass} /> : null}
+      {glass ? <PopupGlassGhost glass={glass} anchor={anchor} /> : null}
       <SelectPrimitive.Positioner
         align={align}
         // The glass stretches out of the trigger, so the list lies beside it, not over it.
@@ -168,7 +169,7 @@ function SelectPopup({
               : "transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:transition-none",
           )}
           data-slot="select-popup"
-          {...(glass ? { "data-glass-popup": "", "data-glass-skip": "" } : undefined)}
+          {...glassPopupAttributes(glass)}
           {...props}
         >
           {glass ? <GlassPopupSurface popup={glass.popup} /> : null}

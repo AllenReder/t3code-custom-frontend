@@ -77,7 +77,8 @@ export const PopupGlassProvider = PopupGlassContext;
 
 /** One popup for a root. Provide it to the trigger and the popup of that root. */
 export function usePopupGlass(motion: PopupMotion): PopupGlass {
-  const popup = useGlassPopup({ opening: OPENING[motion] });
+  // `side`: a popover above its trigger comes up out of it and one below comes down, not both from above.
+  const popup = useGlassPopup({ opening: OPENING[motion], from: "side" });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the tint and blur to the kit's popup, which keeps them outside React
   useLayoutEffect(() => popup.setTuning(glassTuning("popup")), [popup]);
   // One store for the root's lifetime: the triggers register into it.
@@ -114,32 +115,71 @@ export function popupTriggerRef(glass: PopupGlass | null, ref?: Ref<HTMLElement>
   );
 }
 
+const isElement = (value: unknown): value is Element =>
+  typeof value === "object" && value !== null && (value as Node).nodeType === 1;
+
+const isRef = (value: unknown): value is { readonly current: unknown } =>
+  typeof value === "object" && value !== null && "current" in value;
+
 /**
- * Whether this popup draws kit glass. It needs a trigger to grow from, and no `anchor` that puts
- * it somewhere else; a submenu, a hover card and an input's list are plain glass panels.
+ * The element a popup's `anchor` names, once it is in the page. A function or a rect is virtual:
+ * it says where the popup lies, and there is no element for the glass to grow out of.
  */
-export function usePopupGlassMode(glass: PopupGlass | null, plain: boolean): PopupGlass | null {
+function anchorElement(anchor: unknown): Element | null {
+  if (isElement(anchor)) return anchor;
+  return isRef(anchor) && isElement(anchor.current) ? anchor.current : null;
+}
+
+/**
+ * Whether this popup draws kit glass. A control has to have opened it, so a popup with no trigger
+ * (a completion list under a textarea) and a submenu, a hover card or any `plain` popup are plain
+ * glass panels, and so is one anchored to a virtual rect. An `anchor` that is an element (or a ref
+ * to one) only moves where the glass grows out of: that element, not the trigger.
+ */
+export function usePopupGlassMode(
+  glass: PopupGlass | null,
+  plain: boolean,
+  anchor?: unknown,
+): PopupGlass | null {
   const hasTrigger = useSyncExternalStore(
     glass?.subscribe ?? noSubscribe,
     glass?.hasTrigger ?? noTrigger,
   );
-  return glass && hasTrigger && !plain ? glass : null;
+  const real = anchor == null || isElement(anchor) || isRef(anchor);
+  return glass && hasTrigger && real && !plain ? glass : null;
+}
+
+/**
+ * What a glass popup's element carries: the kit finds the popup by `data-glass-popup`, and index.css
+ * styles it by the motion it opens with.
+ */
+export function glassPopupAttributes(glass: PopupGlass | null) {
+  return glass
+    ? { "data-glass-popup": "", "data-glass-skip": "", "data-glass-motion": glass.motion }
+    : undefined;
 }
 
 const noSubscribe = () => () => {};
 const noTrigger = () => false;
 
 /**
- * The kit's anchor, laid over the trigger that opened the popup. It draws the control's share of
- * the glass; the popup's own canvas draws the rest. It mounts and unmounts with the popup, so a
+ * The kit's anchor, laid over the trigger that opened the popup, or over the element the popup is
+ * anchored to. It draws the control's share of the glass; the popup's own canvas draws the rest. It mounts and unmounts with the popup, so a
  * page of closed menus holds no glass. Render it inside the popup's portal.
  */
-export function PopupGlassGhost({ glass }: { readonly glass: PopupGlass }) {
+export function PopupGlassGhost({
+  glass,
+  anchor,
+}: {
+  readonly glass: PopupGlass;
+  /** The popup's `anchor`: when it is an element, the glass grows out of that, not the trigger. */
+  readonly anchor?: unknown;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the trigger's box with the DOM, outside React
   useLayoutEffect(() => {
     const host = hostRef.current;
-    const trigger = glass.activeTrigger();
+    const trigger = anchorElement(anchor) ?? glass.activeTrigger();
     if (!host || !trigger) return;
     const doc = host.ownerDocument;
     const view = doc.defaultView;
@@ -162,7 +202,7 @@ export function PopupGlassGhost({ glass }: { readonly glass: PopupGlass }) {
       view?.removeEventListener("resize", place);
       view?.removeEventListener("scroll", place, { capture: true });
     };
-  }, [glass]);
+  }, [glass, anchor]);
   return (
     <div
       ref={hostRef}

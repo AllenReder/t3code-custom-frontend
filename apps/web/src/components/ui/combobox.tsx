@@ -11,6 +11,7 @@ import {
   usePopupGlass,
   usePopupGlassContext,
   usePopupGlassMode,
+  glassPopupAttributes,
   popupTriggerRef,
 } from "~/components/liquid-glass-adapters/popupGlass";
 import { GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
@@ -187,13 +188,13 @@ function ComboboxPopup({
 }) {
   const { chipsRef, multiple } = React.use(ComboboxContext);
   const anchor = anchorProp ?? (multiple ? chipsRef : undefined);
-  // The input of a combobox with chips is not a control the list grows out of.
-  const glass = usePopupGlassMode(usePopupGlassContext(), anchor !== undefined);
+  // The input of a combobox with chips is not a control the list grows out of: no trigger opens it.
+  const glass = usePopupGlassMode(usePopupGlassContext(), false, anchor);
 
   return (
     <ComboboxPrimitive.Portal container={usePortalContainer()}>
       <OpenPopupRegistration />
-      {glass ? <PopupGlassGhost glass={glass} /> : null}
+      {glass ? <PopupGlassGhost glass={glass} anchor={anchor} /> : null}
       <ComboboxPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
@@ -221,11 +222,19 @@ function ComboboxPopup({
               glass ? "relative" : "overflow-hidden",
             )}
             data-slot="combobox-popup"
-            {...(glass ? { "data-glass-popup": "", "data-glass-skip": "" } : undefined)}
+            {...glassPopupAttributes(glass)}
             {...props}
           >
             {glass ? <GlassPopupSurface popup={glass.popup} /> : null}
-            {children}
+            {glass ? (
+              // The search field, the status rows and the scrollbar are not options: one list for all
+              // of it, so the kit shows the whole content as the glass reaches it.
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-glass-list="">
+                {children}
+              </div>
+            ) : (
+              children
+            )}
           </ComboboxPrimitive.Popup>
         </span>
       </ComboboxPrimitive.Positioner>

@@ -1,10 +1,20 @@
 import "~/index.css";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
+import {
+  Combobox,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopup,
+  ComboboxSearchInput,
+  ComboboxTrigger,
+} from "../ui/combobox";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PortalContainerContext } from "../ui/portal-container";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { installGlassPopupHold } from "./glassPopupHold";
@@ -163,5 +173,114 @@ describe("glass popups keep Base UI's interaction", () => {
     await expect
       .poll(() => child.document.querySelector("[data-slot=menu-popup]"), { timeout: 8000 })
       .toBeNull();
+  });
+
+  it("grows out of the element it is anchored to, and stays plain for a virtual anchor", async () => {
+    using _glass = glassEnabled();
+    function Row({ virtual }: { readonly virtual: boolean }) {
+      const rowRef = useRef<HTMLDivElement>(null);
+      return (
+        <div ref={rowRef} data-testid="row" style={{ width: 240, marginTop: 40 }}>
+          <Menu>
+            <MenuTrigger>More</MenuTrigger>
+            <MenuPopup
+              anchor={virtual ? { getBoundingClientRect: () => new DOMRect(40, 40, 0, 0) } : rowRef}
+            >
+              <MenuItem>Rename</MenuItem>
+            </MenuPopup>
+          </Menu>
+        </div>
+      );
+    }
+    {
+      // router: false - nothing here navigates.
+      await using screen = await render(<Row virtual={false} />, { router: false });
+      await userEvent.click(screen.getByRole("button", { name: "More" }));
+      await expect.element(page.getByRole("menu")).toBeVisible();
+      const ghost = document.querySelector("[data-glass-ghost]")?.getBoundingClientRect();
+      const row = screen.getByTestId("row").element().getBoundingClientRect();
+      expect(document.querySelector("[data-glass-popup]")).not.toBeNull();
+      expect(ghost && [ghost.left, ghost.top, ghost.width, ghost.height]).toEqual([
+        row.left,
+        row.top,
+        row.width,
+        row.height,
+      ]);
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByRole("menu"), { timeout: 8000 }).not.toBeInTheDocument();
+    }
+    // router: false - nothing here navigates.
+    await using screen = await render(<Row virtual />, { router: false });
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    expect(document.querySelector("[data-glass-popup]")).toBeNull();
+    expect(document.querySelector("[data-glass-ghost]")).toBeNull();
+  });
+
+  it("brings a stretching popup's search field in with its options, not before", async () => {
+    using _glass = glassEnabled();
+    // router: false - nothing here navigates.
+    await using screen = await render(
+      <Combobox items={["main", "dev"]}>
+        <ComboboxTrigger>Branch</ComboboxTrigger>
+        <ComboboxPopup>
+          <ComboboxSearchInput placeholder="Search refs..." />
+          <ComboboxList>
+            {(item: string) => (
+              <ComboboxItem key={item} value={item}>
+                {item}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxPopup>
+      </Combobox>,
+      { router: false },
+    );
+    await userEvent.click(screen.getByText("Branch"));
+    const search = page.getByPlaceholder("Search refs...");
+    await expect.element(search).toBeInTheDocument();
+    const opacityOf = (element: Element) => {
+      let opacity = 1;
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        opacity *= Number(getComputedStyle(node).opacity);
+      }
+      return opacity;
+    };
+    // The glass is still a neck at the first frame: nothing of the content shows yet.
+    expect(opacityOf(search.element())).toBe(0);
+    await expect.poll(() => opacityOf(search.element()), { timeout: 8000 }).toBe(1);
+  });
+
+  it("brings a popover above its trigger up out of the trigger, never past its place", async () => {
+    using _glass = glassEnabled();
+    // router: false - nothing here navigates.
+    await using screen = await render(
+      <div style={{ position: "fixed", bottom: 40, left: 40 }}>
+        <Popover>
+          <PopoverTrigger>Details</PopoverTrigger>
+          <PopoverPopup side="top">Two commits ahead.</PopoverPopup>
+        </Popover>
+      </div>,
+      { router: false },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    // The kit carries a morphing popover off its place and lets it settle: towards the trigger.
+    let highest = Infinity;
+    let carried = false;
+    await expect
+      .poll(
+        () => {
+          const list = document.querySelector("[data-slot=popover-viewport]");
+          const y = list
+            ? Number.parseFloat(getComputedStyle(list).translate.split(" ")[1] ?? "0")
+            : 0;
+          if (Number.isFinite(y)) highest = Math.min(highest, y);
+          carried ||= y > 5;
+          return carried && Math.abs(y) < 0.1;
+        },
+        { timeout: 8000, interval: 16 },
+      )
+      .toBe(true);
+    expect(highest).toBeGreaterThanOrEqual(-1);
   });
 });
