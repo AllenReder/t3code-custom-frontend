@@ -853,8 +853,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   body {
     background-color: var(--app-chrome-background);
   }
+  /* A stacking context of its own, so the app wallpaper (z -10) paints above the body's
+     background and below everything else. */
   body {
-    @apply text-foreground relative;
+    @apply text-foreground relative isolate;
   }
 }
 

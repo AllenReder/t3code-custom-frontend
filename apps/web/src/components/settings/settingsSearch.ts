@@ -377,6 +377,12 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
+    id: "app-background",
+    title: msg("App background"),
+    to: "/settings/appearance",
+    searchTerms: [msg("wallpaper backdrop color picture image photo dim fit fill tile")],
+  },
+  {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
     id: "setting-appearance-contrast",
     title: msg("Contrast"),

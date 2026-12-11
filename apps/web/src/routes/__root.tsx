@@ -42,6 +42,7 @@ import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApp
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
+import { AppWallpaper } from "../wallpaper/AppWallpaper";
 import { Button } from "../components/ui/button";
 import { StandalonePage, StandalonePageHeader } from "../components/ui/standalone-page";
 import { SharedTooltipProvider } from "../components/ui/shared-tooltip";
@@ -156,6 +157,8 @@ function RootRouteView() {
   // must not unmount when the root switches branches (for example /welcome to the app shell).
   return (
     <ToastProvider>
+      {/* Mounted with the toast surface, above every branch, so one background serves every route. */}
+      <AppWallpaper />
       <AnchoredToastProvider>
         {/* One tooltip for every trigger in the app: mounting a tooltip per trigger made opening a
             thread, panel or message pay for tooltips nobody hovers. */}
