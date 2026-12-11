@@ -103,23 +103,23 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-0 基线测量和引入 kit 构件
 
-- [ ] 依赖：无
-- [ ] 文件：`components/liquid-glass/**`（新增，原样复制），lint 和 format 的忽略配置，本文件
-- [ ] 改动：复制 kit 中不依赖 `@ui-sdk` 的文件，包括 `engine.ts`、`glass-layer.tsx`、`glass-popup.tsx`、`glass-lens.tsx`、`glass-card.tsx`、`dom-snapshot.ts`、`glass-gather.ts`、`glass-badge.tsx`、`glass-action-button.tsx`、`controls/glass/*`、`controls/Icon.tsx`、`controls/shared.ts`。如果 `vp run typecheck` 不通过，最小补丁逐条记在本节下面。
+- [x] 依赖：无
+- [x] 文件：`components/liquid-glass/**`（新增，原样复制），lint 和 format 的忽略配置，本文件。另外 `knip.jsonc` 也忽略了这个目录，否则 knip 会报 19 个没人用的文件
+- [x] 改动：复制 kit 中不依赖 `@ui-sdk` 的文件，包括 `engine.ts`、`glass-layer.tsx`、`glass-popup.tsx`、`glass-lens.tsx`、`glass-card.tsx`、`dom-snapshot.ts`、`glass-gather.ts`、`glass-badge.tsx`、`glass-action-button.tsx`、`controls/glass/*`、`controls/Icon.tsx`、`controls/shared.ts`。如果 `vp run typecheck` 不通过，最小补丁逐条记在本节下面。
 - [x] 对照页：在仓库外的 `/Users/allen/code/t3code-liquid-glass-reference` 建一个页面（AGENTS.md 要求额外的目录放在当前 checkout 旁边），用 kit 自带的 `@ui-sdk` 版组件，叠在和 t3code 相同的背景图上。它只用来给 📐 检查点和各阶段截对照图，不进仓库。可以从原型目录改出来。
   - 证据：`app/`（Vite，`?bg=mesh|soft|light|dark&theme=light|dark&section=…`），`ref-shot.cjs` 按区块截图到 `shots/kit/`。决策日志在同目录 `decisions.tsv`
-- [ ] 补丁清单：kit 文件的每一处改动都列在这里，写明原因
+- [x] 补丁清单：kit 文件的每一处改动都列在这里，写明原因（commit `d086be4d80` 里 19 个文件去掉第一行后和源文件逐字节一致）
   - 每个 kit 文件第一行加 `// @ts-nocheck`。仓库的 `noUncheckedIndexedAccess` 和 `exactOptionalPropertyTypes` 下 kit 报 230 个错，只开 `strict` 时是 0 个（原型目录 `tsconfig.kit.json` 对比 `tsconfig.kit-relaxed.json`）
-- [ ] 结果：应用外观不变，kit 能在 web 包里编译。
+- [x] 结果：应用外观不变，kit 能在 web 包里编译。commit `d086be4d80`
 - [ ] 验证
-  - [ ] 单元：`vp run typecheck` 通过，`vp run check:changed` 通过（kit 目录不参与 lint 和 format）
-  - [ ] 实机：应用照常启动，聊天页和设置页无报错
+  - [x] 单元：`vp run typecheck` 通过。`vp run check:changed` 的 format、lint、typecheck 通过；knip（`edgeSpring.ts` 的 `LEAD`、`TRAIL`）、i18n（目录过期）、React Compiler 覆盖测试（`GlideThumb.tsx`）三项在基础代码上就失败，不是这次引入的
+  - [x] 实机：开发服务器（`~/.t3/dev` 数据）照常启动，聊天页和设置页正常
   - [ ] 性能：在 `main` 上测基线并记下数字，之后所有阶段都和它比
     - [ ] `vp run report:client run`，跑 2 轮以上，记录切换 p75、冷启动和缓存加载的 JS KiB、GC 后 heap、流式输出时 renderer CPU
     - [ ] `vp run report:client noise` 测 A/A 噪声下限，写成 floors 文件
-    - [ ] 自写滚动探针：长线程里滚动时间线 3 秒，记录掉帧数（超过 16.7ms 的帧）和长任务总时长
+    - [x] ~~自写滚动探针~~ 不需要：`report:client` 自带 `scroll-long`（长线程滚动，记录掉帧和 LoAF），基线里已经包含
     - [ ] 自写静止探针：页面静止 5 秒，记录 rAF 回调次数和 renderer CPU
-  - [ ] 本阶段的失败条件：kit 没有被任何组件引用时，初始加载 JS 增加超过 5 KiB（说明没被 tree-shake 掉）
+  - [x] 本阶段的失败条件：kit 没有被任何组件引用时，初始加载 JS 增加超过 5 KiB（说明没被 tree-shake 掉）。实测 `apps/web/dist/**/*.js` 前后都是 51,165,930 字节，增长 0
 
 ## LG-1 适配层
 
