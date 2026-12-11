@@ -54,18 +54,18 @@
 
 "现状"是 t3code 桌面宽度下的值，"kit"是 kit 源码里的尺寸档。"决定"一列只由用户填。
 
-| 组件                 | 现状                                                          | kit                                     | 检查点         | 决定               |
-| -------------------- | ------------------------------------------------------------- | --------------------------------------- | -------------- | ------------------ |
-| 整体密度             | 聊天页按钮实测：24px 21 个，28px 12 个，32px 18 个；正文 16px | 组件默认 md 档，按钮和输入框 40px       | S0（LG-1）     | 方案 4 混合（D11） |
-| 按钮                 | default 32，sm 28，xs 24，icon 32、28、24                     | sm 32，md 40，lg 48，xl 64              | S0、S3（LG-5） | 按位置定（D12）    |
-| 菜单和选择框         | 行高 32，圆角 rounded-lg；设置页选择框高 28                   | 行高 40，面板圆角 24，内边距 6，字号 15 | S2（LG-4）     |                    |
-| 分段控件             | 到检查点时量                                                  | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |                    |
-| 开关                 | 30×18（设置页实测）                                           | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |                    |
-| 输入框               | 侧栏和设置搜索框 26 到 28                                     | sm 32，md 40，lg 48                     | S7（LG-9）     |                    |
-| 面板布局             | 侧栏贴边，内容区直角铺满                                      | 卡片默认圆角 28                         | S1（LG-3）     |                    |
-| 对话框和警告框       | 圆角 rounded-2xl                                              | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |                    |
-| toast、tooltip、徽章 | 到检查点时量                                                  | 到检查点时量                            | S7（LG-9）     |                    |
-| Composer 和悬浮控件  | Composer 圆角 24                                              | 到检查点时量                            | S8（LG-10）    |                    |
+| 组件                 | 现状                                                                   | kit                                     | 检查点         | 决定               |
+| -------------------- | ---------------------------------------------------------------------- | --------------------------------------- | -------------- | ------------------ |
+| 整体密度             | 聊天页按钮实测：24px 21 个，28px 12 个，32px 18 个；正文 16px          | 组件默认 md 档，按钮和输入框 40px       | S0（LG-1）     | 方案 4 混合（D11） |
+| 按钮                 | default 32，sm 28，xs 24，icon 32、28、24                              | sm 32，md 40，lg 48，xl 64              | S0、S3（LG-5） | 按位置定（D12）    |
+| 菜单和选择框         | 行高 32，圆角 rounded-lg；设置页选择框高 28                            | 行高 40，面板圆角 24，内边距 6，字号 15 | S2（LG-4）     |                    |
+| 分段控件             | 轨道 28、圆角 8、内缩 2，选项 24；侧栏线程卡片 78 高，胶囊铺满、圆角 6 | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |                    |
+| 开关                 | 30×18（设置页实测）                                                    | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |                    |
+| 输入框               | 侧栏和设置搜索框 26 到 28                                              | sm 32，md 40，lg 48                     | S7（LG-9）     |                    |
+| 面板布局             | 侧栏贴边，内容区直角铺满                                               | 卡片默认圆角 28                         | S1（LG-3）     |                    |
+| 对话框和警告框       | 圆角 rounded-2xl                                                       | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |                    |
+| toast、tooltip、徽章 | 到检查点时量                                                           | 到检查点时量                            | S7（LG-9）     |                    |
+| Composer 和悬浮控件  | Composer 圆角 24                                                       | 到检查点时量                            | S8（LG-10）    |                    |
 
 ## kit 组件和 t3code 的对应
 
@@ -250,15 +250,19 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-6 分段控件和滑块 ⏸
 
-- [ ] 依赖：LG-1
-- [ ] 文件：`components/ui/toggle-group.tsx`，`components/GlideThumb.tsx`，`components/chat/ModelPickerSidebar.tsx`，`components/chat/ModelPickerContent.tsx`，`components/RightPanelTabs.tsx`
-- [ ] 改动：`toggle-group` 的 segmented 变体改成单选 radio 语义（`role="radio"` 加 `aria-checked`），挂 GlassLens。右侧面板标签如果是 `role="tab"` 也挂上。侧栏线程列表不是单选组，GlideThumb 保留弹簧逻辑，只把滑块本身换成 kit 的玻璃胶囊。
-- [ ] 📐 S4 分段控件高度、圆角，GlideThumb 胶囊的高度和内缩距离
-- [ ] 结果：切换分段时选中块变成放大镜一样的玻璃滑过去。
+- [x] 依赖：LG-1
+- [x] 文件：`components/ui/toggle-group.tsx`，`components/GlideThumb.tsx`，`Sidebar.browser.test.tsx`，新增 `ui/toggle-group.browser.test.tsx`。模型选择器和 RightPanelTabs 不用改。commit `8fb2acaed6`
+- [x] 改动：`toggle-group` 的 segmented 单选变体换成 Base UI `RadioGroup`（`role="radiogroup"`、`radio`、`aria-checked`，只有一个 Tab 停靠点，方向键选中并循环），挂 GlassLens。多选和其他变体不变。再点已选中的项不再清空选择。RightPanelTabs 是可拖动排序、带关闭按钮的 `aria-pressed` 按钮，不是 `role="tab"`，没挂。GlideThumb 保留弹簧逻辑，滑块换成 kit 的 tinted 玻璃胶囊（clear 会把上面的行文字折射两次），顺带修好了它的 React Compiler 覆盖失败
+  - 尺寸变量：分段控件在 `toggle-group.tsx` 的 `SEGMENTED_SIZE`（`--segmented-item-h`、`--segmented-item-px`、`--segmented-inset`、`--segmented-radius`，选项圆角 = 轨道圆角 − 内缩，保持同心）。GlideThumb 的内缩是 `--glide-thumb-inset`，圆角在各调用处的 class 里
+  - 遗留：`ui/toggle.tsx` 里的 segmented 变体现在没人用了，LG-5 改 toggle.tsx 时顺手删
+- [ ] 📐 S4 分段控件高度、圆角，GlideThumb 胶囊的高度和内缩距离。已通知用户，等回复。选项和截图在参考目录 `shots/S4/`（组件对照，2x）和 `shots/S4/live/`（开发版实机）
+  - 分段控件：今天（轨道 28，选项 24，内缩 2，圆角 8）；B 工具栏 32（选项 28，内缩 2，圆角 16，和 D12 的工具栏 32 对齐）；kit sm（选项 28，内缩 4，轨道 36，圆角 18）；kit md（选项 32，内缩 4，轨道 40，圆角 20）
+  - 侧栏胶囊：今天（铺满，圆角 6）；内缩 4、圆角 12；内缩 2、圆角 18。侧栏线程卡片实际 78 高，所以 kit 的"胶囊形"在这里会变成很大的跑道形，只在模型列表这类 32 到 36 高的行上合适
+- [x] 结果：切换分段时选中块变成放大镜一样的玻璃滑过去（组件对照里的 travel 截图，滑动中约 110ms）。开发版里用量页的分段控件和侧栏胶囊都正常显示
 - [ ] 验证
-  - [ ] 单元：键盘左右切换和屏幕阅读器的角色正确
-  - [ ] 实机：diff 面板、用量页、PR 详情、模型选择器各录一段
-  - [ ] 性能：滑动结束 1 秒内 rAF 归零
+  - [x] 单元：`toggle-group.browser.test.tsx` 覆盖角色、单一 Tab 停靠点、方向键循环选择、再点已选项不取消。在旧文件上会失败。React Compiler 覆盖测试 1630/1630 通过
+  - [ ] 实机：diff 面板、用量页、PR 详情、模型选择器各录一段。用量页和侧栏已在开发版里看过静态效果，录屏等 S4 定下后做
+  - [x] 性能：滑动结束后 1000ms 内 rAF 0 次（agent 的浏览器测试，没有保留成测试）
 
 ## LG-7 开关、复选框、单选、档位滑块 ⏸
 
