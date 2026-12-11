@@ -55,9 +55,12 @@
 - [x] Q1 每个 button 都挂 GlassLayer 会不会超预算？busiest 页面上可能有几百个按钮。由 LG-5 的性能门回答。超了的话，ghost 和 icon 按钮用 kit 首帧前的 CSS 外观，不挂 WebGL。
   - 回答（LG-5，软件 GL 实测）：会超。300 个 ghost 一直挂着就是 600 个 canvas；画出来的按钮每个约 25 到 35ms，悬停时 kit 的聚合计算会量所有附近已画的按钮（30 个时一次悬停 220ms）。所以实色变体（default、destructive、secondary 等）随按钮挂载，ghost 和 outline 只在第一次悬停、按下或键盘聚焦时才挂，ghost 离开 900ms 后释放。开发版聊天页静止时只有 3 个玻璃宿主。真 GPU 上的数字还没测
 - [ ] Q2 Composer、标题栏这类悬浮在时间线上的玻璃，用 `clear` 还是 `tinted`？`clear` 在内部容器滚动时约每 120ms 重拍一次背后的 DOM（`glass-layer.tsx` 1072 到 1080 行）。由 LG-3 的滚动探针回答。
-- [ ] Q3 GlassPopup 的触发方式是松手才展开（按住时按钮先被拉动），Base UI Menu 是按下就打开，并支持按住拖到菜单项上松手选择。两者冲突时取哪个？LG-4 实测后决定，属于交互变化，需要用户看过。
-- [ ] Q4 GlassToast 每次出现会让整页"向它倾斜"，需要拍整页快照。t3code 的 toast 很频繁（227 个文件引用）。由 LG-9 的性能门回答，超了就只保留升起动画。
-- [ ] Q5 右键菜单（`contextMenuFallback.ts`）没有锚点按钮，GlassPopup 的 grow 和 morph 都需要锚点。LG-4 决定是从指针位置生长，还是只用玻璃面板淡入。
+- [x] Q3 GlassPopup 的触发方式是松手才展开（按住时按钮先被拉动），Base UI Menu 是按下就打开，并支持按住拖到菜单项上松手选择。两者冲突时取哪个？LG-4 实测后决定，属于交互变化，需要用户看过。
+  - 回答（LG-4）：保留 Base UI 的交互，按下就打开，按住拖选仍然可用，所以没有交互变化
+- [x] Q4 GlassToast 每次出现会让整页"向它倾斜"，需要拍整页快照。t3code 的 toast 很频繁（227 个文件引用）。由 LG-9 的性能门回答，超了就只保留升起动画。
+  - 回答（LG-9）：去掉整页倾斜，只保留升起。真 GPU 上 12 轮里有 1 次 77ms 长任务，而且倾斜让每个 toast 晚出现约 230ms
+- [x] Q5 右键菜单（`contextMenuFallback.ts`）没有锚点按钮，GlassPopup 的 grow 和 morph 都需要锚点。LG-4 决定是从指针位置生长，还是只用玻璃面板淡入。
+  - 回答（LG-4）：只用玻璃外观，从指针角落淡入缩放 150ms
 - [x] Q6 大面板用透明玻璃（D8），时间线在面板里滚动时，kit 会把这次滚动当成玻璃后面有变化，约每 120ms 重拍一次背景，并上传一张面板大小的纹理（`glass-layer.tsx` 的 `onScroll`）。由 LG-3 的滚动探针回答。超预算时按顺序试两个办法：先给 kit 打补丁，让 `onScroll` 忽略宿主内部的滚动容器，补丁记进 LG-0 的补丁清单；不行再让大面板退回 kit 的 CSS 外观。
   - 回答（LG-3）：真 GPU（M5 Pro，Metal）上不超预算。1000×800 的玻璃里滚 3 秒，不打补丁是 181 帧、p95 17ms、重拍 23 次、没有超过 50ms 的长任务；打补丁后重拍 0 次。补丁还是留着，因为软件渲染下它是 7fps 和 60fps 的差别。纹理内存：DPR 1 时一块约 3.3MB 画布加 4.4MB 纹理，DPR 2 推算三块面板合计 80 到 90MB（推断，没实测）
 
@@ -139,6 +142,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - `glass-layer.tsx` 的 `onScroll`：宿主自己内部的滚动不再让它重拍背后的画面（LG-3，Q6）
   - `glass-layer.tsx` 的 `GLASS_CSS`：去掉 `@layer components{:where([data-glass-host])…}`，同一条规则挪进 `index.css` 的 components 层。React 把 kit 的 `<style precedence>` 放在 `<head>` 最前面，kit 声明的 layer 就成了页面的第一个 layer，排在 base 前面，第一个玻璃按钮挂上时聊天列的 `margin-inline:auto` 失效（LG-5）
   - `glass-layer.tsx` 挂载时：如果宿主已经在指针下面，一开始就算悬停。按需挂载的按钮否则第一次悬停不会鼓起（LG-5）
+  - `glass-popup.tsx` 的 `setTuning({tint, blur})`：弹层卡片的色调和磨砂来自 `glassTuning("popup")`，否则 kit 的 `CARD` 常量改不到（LG-4，D10）
+  - `glass-popup.tsx` 的 `setByKey(boolean)`：幽灵宿主在弹层打开之后才挂载，kit 看不到是键盘还是指针打开的，由适配层从 `glassPopupHold` 的记录传进去，键盘打开和关闭仍然是瞬间的（LG-4）
   - 不是对 kit 文件的改动，但相关：`apps/web/vite.config.ts` 让 React Compiler 跳过 `components/liquid-glass/`。kit 自己管理 ref 和 rAF，编译后会插入 18 处缓存调用，排除后是 0 处（LG-1）
 - [x] 结果：应用外观不变，kit 能在 web 包里编译。commit `d086be4d80`
 - [x] 验证
@@ -238,15 +243,23 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-4 弹层 ⏸
 
-- [ ] 依赖：LG-1、LG-3
-- [ ] 文件：`components/ui/menu.tsx`，`components/ui/select.tsx`，`components/ui/combobox.tsx`，`components/ui/autocomplete.tsx`，`components/ui/popover.tsx`，`components/ui/preview-card.tsx`，`contextMenuFallback.ts`
-- [ ] 改动：菜单用 grow，选择框和组合框用 stretch，popover 和 preview-card 用 morph。菜单项的高亮改成 kit 的选择光。先回答 Q3 和 Q5。
-- [ ] 📐 S2 菜单行高、面板圆角、内边距、字号
+- [x] 依赖：LG-1、LG-3
+- [x] 文件：`components/ui/menu.tsx`，`components/ui/select.tsx`，`components/ui/combobox.tsx`，`components/ui/autocomplete.tsx`，`components/ui/popover.tsx`，`components/ui/preview-card.tsx`，`contextMenuFallback.ts`，`index.css`，新增 `liquid-glass-adapters/popupGlass.tsx`、`glassPopupSizes.ts`、`popupGlass.browser.test.tsx`，`glassPopupHold.ts` 记录最后一次输入是键盘还是指针。commit `b3c5f75c0a`
+- [x] 改动：菜单用 grow，选择框和组合框用 stretch，popover 用 morph。kit 要求触发按钮本身就是玻璃，t3code 的触发器形状各异，所以弹层在打开它的触发器上叠一个"幽灵"宿主来画这段玻璃，触发器保留自己的结构和 LG-5 的玻璃。行高亮是行文字色 10% 的叠色，kit 的按压光落在按下的位置。
+  - 只做 CSS 淡入的：preview-card、悬停打开的 popover、子菜单、带 `anchor` 的弹层、`keepMounted`、`tooltipStyle`、panel 变体、autocomplete、右键菜单
+  - 选择框的列表改到触发器下方（原来默认盖住触发器）；玻璃模式下隐藏选择框的滚动箭头
+- [x] Q3：保留 Base UI 的交互，按下就打开，按住拖到菜单项上松手能选中。幽灵宿主 `pointer-events: none`，kit 的松手才展开不会触发
+- [x] Q5：右键菜单只用玻璃外观加从指针角落淡入缩放 150ms，减少动效时直接移除。没有锚点元素，做 grow 要给命令式 DOM 包一层 React 根，而且只能从一个点长出来
+- [ ] 📐 S2 菜单行高、面板圆角、内边距、字号。三套截图已发给用户，代码默认仍是今天的尺寸（`glassPopupSize = presets.today`）
 - [ ] 结果：菜单从按钮里长出来，选择框和按钮之间有一段会拉断的颈部，关闭时原路收回。
+  - [ ] 实机发现的问题，交给 LG-4b（分支 `lg-4b-popup-fixes`）：
+    - 模型选择 popover 的 morph 落点比弹层实际位置高约 20px，最后一帧往下跳并从亮青色突然变成深青色，之后再往下滑约 12px（逐帧图 `shots/LG-4/live/popover-*-30fps.png`）
+    - 分支组合框 stretch 时，搜索框文字和滚动条比玻璃早出现约 8 帧，浮在下一行上面（`combobox-open-30fps.png`）
+    - 应用里多数菜单带 `anchor`（Git 操作、项目脚本、线程详情面板、PR 面板），现在只是淡入；"选择编辑器"菜单也是淡入。改成从 anchor 元素长出来
 - [ ] 验证
-  - [ ] 单元：现有 `combobox.test.tsx` 通过；键盘打开、方向键、Esc、typeahead 行为不变
-  - [ ] 实机：标题栏菜单、模型选择、分支选择、项目菜单、右键菜单各录一段
-  - [ ] 性能：打开菜单的 INP 不超过基线 + 16ms；静止 5 秒后 rAF 归零
+  - [x] 单元：`combobox.test.tsx`、右键菜单键盘测试、`popupGlass.browser.test.tsx` 4 个用例（按住拖选、键盘打开和 typeahead、选择框、弹出窗口里的菜单）通过。rebase 到 LG-3/LG-5 之后 7 个文件 15 个用例通过，typecheck 通过
+  - [ ] 实机：Git 操作菜单（淡入）、分支组合框（stretch）、模型选择（morph）、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`），问题见上。修完再录一次
+  - [ ] 性能：开发版关闭菜单后静止 1 秒 rAF 0 次，幽灵宿主已卸载。打开菜单的 INP 对比等 `report:client`
 
 ## LG-5 按钮 ⏸
 
@@ -314,31 +327,36 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 ## LG-8 对话框 ⏸
 
-- [ ] 依赖：LG-1、LG-3
-- [ ] 文件：`components/ui/dialog.tsx`，`components/ui/dialog-styles.ts`，`components/ui/alert-dialog.tsx`，`components/ui/sheet.tsx`，`components/ui/command.tsx`，`components/AppRouteModal.tsx`
-- [ ] 改动：玻璃面板从页面上升起，背景变暗。alert-dialog 按 Apple 警告框布局：胶囊按钮，面板圆角是按钮圆角加上外边距，保持同心。
-- [ ] 📐 S6 对话框宽度和圆角，警告框按钮的高度和间距，命令面板的宽度和行高
+- [x] 依赖：LG-1、LG-3
+- [x] 文件：`components/ui/dialog.tsx`，`components/ui/dialog-styles.ts`，`components/ui/alert-dialog.tsx`，`components/ui/sheet.tsx`，`components/ui/command.tsx`，`components/AppRouteModal.tsx`，`ui/button.tsx`，`ui/sidebar.tsx`（移动端 sheet 去掉 `bg-sidebar surface-grain`），`index.css` 的 `:root` 尺寸变量，新增 `liquid-glass-adapters/GlassDialogSurface.tsx`，`GlassPane.tsx` 导出 `InsideGlassPane`。commit `0850202068`，kit 没有补丁
+- [x] 改动：Base UI 的 popup 以 kit 的 `GlassCard` 渲染，参数取 `SURFACE_CARD`（和弹层同一套玻璃）。四个 backdrop 加 `data-glass-skip`，玻璃拍到的是没变暗的页面。`DIALOG_RISE_CLASS` 是唯一一份升起动画。警告框按 Apple 布局做成等宽胶囊并排，放不下时换行，主操作在上。路由弹窗改成先关闭挂载再打开，所以设置弹窗现在也会升起（以前不会）。删掉了没人用的 `AlertDialogFooter` 的 `variant`
+- [ ] 📐 S6 对话框宽度和圆角，警告框按钮的高度和间距，命令面板的宽度和行高。截图已发给用户，代码默认仍是今天的尺寸
 - [ ] 结果：命令面板、设置弹窗、确认框都用同一种升起动画。
+  - [ ] 遗留：线程弹出窗口里的对话框，kit 拍的是主窗口的 `document.body`，玻璃里会是主窗口的内容。修法是 kit 补丁，把 `document.body` 换成 `host.ownerDocument.body`，LG-3 的面板（若还有玻璃）和 LG-4 的弹层同样受影响，放到 LG-10 统一做
+  - [ ] 遗留：`ThemeImportDialog` 和附件预览的 popup 自带 `overflow-hidden`，会裁掉玻璃的投影，放到 LG-10
 - [ ] 验证
-  - [ ] 单元：`dialog.browser.test.tsx` 通过，焦点锁定和 Esc 行为不变
-  - [ ] 实机：命令面板、设置、删除确认、嵌套对话框各录一段
-  - [ ] 性能：打开命令面板的 INP 不超过基线 + 16ms
+  - [x] 单元：5 个对话框、命令面板、路由弹窗测试文件 10 个用例通过；新增开着真玻璃的用例（Tab 不出对话框、嵌套警告框、Esc 先关最上层、焦点回到触发按钮）。rebase 到 LG-4/LG-9 之后 17 个文件 52 个用例通过，typecheck 通过
+  - [ ] 实机：命令面板和设置弹窗已看过，玻璃正常。命令面板页脚的键帽是 LG-9 的问题（见 LG-9）。删除确认和嵌套对话框还没在实机上看
+  - [ ] 性能：开发版打开命令面板最长 LoAF 63ms（阻塞 9ms），打开设置弹窗 74ms（阻塞 24ms），LG-7 时设置页是 60、56ms。agent 在无头 Chrome（M5 Pro）测到玻璃比关多 5 到 12ms 主线程时间。INP 对比等 `report:client`
 
 ## LG-9 toast、tooltip、alert、徽章、输入框
 
-- [ ] 依赖：LG-1、LG-3
-- [ ] 文件：`components/ui/toast.tsx`，`components/ui/tooltip.tsx`，`components/ui/shared-tooltip.tsx`，`components/ui/alert.tsx`，`components/ui/badge.tsx`，`components/ui/kbd.tsx`，`components/ui/input.tsx`，`components/ui/input-group.tsx`，`components/ui/textarea.tsx`，`components/ui/number-field.tsx`
-- [ ] 改动
-  - toast 保留 t3code 自己的堆叠逻辑，外观和升起动画换成 GlassToast 的；整页倾斜效果是否保留，看 Q4
-  - tooltip 用 GlassCard 材质，不加展开动效，因为出现太频繁
-  - alert 用带色调的玻璃，徽章和键帽用静止的 GlassBadge（见 D6）
-  - 输入框用 GlassInput 的外观，清除按钮做成水滴
-- [ ] 📐 S7 toast 宽高、tooltip 内边距和字号、输入框各档高度、徽章和键帽尺寸
+- [x] 依赖：LG-1、LG-3
+- [x] 文件：`components/ui/toast.tsx`，`components/ui/tooltip.tsx`，`components/ui/alert.tsx`，`components/ui/badge.tsx`，`components/ui/kbd.tsx`，`components/ui/input.tsx`，`components/ui/input-group.tsx`，`components/ui/textarea.tsx`，`components/ui/number-field.tsx`，`index.css`（`alert-glass` 改读 `--alert-tint`，新增 `field-glass`），`buttonGlass.tsx` 加 `layer` 选项并识别 `:has(:focus-visible)`，新增 `liquid-glass-adapters/glassStill.tsx`、`glassField.ts`、`glassPopupLook.ts`、`glassToast.tsx`、`glassFeedbackSizes.ts`、`glassFeedback.browser.test.tsx`。commit `d388e9917a`，kit 没有补丁
+- [x] 改动
+  - toast 保留 Base UI 的堆叠逻辑，外观是 kit 的 popup 玻璃，每个 toast 随挂载带一层 clear 玻璃。升起是从 80% 弹簧放大加淡入，离开放大到 103% 加内容模糊。角落关闭按钮改成悬停或聚焦时才显示，触屏始终显示
+  - tooltip 用 GlassCard 材质，通过 `Popup` 的 `render` 接入，全局仍是一个共享 tooltip，没有进入动画
+  - alert 改用 clear 玻璃，色调由变体色经 `--glass-tint` 提供（tinted 在半透明面板上会画出一块不透明的底色）
+  - 徽章和键帽是静止的 tinted 玻璃，`swell={false}`，`label` 变体底色太透明保持 CSS 外观
+  - 输入框静止时是 CSS 外观，第一次悬停或聚焦才挂 clear 玻璃，参数用 GlassInput 的。没有做水滴清除按钮，这几个组件里没有清除按钮，唯一一处在设置侧栏，属于 LG-10
+- [x] Q4：去掉整页倾斜，只保留升起。真 GPU 上倾斜加玻璃 12 轮里有 1 次 77ms 长任务，软件 GL 上 6 次里 1 次 57ms，而且倾斜让每个 toast 晚出现约 230ms
+- [ ] 📐 S7 toast 宽高、tooltip 内边距和字号、输入框各档高度、徽章和键帽尺寸。三套截图已发给用户，代码默认仍是今天的尺寸（`glassFeedbackSizes.ts`）
 - [ ] 结果：提示类元素和 kit 外观一致。
+  - [ ] 实机发现的问题，交给 LG-9b（分支 `lg-9b-still-glass`）：深色主题下命令面板页脚的键帽（↑ ↓ Enter Esc）画成不透明的白色键帽，字也被 kit 改成接近白色，看不清（`shots/LG-9/live/palette-kbd-crop.png`）。键帽默认底色是 `bg-foreground/[0.07]`，tinted 玻璃似乎丢了透明度。徽章的 error、info、success、warning、outline 变体底色同样很透明，可能有同样的问题
 - [ ] 验证
-  - [ ] 单元：`toast.browser.test.tsx`、`tooltip.browser.test.tsx` 通过
-  - [ ] 实机：复制成功提示、连续触发 5 个 toast、tooltip 快速划过一排按钮，各录一段
-  - [ ] 性能，用来回答 Q4：连续 5 个 toast 时，掉帧比基线多 5% 以上或单个长任务超过 50ms，就去掉整页倾斜
+  - [x] 单元：`toast.browser.test.tsx`、`tooltip.browser.test.tsx`、`glassFeedback.browser.test.tsx` 通过。rebase 到 LG-4 之后 14 个文件 35 个用例通过，typecheck 通过
+  - [ ] 实机：tooltip 正常，划过 7 个按钮。toast 还没在实机上看
+  - [x] 性能：开发版划过 7 个按钮的 tooltip，没有超过 50ms 的长帧；移开指针 5 秒后 rAF 0 次，tooltip 已卸载。agent 实测（无头 Chromium，真 GPU）：50 个徽章或键帽挂 50 层、只画可见的 19 层，静止 rAF 0；输入框全部静止挂载会有一次 62ms 长任务，所以按需挂载
 
 ## LG-10 业务层表面
 
