@@ -214,6 +214,8 @@ export default defineConfig({
       "apps/mobile-nitro/Modules/T3Highlights/lexer/Vendor/**",
       "apps/mobile-nitro/Modules/T3Highlights/lexer/generated/**",
       "*.icon/**",
+      // Vendored Liquid Glass kit; keep it diffable against upstream.
+      "apps/web/src/components/liquid-glass/**",
     ],
     sortPackageJson: {},
     overrides: [
@@ -242,6 +244,8 @@ export default defineConfig({
       "apps/mobile/android/**",
       "apps/mobile/ios/**",
       "apps/mobile/uniwind-types.d.ts",
+      // Vendored Liquid Glass kit; keep it diffable against upstream.
+      "apps/web/src/components/liquid-glass/**",
     ],
     plugins: ["eslint", "oxc", "react", "unicorn", "typescript"],
     jsPlugins: ["./oxlint-plugin-t3code/index.ts", "@shadcn/lint"],
