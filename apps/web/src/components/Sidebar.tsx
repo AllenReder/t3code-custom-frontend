@@ -3794,7 +3794,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             navigationParent={
                               outline?.id ??
                               folderRow ??
-                              (section === "working" || section === "snoozed" || section === "settled"
+                              (section === "working" ||
+                              section === "snoozed" ||
+                              section === "settled"
                                 ? `shelf:${section}`
                                 : undefined)
                             }
@@ -3818,7 +3820,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             dragOverPinned={
                               dragState?.activeKey === threadKey && dragTargetSection === "pinned"
                             }
-                            sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
+                            sweepAction={
+                              actionSweep?.keys.has(threadKey) ? actionSweep.action : null
+                            }
                             snoozeWakeLabelText={
                               section === "snoozed" &&
                               !outline?.sharedWakeAt &&
@@ -3832,16 +3836,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             wokeAt={threadWokeAt(thread, { now: snoozeNow })}
                             isActive={routeRowThreadKey === threadKey}
-                            revealRef={routeRowThreadKey === threadKey ? revealActiveRow : undefined}
+                            revealRef={
+                              routeRowThreadKey === threadKey ? revealActiveRow : undefined
+                            }
                             isRouteThread={routeThreadKey === threadKey}
                             readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
-                            jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                            environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                            jumpLabel={
+                              showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null
+                            }
+                            environmentLabel={
+                              environmentLabelById.get(thread.environmentId) ?? null
+                            }
                             environmentMachine={
                               environmentMachineById.get(thread.environmentId) ?? "server"
                             }
                             project={
-                              projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
+                              projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+                              null
                             }
                             projectIconFallbacks={projectIconFallbacksByKey.get(
                               `${thread.environmentId}:${thread.projectId}`,
@@ -3931,7 +3942,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 if (!checkThreadOperations(outline.members, true)) return;
                                 if (outline.section === "settled") {
                                   for (const member of outline.members)
-                                    attemptUnsettle(scopeThreadRef(member.environmentId, member.id));
+                                    attemptUnsettle(
+                                      scopeThreadRef(member.environmentId, member.id),
+                                    );
                                 } else {
                                   settleThreads(outline.members.map(threadShellKey));
                                 }
@@ -3939,7 +3952,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               newThreadDestinations={() =>
                                 threadGroupDestinations({
                                   members: threads.filter(
-                                    (t) => t.group?.id === outline.group.id && t.archivedAt === null,
+                                    (t) =>
+                                      t.group?.id === outline.group.id && t.archivedAt === null,
                                   ),
                                   projectLabel: (projectRef) => {
                                     const key =
@@ -3948,7 +3962,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                     return project &&
                                       project.archivedAt == null &&
                                       connectedEnvironmentIds.includes(projectRef.environmentId) &&
-                                      readEnvironmentThreadGroupsEnabled(projectRef.environmentId) &&
+                                      readEnvironmentThreadGroupsEnabled(
+                                        projectRef.environmentId,
+                                      ) &&
                                       readEnvironmentScope(
                                         projectRef.environmentId,
                                         AuthOrchestrationOperateScope,
