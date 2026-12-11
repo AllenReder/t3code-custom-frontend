@@ -19,18 +19,6 @@ function runningAnimations(item: Element, box: Element) {
   return found;
 }
 
-/**
- * The chosen item's own shadow (a theme may lift the selected row with one), read with the thumb
- * off so the shadow travels on the thumb instead of appearing on the row at once.
- */
-function borrowShadow(thumb: HTMLElement, item: Element, box: HTMLElement) {
-  const on = box.dataset.glideOn !== undefined;
-  if (on) delete box.dataset.glideOn;
-  const shadow = getComputedStyle(item).boxShadow;
-  if (on) box.dataset.glideOn = "";
-  thumb.style.boxShadow = shadow === "none" ? "" : shadow;
-}
-
 /** Layout offsets ignore transforms, so a popup still scaling in measures at its final size. */
 function offsetWithin(element: Element, root: Element) {
   let top = 0;
@@ -154,8 +142,6 @@ function createGlide(thumb: HTMLElement, observeStyle: boolean) {
       });
       return;
     }
-    // A focus ring is the row's own, not part of its surface.
-    if (item !== placedItem && !item.matches(":focus-visible")) borrowShadow(thumb, item, box);
     placedKey = wantedKey;
     placedItem = item;
     const glide =
