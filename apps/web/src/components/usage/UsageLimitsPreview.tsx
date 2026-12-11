@@ -10,7 +10,7 @@ import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { T, useGT, useMessages } from "gt-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { environmentPresentations } from "../../state/presentation";
@@ -22,27 +22,6 @@ import { Button } from "../ui/button";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { barColor, usePaceMark } from "./UsageLimits";
-
-/** Lays "5 天 23 小时" or "4h 59m" across the number and unit columns so units line up between rows. */
-function ResetCells({ text }: { readonly text: string }) {
-  const tokens = text.trim().split(/\s*(\d+)\s*/);
-  const cell = "text-2xs tabular-nums text-muted-foreground";
-  // A locale that puts the unit first, or any other shape, keeps the whole text in one cell.
-  if (tokens[0] !== "" || tokens.length < 3 || tokens.length > 5) {
-    return <span className={`col-span-4 col-start-2 pl-2 text-right ${cell}`}>{text}</span>;
-  }
-  const pairs = tokens.length === 5 ? [1, 3] : [3];
-  return pairs.map((column, index) => (
-    <Fragment key={column}>
-      <span
-        className={`${column === 1 ? "col-start-2 pl-2" : "col-start-4 pl-1"} text-right ${cell}`}
-      >
-        {tokens[index * 2 + 1]}
-      </span>
-      <span className={`pl-0.5 ${cell}`}>{tokens[index * 2 + 2]}</span>
-    </Fragment>
-  ));
-}
 
 function PoolRow({
   pool,
@@ -64,9 +43,13 @@ function PoolRow({
         {pool.label}
       </span>
       {/* The reset sits beside the percentage, so a window takes two lines instead of three. */}
-      {nextReset ? <ResetCells text={formatDuration(nextReset.at - now, m)} /> : null}
+      {nextReset ? (
+        <span className="col-start-2 pl-2 text-right text-2xs tabular-nums text-muted-foreground">
+          {formatDuration(nextReset.at - now, m)}
+        </span>
+      ) : null}
       {/* The bar reads as remaining usage, so the percentage needs no "left" after it. */}
-      <span className="col-start-6 pl-1.5 text-right text-xs font-medium tabular-nums text-foreground">
+      <span className="col-start-3 pl-1.5 text-right text-xs font-medium tabular-nums text-foreground">
         {pool.remainingPercent}%
       </span>
       <div ref={barRef} className="relative col-span-full h-1.5 w-full">
@@ -169,8 +152,8 @@ export function UsageLimitsPreview() {
   };
 
   return (
-    // Every row shares these columns (label, number, unit, number, unit, percentage) through subgrids.
-    <div className="grid w-72 max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)_repeat(5,auto)] gap-y-3 p-3">
+    // Every row shares these columns (label, reset, percentage) through subgrids, so percentages line up.
+    <div className="grid w-72 max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)_auto_auto] gap-y-3 p-3">
       <div className="col-span-full flex items-center justify-between gap-3">
         <span className="text-xs font-medium text-foreground">
           <T>Usage</T>
