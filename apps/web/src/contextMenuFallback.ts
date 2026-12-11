@@ -1,6 +1,7 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
+import { glassPopupSize } from "./components/liquid-glass-adapters/glassPopupSizes";
 import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 
@@ -218,6 +219,25 @@ function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSV
   return svg;
 }
 
+const MENU_FADE_MS = 150;
+
+/**
+ * The menu stops taking the pointer at once and fades for MENU_FADE_MS. It has no trigger to
+ * grow out of, so it is a plain glass panel that fades and scales in from the pointer.
+ */
+function removeMenu(menu: HTMLDivElement) {
+  const reducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) {
+    menu.remove();
+    return;
+  }
+  menu.style.pointerEvents = "none";
+  menu.dataset.endingStyle = "";
+  setTimeout(() => menu.remove(), MENU_FADE_MS);
+}
+
 function clampMenuPosition(menu: HTMLDivElement, preferredLeft: number, preferredTop: number) {
   const rect = menu.getBoundingClientRect();
   const left = Math.min(
@@ -322,7 +342,7 @@ export function showContextMenuFallback<T extends string>(
       const shouldRestoreFocus =
         restoreFocus && isNodeWithinMenuStack(document.activeElement, menuStack);
       for (const menu of menuStack) {
-        menu.remove();
+        removeMenu(menu);
       }
       if (shouldRestoreFocus && previouslyFocusedElement?.isConnected) {
         previouslyFocusedElement.focus({ preventScroll: true });
@@ -430,7 +450,8 @@ export function showContextMenuFallback<T extends string>(
       }
       while (menuStack.length > level) {
         submenuTriggerStack.pop()?.setAttribute("aria-expanded", "false");
-        menuStack.pop()?.remove();
+        const closed = menuStack.pop();
+        if (closed) removeMenu(closed);
       }
     };
 
@@ -444,10 +465,10 @@ export function showContextMenuFallback<T extends string>(
       closeMenusFromLevel(level);
 
       const menu = document.createElement("div");
-      menu.className =
-        "dropdown-glass fixed z-[10000] min-w-32 max-w-sm overflow-hidden rounded-lg bg-clip-padding text-popover-foreground outline-none";
+      menu.className = `dropdown-glass fixed z-[10000] min-w-32 max-w-sm origin-top-left overflow-hidden bg-clip-padding text-popover-foreground outline-none shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:transition-none dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)] ${glassPopupSize.panel}`;
       menu.style.cssText =
-        "position:fixed;z-index:10000;min-width:8rem;max-width:24rem;overflow:hidden;border-radius:var(--radius-lg);background-clip:padding-box;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+        "position:fixed;z-index:10000;min-width:8rem;max-width:24rem;overflow:hidden;background-clip:padding-box;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+      menu.dataset.startingStyle = "";
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);
@@ -457,10 +478,9 @@ export function showContextMenuFallback<T extends string>(
       menu.tabIndex = -1;
 
       const inner = document.createElement("div");
-      inner.className =
-        "max-h-[calc(100vh-0.5rem)] min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1";
+      inner.className = `max-h-[calc(100vh-0.5rem)] min-w-0 max-w-sm overflow-y-auto overflow-x-hidden ${glassPopupSize.pad}`;
       inner.style.cssText =
-        "max-height:calc(100vh - 0.5rem);min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;padding:0.25rem;";
+        "max-height:calc(100vh - 0.5rem);min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;";
 
       for (const item of entries) {
         if (item.separatorBefore === true && inner.children.length > 0) {
@@ -492,15 +512,14 @@ export function showContextMenuFallback<T extends string>(
         button.tabIndex = -1;
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
-        const rowBase =
-          "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-left outline-none transition-colors sm:min-h-7 sm:text-sm min-h-8 text-base";
+        const rowBase = `flex w-full cursor-default select-none items-center gap-2 py-1 text-left outline-none transition-colors ${glassPopupSize.row} ${glassPopupSize.rowShape} ${glassPopupSize.rowX}`;
         button.className = isDisabled
           ? `${rowBase} pointer-events-none cursor-not-allowed text-muted-foreground opacity-64`
           : isLeafDestructive
             ? `${rowBase} text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-foreground`
             : `${rowBase} text-foreground hover:bg-accent hover:text-accent-foreground`;
         button.style.cssText =
-          "display:flex;width:100%;min-height:1.75rem;align-items:center;gap:0.5rem;border:0;border-radius:var(--radius-sm);background:transparent;padding:0.25rem 0.5rem;color:var(--contrast-foreground);font-family:var(--font-sans,system-ui,sans-serif);font-size:0.875rem;line-height:1.25rem;text-align:left;cursor:default;";
+          "display:flex;width:100%;align-items:center;gap:0.5rem;border:0;background:transparent;color:var(--contrast-foreground);font-family:var(--font-sans,system-ui,sans-serif);text-align:left;cursor:default;";
         if (isLeafDestructive) {
           button.style.color = "var(--destructive-foreground)";
         }
@@ -740,6 +759,10 @@ export function showContextMenuFallback<T extends string>(
       document.body.appendChild(menu);
       menuStack[level] = menu;
       submenuTriggerStack[level] = parentTrigger;
+      // One frame in the faded state, so the transition has somewhere to start from.
+      requestAnimationFrame(() => {
+        delete menu.dataset.startingStyle;
+      });
 
       requestAnimationFrame(() => {
         if (!parentTrigger) {

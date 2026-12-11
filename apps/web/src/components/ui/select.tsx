@@ -6,6 +6,16 @@ import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type * as React from "react";
 
 import { cn } from "~/lib/utils";
+import { glassPopupSize } from "~/components/liquid-glass-adapters/glassPopupSizes";
+import {
+  PopupGlassGhost,
+  PopupGlassProvider,
+  usePopupGlass,
+  usePopupGlassContext,
+  usePopupGlassMode,
+  popupTriggerRef,
+} from "~/components/liquid-glass-adapters/popupGlass";
+import { GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 import { usePortalContainer } from "./portal-container";
 
@@ -13,9 +23,12 @@ function Select<Value, Multiple extends boolean | undefined = false>(
   props: SelectPrimitive.Root.Props<Value, Multiple>,
 ) {
   const actionsRef = usePopupActionsRef(props.actionsRef);
+  const glass = usePopupGlass("select");
   return (
     <PopupActionsProvider value={actionsRef}>
-      <SelectPrimitive.Root {...props} actionsRef={actionsRef} />
+      <PopupGlassProvider value={glass}>
+        <SelectPrimitive.Root {...props} actionsRef={actionsRef} />
+      </PopupGlassProvider>
     </PopupActionsProvider>
   );
 }
@@ -52,13 +65,16 @@ function SelectTrigger({
   variant = "default",
   children,
   icon,
+  ref,
   ...props
 }: SelectPrimitive.Trigger.Props &
   VariantProps<typeof selectTriggerVariants> & { icon?: React.ReactNode }) {
+  const triggerRef = popupTriggerRef(usePopupGlassContext(), ref);
   return (
     <SelectPrimitive.Trigger
       className={cn(selectTriggerVariants({ size, variant }), className)}
       data-slot="select-trigger"
+      ref={triggerRef}
       {...props}
     >
       {children}
@@ -113,7 +129,7 @@ function SelectPopup({
   sideOffset = 4,
   align = "start",
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  alignItemWithTrigger,
   matchTriggerWidth = true,
   anchor,
   ...props
@@ -126,12 +142,15 @@ function SelectPopup({
   matchTriggerWidth?: boolean;
   anchor?: SelectPrimitive.Positioner.Props["anchor"];
 }) {
+  const glass = usePopupGlassMode(usePopupGlassContext(), anchor !== undefined);
   return (
     <SelectPrimitive.Portal container={usePortalContainer()}>
       <OpenPopupRegistration />
+      {glass ? <PopupGlassGhost glass={glass} /> : null}
       <SelectPrimitive.Positioner
         align={align}
-        alignItemWithTrigger={alignItemWithTrigger}
+        // The glass stretches out of the trigger, so the list lies beside it, not over it.
+        alignItemWithTrigger={alignItemWithTrigger ?? !glass}
         alignOffset={alignOffset}
         anchor={anchor}
         className="z-[130] select-none"
@@ -141,31 +160,57 @@ function SelectPopup({
       >
         <SelectPrimitive.Popup
           // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
-          className="origin-(--transform-origin) rounded-lg text-foreground outline-none [-webkit-app-region:no-drag]"
+          className={cn(
+            "origin-(--transform-origin) text-foreground outline-none [-webkit-app-region:no-drag]",
+            glassPopupSize.panel,
+            glass
+              ? "relative"
+              : "transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 motion-reduce:transition-none",
+          )}
           data-slot="select-popup"
+          {...(glass ? { "data-glass-popup": "", "data-glass-skip": "" } : undefined)}
           {...props}
         >
+          {glass ? <GlassPopupSurface popup={glass.popup} /> : null}
           <SelectPrimitive.ScrollUpArrow
-            className="top-0 z-50 flex h-6 w-full cursor-default items-center justify-center before:pointer-events-none before:absolute before:inset-x-px before:top-px before:h-[200%] before:rounded-t-[calc(var(--radius-lg)-1px)] before:bg-linear-to-b before:from-50% before:from-popover"
+            className={cn(
+              "top-0 z-50 flex h-6 w-full cursor-default items-center justify-center",
+              // The glass list's rows rise into place as it opens, and the arrows would read that as more to scroll.
+              glass
+                ? "hidden"
+                : "before:pointer-events-none before:absolute before:inset-x-px before:top-px before:h-[200%] before:rounded-t-[calc(var(--radius-lg)-1px)] before:bg-linear-to-b before:from-50% before:from-popover",
+            )}
             data-slot="select-scroll-up-arrow"
           >
             <ChevronUpIcon className="relative size-4.5 sm:size-4" />
           </SelectPrimitive.ScrollUpArrow>
           <div
             className={cn(
-              "dropdown-glass relative h-full rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
+              "relative h-full",
+              glassPopupSize.panel,
+              !glass &&
+                "dropdown-glass shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
               matchTriggerWidth && "min-w-(--anchor-width)",
             )}
           >
             <SelectPrimitive.List
-              className={cn("max-h-(--available-height) overflow-y-auto p-1", className)}
+              className={cn(
+                "max-h-(--available-height) overflow-y-auto",
+                glassPopupSize.pad,
+                className,
+              )}
               data-slot="select-list"
             >
               {children}
             </SelectPrimitive.List>
           </div>
           <SelectPrimitive.ScrollDownArrow
-            className="bottom-0 z-50 flex h-6 w-full cursor-default items-center justify-center before:pointer-events-none before:absolute before:inset-x-px before:bottom-px before:h-[200%] before:rounded-b-[calc(var(--radius-lg)-1px)] before:bg-linear-to-t before:from-50% before:from-popover"
+            className={cn(
+              "bottom-0 z-50 flex h-6 w-full cursor-default items-center justify-center",
+              glass
+                ? "hidden"
+                : "before:pointer-events-none before:absolute before:inset-x-px before:bottom-px before:h-[200%] before:rounded-b-[calc(var(--radius-lg)-1px)] before:bg-linear-to-t before:from-50% before:from-popover",
+            )}
             data-slot="select-scroll-down-arrow"
           >
             <ChevronDownIcon className="relative size-4.5 sm:size-4" />
@@ -187,7 +232,10 @@ function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base outline-none data-selected:bg-foreground/[0.08] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center py-1 outline-none data-selected:bg-foreground/[0.08] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        glassPopupSize.row,
+        glassPopupSize.rowShape,
+        glassPopupSize.rowX,
         className,
       )}
       data-slot="select-item"

@@ -338,6 +338,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The glass reads as light (dark text on it, a black hairline) or dark. */
   let lightTone = true
   let panelRadius = 24
+  /** t3code: tint and frost from the adapter (glassTuning); a field left out keeps the kit's own. */
+  let tuning: { tint?: number; blur?: number } = {}
+  const cardBlur = () => tuning.blur ?? CARD.blur
 
   const isOpen = () => !!content && content.hasAttribute('data-open') && !content.hasAttribute('data-ending-style')
   // The closing popup leaves the moment the glass is back inside the trigger.
@@ -533,7 +536,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The surface's glass, whichever way it comes out: Card's tint, frost, colour and bend, and the hairline at its edge. */
   const surfaceGlass = () => ({
     frost: cardCover,
-    blur: CARD.blur,
+    blur: cardBlur(),
     bendCurve: CARD.bendCurve,
     bendDepth: CARD.bendDepth,
     borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
@@ -954,7 +957,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         blurCenter: 0.35,
         blurEdge: 2.2,
         frost: lerp(cover, cardCover, card),
-        blur: CARD.blur * card,
+        blur: cardBlur() * card,
         blurMix: CARD.frostMix,
       },
       screenX: s.body.cx,
@@ -997,7 +1000,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
     tint = light ? [1, 1, 1] : [0, 0, 0]
     cover = TINT
-    cardCover = light ? CARD.tint : CARD.darkTint
+    cardCover = tuning.tint ?? (light ? CARD.tint : CARD.darkTint)
     cardTint = light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted
@@ -1622,7 +1625,14 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (next) host.dataset.glassTempo = next
     else delete host.dataset.glassTempo
   }
-  return { setTrigger, setPanel, setTempo }
+  /** t3code: which input opened the popup, for a trigger that mounts as it opens. */
+  const setByKey = (next: boolean) => {
+    byKey = next
+  }
+  const setTuning = (next: { tint?: number; blur?: number }) => {
+    tuning = next
+  }
+  return { setTrigger, setPanel, setTempo, setByKey, setTuning }
 }
 
 export type GlassPopup = ReturnType<typeof createMorph>

@@ -1,6 +1,16 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
 import { cn } from "~/lib/utils";
+import { glassPopupSize } from "~/components/liquid-glass-adapters/glassPopupSizes";
+import {
+  PopupGlassGhost,
+  PopupGlassProvider,
+  usePopupGlass,
+  usePopupGlassContext,
+  usePopupGlassMode,
+  popupTriggerRef,
+} from "~/components/liquid-glass-adapters/popupGlass";
+import { GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
 
 import { renderClosingPositioner } from "./closing-positioner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
@@ -10,16 +20,27 @@ const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
 function Popover<Payload = unknown>(props: PopoverPrimitive.Root.Props<Payload>) {
   const actionsRef = usePopupActionsRef(props.actionsRef);
+  const glass = usePopupGlass("popover");
   return (
     <PopupActionsProvider value={actionsRef}>
-      <PopoverPrimitive.Root {...props} actionsRef={actionsRef} />
+      <PopupGlassProvider value={glass}>
+        <PopoverPrimitive.Root {...props} actionsRef={actionsRef} />
+      </PopupGlassProvider>
     </PopupActionsProvider>
   );
 }
 
-function PopoverTrigger({ className, children, ...props }: PopoverPrimitive.Trigger.Props) {
+function PopoverTrigger({ className, children, ref, ...props }: PopoverPrimitive.Trigger.Props) {
+  // A popover that opens on hover has no press to grow out of: it stays a plain glass panel.
+  const glass = usePopupGlassContext();
+  const triggerRef = popupTriggerRef(props.openOnHover ? null : glass, ref);
   return (
-    <PopoverPrimitive.Trigger className={className} data-slot="popover-trigger" {...props}>
+    <PopoverPrimitive.Trigger
+      className={className}
+      data-slot="popover-trigger"
+      ref={triggerRef}
+      {...props}
+    >
       {children}
     </PopoverPrimitive.Trigger>
   );
@@ -68,6 +89,11 @@ function PopoverPopup({
   width?: keyof typeof popoverPopupWidthClassName;
   touchBackdrop?: boolean;
 }) {
+  const isPanelVariant = variant === "panel" || variant === "panel-slide";
+  const glass = usePopupGlassMode(
+    usePopupGlassContext(),
+    anchor !== undefined || keepMounted || tooltipStyle || isPanelVariant,
+  );
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
   const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
@@ -78,6 +104,7 @@ function PopoverPopup({
     <PopoverPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
       {keepMounted ? null : <OpenPopupRegistration />}
+      {glass ? <PopupGlassGhost glass={glass} /> : null}
       {touchBackdrop ? (
         // On touch, the backdrop consumes outside taps so closing cannot also activate the control beneath.
         <PopoverPrimitive.Backdrop
@@ -108,22 +135,31 @@ function PopoverPopup({
       >
         <PopoverPrimitive.Popup
           className={cn(
-            "relative flex h-(--popup-height,auto) w-(--popup-width,auto) origin-(--transform-origin) rounded-lg text-popover-foreground outline-none transition-[width,height,scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] has-data-[slot=calendar]:rounded-xl has-data-[slot=calendar]:before:rounded-[calc(var(--radius-xl)-1px)] data-ending-style:opacity-0 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
-            // A slide replaces the scale-in, so the two never stack on the same popup.
-            variant !== "panel-slide" && "data-ending-style:scale-98 data-starting-style:scale-98",
-            !isPanel && "dropdown-glass",
-            // Without it, Chromium re-snaps text after the scale-in at fractional zoom, so hovered rows jump a pixel.
-            "will-change-[scale]",
+            "relative flex h-(--popup-height,auto) w-(--popup-width,auto) origin-(--transform-origin) text-popover-foreground outline-none has-data-[slot=calendar]:rounded-xl",
+            glassPopupSize.panel,
+            glass
+              ? "transition-[width,height]"
+              : [
+                  "transition-[width,height,scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] has-data-[slot=calendar]:before:rounded-[calc(var(--radius-xl)-1px)] data-ending-style:opacity-0 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+                  // A slide replaces the scale-in, so the two never stack on the same popup.
+                  variant !== "panel-slide" &&
+                    "data-ending-style:scale-98 data-starting-style:scale-98",
+                  !isPanel && "dropdown-glass",
+                  // Without it, Chromium re-snaps text after the scale-in at fractional zoom, so hovered rows jump a pixel.
+                  "will-change-[scale]",
+                ],
             // Electron drag hit-testing ignores z-index; popups over a drag region would swallow hover.
             "[-webkit-app-region:no-drag]",
             tooltipStyle &&
               "w-fit rounded-md text-xs shadow-md/5 before:rounded-[calc(var(--radius-md)-1px)]",
-            !tooltipStyle &&
+            !glass &&
+              !tooltipStyle &&
               !isPanel &&
               "shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
             width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
             // A popover that holds a whole surface takes the dialog and details card's corner.
-            variant === "card" && "rounded-2xl before:rounded-[calc(var(--radius-2xl)-1px)]",
+            variant === "card" &&
+              (glass ? "rounded-2xl" : "rounded-2xl before:rounded-[calc(var(--radius-2xl)-1px)]"),
             isPanel &&
               "w-full overflow-visible rounded-none border-0 bg-transparent shadow-none before:hidden [backdrop-filter:none] [-webkit-backdrop-filter:none]",
             variant === "panel-slide" &&
@@ -132,8 +168,10 @@ function PopoverPopup({
             className,
           )}
           data-slot="popover-popup"
+          {...(glass ? { "data-glass-popup": "", "data-glass-skip": "" } : undefined)}
           {...props}
         >
+          {glass ? <GlassPopupSurface popup={glass.popup} /> : null}
           <Viewport
             className={cn(
               "relative size-full max-h-(--available-height) overflow-clip px-(--viewport-inline-padding) has-data-[slot=calendar]:p-2 data-instant:transition-none **:data-current:data-ending-style:opacity-0 **:data-current:data-starting-style:opacity-0 **:data-previous:data-ending-style:opacity-0 **:data-previous:data-starting-style:opacity-0 **:data-current:w-[calc(var(--popup-width)-2*var(--viewport-inline-padding)-2px)] **:data-previous:w-[calc(var(--popup-width)-2*var(--viewport-inline-padding)-2px)] **:data-current:opacity-100 **:data-previous:opacity-100 **:data-current:transition-opacity **:data-previous:transition-opacity",
@@ -146,6 +184,7 @@ function PopoverPopup({
               variant === "card" && "rounded-[calc(var(--radius-2xl)-1px)]",
             )}
             data-slot="popover-viewport"
+            {...(glass ? { "data-glass-list": "" } : undefined)}
           >
             {children}
           </Viewport>

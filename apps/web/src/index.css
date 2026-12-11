@@ -2952,3 +2952,9 @@ code {
     animation: lg-hold 60s linear forwards;
   }
 }
+
+/* A glass popup's rows take the kit's highlight: a wash of the row's own text colour, which the
+   kit's engine lights up where a press lands. Unlayered, so it beats the rows' `bg-accent`. */
+[data-glass-popup] [data-highlighted] {
+  background-color: color-mix(in oklab, currentColor 10%, transparent);
+}
