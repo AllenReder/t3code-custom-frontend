@@ -240,8 +240,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] 结果：设了背景后，侧栏和主内容透出模糊的背景（开发版实测图片背景）；没有设背景时和 `main` 一样不透明
 - [ ] 验证
   - [x] 单元：`vp run typecheck` 通过。Sidebar、preview、RightPanelTabs、AppSidebarLayout、ChatView 的浏览器测试通过。`ChatView.modelPick` 和 `ChatView.handoffCompaction` 在基础代码上同样超时失败，不是这次引入的
-  - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-disabled`。每张都分别在无背景、纯色、图片三种背景下截。目前只截了聊天页深色的纯色和图片，其余等 S1 定下后补
-  - [ ] 可读性：长回复、代码块、diff 在浅色和深色图片背景上都要能看清。看不清的地方记下来，交给 LG-12 的设置项或用户决定，不在这里私自改 tint
+  - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-disabled`。每张都分别在无背景、纯色、图片三种背景下截。已截：聊天和设置在深浅色 × 无、纯色、图片（`shots/LG-2/live/`），聊天加 diff 在深浅色 × 纯色、图片（`shots/LG-3/readability/`）。还差文件、终端、浏览器面板和 `data-glass-disabled`
+  - [x] 可读性：用 Replay showcase 线程（标题、行内代码、列表、代码块、表格）加右侧 diff 面板，深浅色 × 图片和纯色四种都能看清（`shots/LG-3/readability-sheet.png`，原图在 `shots/LG-3/readability/`）。深色图片下"Worked for 32s"这类次要文字落在偏红的区域对比度偏低，但能读。diff 面板的标签页内容区仍是不透明的（上面那条遗留），所以 diff 本身和 main 一样
   - [x] 主题：LG-3b 后面板颜色取各自的主题色，graphite 的层次和 T3 Chat 的粉色分隔线都回来了。浮层玻璃的色调仍固定白或 `#282828`，按 D16 留给 LG-12
   - [ ] 性能
     - [x] 滚动探针，用来回答 Q6：见 Q6 的回答
