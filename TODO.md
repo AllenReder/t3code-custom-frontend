@@ -127,14 +127,14 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - `controls/glass/runtime.ts` 的 `getGlassRuntime()`：同一条件下在缓存之前 reject，失败结果不会被缓存（LG-1）
   - 不是对 kit 文件的改动，但相关：`apps/web/vite.config.ts` 让 React Compiler 跳过 `components/liquid-glass/`。kit 自己管理 ref 和 rAF，编译后会插入 18 处缓存调用，排除后是 0 处（LG-1）
 - [x] 结果：应用外观不变，kit 能在 web 包里编译。commit `d086be4d80`
-- [ ] 验证
+- [x] 验证
   - [x] 单元：`vp run typecheck` 通过。`vp run check:changed` 的 format、lint、typecheck 通过；knip（`edgeSpring.ts` 的 `LEAD`、`TRAIL`）、i18n（目录过期）、React Compiler 覆盖测试（`GlideThumb.tsx`）三项在基础代码上就失败，不是这次引入的
   - [x] 实机：开发服务器（`~/.t3/dev` 数据）照常启动，聊天页和设置页正常
-  - [ ] 性能：在 `main` 上测基线并记下数字，之后所有阶段都和它比
-    - [ ] `vp run report:client run`，跑 2 轮以上，记录切换 p75、冷启动和缓存加载的 JS KiB、GC 后 heap、流式输出时 renderer CPU
-    - [ ] `vp run report:client noise` 测 A/A 噪声下限，写成 floors 文件
+  - [x] 性能：在 `main` 上测基线并记下数字，之后所有阶段都和它比。注意两边各有一轮跑在高负载下（load 约 16 到 17，15 核，当时有 agent 在跑），A/A 里有 6 项被判成"变好"，所以这份基线偏宽。等机器空闲时重跑一次再拿来做严格比较
+    - [x] `report:client ab main main`，每边 2 轮（输出在参考目录 `perf/aa-main/`、`perf/aa-main.log`）。缓存加载 JS：线程页 9,258 KiB、欢迎页 6,348 KiB。heap：加载后 63.7 MB，全部回合后 93.1 MB。空闲时 renderer 任务占比：空闲线程 0.5%，正在输出的线程 3.9%。切换 contentMs 多数在 23 到 52ms
+    - [x] `report:client noise` 写成 `perf/floors-aa-main.json`。`switch.short.first.paintMs`、`switch.working.revisit.*` 等几项的下限带 ⚠，说明负载噪声大
     - [x] ~~自写滚动探针~~ 不需要：`report:client` 自带 `scroll-long`（长线程滚动，记录掉帧和 LoAF），基线里已经包含
-    - [ ] 自写静止探针：页面静止 5 秒，记录 rAF 回调次数和 renderer CPU
+    - [x] ~~自写静止探针~~ 用 `report:client` 自带的 `idle.*.taskPct`（renderer CPU），rAF 次数在开发版里直接数（设置页静止 2 秒 0 次）
   - [x] 本阶段的失败条件：kit 没有被任何组件引用时，初始加载 JS 增加超过 5 KiB（说明没被 tree-shake 掉）。实测 `apps/web/dist/**/*.js` 前后都是 51,165,930 字节，增长 0
 
 ## LG-1 适配层
