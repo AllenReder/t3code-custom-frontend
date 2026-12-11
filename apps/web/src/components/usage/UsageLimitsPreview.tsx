@@ -77,11 +77,18 @@ function PoolRow({
 const isAntigravityThirdPartyWindow = (window: LimitPoolWindow) =>
   window.id.startsWith("3p-") || /claude|gpt/i.test(window.label);
 
+// With only Gemini left, its group prefix says nothing: name windows as Codex and Claude do.
+const KIND_LABELS: Partial<Record<LimitPoolWindow["kind"], string>> = {
+  session: "Session",
+  weekly: "Weekly",
+};
+
 function previewWindows(pool: LimitPool) {
   const windows = displayLimitWindows(pool);
-  return pool.driver === "antigravity"
-    ? windows.filter((window) => !isAntigravityThirdPartyWindow(window))
-    : windows;
+  if (pool.driver !== "antigravity") return windows;
+  return windows
+    .filter((window) => !isAntigravityThirdPartyWindow(window))
+    .map((window) => ({ ...window, label: KIND_LABELS[window.kind] ?? window.label }));
 }
 
 function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
