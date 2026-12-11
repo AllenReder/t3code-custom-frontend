@@ -1,15 +1,23 @@
-import { GlassLayer } from "../liquid-glass/glass-layer";
+import { GlassLayer, type GlassOptics } from "../liquid-glass/glass-layer";
 import { glassTuning } from "./glassTuning";
 
 /**
- * Spread on the host of a tinted glass that holds still: a badge, a key cap or an alert. The glass
- * takes the host's own CSS fill and border, so the look at rest is the host's until the glass draws.
+ * Spread on the host of a tinted glass that holds still: a badge, a key cap or an alert. The fill
+ * must be opaque: the kit flattens a translucent one over its nearest ancestor's colour with that
+ * colour's alpha dropped, so a key cap in a 2.5% white footer drew white. Mix over `var(--background)`.
  */
 export const STILL_GLASS_HOST = { "data-glass-host": "" } as const;
 
+// The face stays the host's flat colour, so the text's contrast is the tokens' own. The kit's inner
+// shading, top reflection and warm caustic each darken or lift it by a tenth or more, and the rim
+// light keeps only a hairline.
+const STILL_OPTICS: GlassOptics = { inner: 0, reflection: 0, caustic: 0, fresnel: 0, rim: 0.6 };
+
 /** The host's first child. Never swells or melts into a neighbour, so a row of badges stays apart. */
 export function TintedGlass() {
-  return <GlassLayer material="tinted" swell={false} {...glassTuning("control")} />;
+  return (
+    <GlassLayer material="tinted" swell={false} optics={STILL_OPTICS} {...glassTuning("control")} />
+  );
 }
 
 /**

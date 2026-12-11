@@ -16,11 +16,11 @@ function Kbd({
   return (
     <kbd
       className={cn(
-        "pointer-events-none inline-flex select-none items-center justify-center gap-1 font-medium font-sans text-muted-foreground [&_svg:not([class*='size-'])]:size-3",
+        "pointer-events-none inline-flex select-none items-center justify-center gap-1 font-medium font-sans text-[color-mix(in_srgb,var(--muted-foreground)_70%,var(--foreground))] [&_svg:not([class*='size-'])]:size-3",
         glassFeedbackSize.kbd,
         variant === "outline"
-          ? "border border-b-2 border-foreground/15 px-1.5"
-          : "bg-foreground/[0.07]",
+          ? "border border-b-2 border-foreground/15 bg-background px-1.5"
+          : "bg-[color-mix(in_srgb,var(--foreground)_7%,var(--background))]",
         className,
       )}
       data-slot="kbd"

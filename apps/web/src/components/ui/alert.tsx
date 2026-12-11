@@ -3,43 +3,41 @@ import { Children, isValidElement } from "react";
 import type * as React from "react";
 
 import { cn } from "~/lib/utils";
-import { popupGlassProps } from "../liquid-glass-adapters/glassPopupLook";
-import { STILL_GLASS_HOST } from "../liquid-glass-adapters/glassStill";
-import { GlassLayer } from "../liquid-glass/glass-layer";
+import { STILL_GLASS_HOST, TintedGlass } from "../liquid-glass-adapters/glassStill";
 
-// The glass takes its tint from the variant's colour: 14% of it over the glass's own white or grey.
-const alertVariants = cva(
-  "relative rounded-xl border px-3.5 py-3 text-card-foreground text-sm [--glass-tint:color-mix(in_srgb,var(--alert-tint,transparent)_14%,var(--glass-sheet-color))]",
-  {
-    defaultVariants: {
-      size: "default",
-      surface: "default",
-      variant: "default",
+// Every fill is the variant's tint mixed over the page colour, so it is opaque: the tinted glass
+// draws it as it is, and the text keeps the contrast its tokens were chosen for.
+const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-foreground text-sm", {
+  defaultVariants: {
+    size: "default",
+    surface: "default",
+    variant: "default",
+  },
+  variants: {
+    size: {
+      default: "",
+      compact: "px-3 py-2 text-xs [&_[data-slot=alert-description]]:gap-2",
     },
-    variants: {
-      size: {
-        default: "",
-        compact: "px-3 py-2 text-xs [&_[data-slot=alert-description]]:gap-2",
-      },
-      surface: {
-        default: "",
-        glass: "alert-glass",
-      },
-      variant: {
-        default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",
-        sidebar:
-          "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-1.5 text-[11px] leading-4 [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
-        error:
-          "[--alert-tint:var(--destructive)] border-error/32 bg-error-surface text-error-foreground [&_[data-slot=alert-description]]:text-error-foreground/80 [&_svg]:text-error",
-        info: "[--alert-tint:var(--info)] border-info/32 bg-info/4 [&_svg]:text-info",
-        success:
-          "[--alert-tint:var(--success)] border-success/32 bg-success/4 [&_svg]:text-success",
-        warning:
-          "[--alert-tint:var(--warning)] border-warning/32 bg-warning-surface text-warning-foreground [&_[data-slot=alert-description]]:text-warning-foreground/80 [&_svg]:text-warning",
-      },
+    surface: {
+      default: "",
+      // The CSS look of a glass sheet, for when the glass is off.
+      glass: "[:root[data-glass-disabled]_&]:alert-glass",
+    },
+    variant: {
+      default:
+        "bg-background dark:bg-[color-mix(in_srgb,var(--foreground)_4%,var(--background))] [&_svg]:text-muted-foreground",
+      sidebar:
+        "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-1.5 text-[11px] leading-4 dark:bg-[color-mix(in_srgb,var(--foreground)_4%,var(--sidebar))] [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
+      error:
+        "[--alert-tint:var(--destructive)] border-error/32 bg-[color-mix(in_srgb,var(--error)_8%,var(--background))] text-error-foreground dark:bg-[color-mix(in_srgb,var(--error)_16%,var(--background))] [&_[data-slot=alert-description]]:text-error-foreground [&_svg]:text-error",
+      info: "[--alert-tint:var(--info)] border-info/32 bg-[color-mix(in_srgb,var(--info)_3%,var(--background))] [&_svg]:text-info",
+      success:
+        "[--alert-tint:var(--success)] border-success/32 bg-[color-mix(in_srgb,var(--success)_3%,var(--background))] [&_svg]:text-success",
+      warning:
+        "[--alert-tint:var(--warning)] border-warning/32 bg-[color-mix(in_srgb,var(--warning)_8%,var(--background))] text-warning-foreground dark:bg-[color-mix(in_srgb,var(--warning)_16%,var(--background))] [&_[data-slot=alert-description]]:text-warning-foreground [&_svg]:text-warning",
     },
   },
-);
+});
 
 function alertChildSlot(child: React.ReactElement): string | undefined {
   const propsSlot = (child.props as Record<string, string | undefined>)["data-slot"];
@@ -100,7 +98,7 @@ function Alert({
       {...STILL_GLASS_HOST}
       {...props}
     >
-      <GlassLayer material="clear" swell={false} {...popupGlassProps()} />
+      <TintedGlass />
       <div
         className={cn(
           "flex flex-wrap gap-2",
