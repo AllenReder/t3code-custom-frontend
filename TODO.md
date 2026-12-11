@@ -206,9 +206,13 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 实际做法：元素是 `RootRouteView` 里 `ToastProvider` 的第一个子节点，`-z-10`。`body` 加了 `isolate`，否则负 z-index 会画到 body 背景下面。查过现有三处 `-z-10`，父元素都已经是独立的层叠上下文，不受影响
 - [x] 改动：外观设置里新增"背景"一节，可选无、纯色、图片。图片可以上传、替换、移除，可以调填充方式（Fill、Fit、Tile）和暗化程度。图片存成 webp，浏览器不能编码 webp 时用 jpeg。从图片切到无或纯色会删掉图片
 - [x] 结果：设置能保存和读取，刷新后还在（开发版实测：选纯色后刷新，设置仍是 `#4f46e5`，`[data-app-wallpaper]` 的背景色和 z-index 都对）。选"无"不渲染任何元素。各面板还是不透明的，所以背景看不到，要等 LG-3 把面板换成玻璃后才露出来。桌面端重启和下面的实机截图放到 LG-3 之后补
-- [ ] 验证
+- [x] 验证
   - [x] 单元：`wallpaper.browser.test.tsx` 五个用例，坏数据回到 `None`、纯色、图片加暗化、缺图回到 `None` 并改写设置、导入缩放到 2560px。逐个破坏代码，对应用例都会失败
-  - [ ] 实机：依次切换 无、纯色、图片、移除图片、无，每步截图；浅色和深色各一遍；用带背景图的已发布主题确认优先级。等 LG-3
+  - [x] 实机（`shots/LG-2/live/01` 到 `12`，总览 `shots/LG-2/LG-2-live-sheet.png`）
+    - 深色：从图片切到无，`<html>` 去掉 `data-has-wallpaper`，背景元素卸载，侧栏回到不透明的 `rgb(24,24,24)`，和 main 一样。切纯色后背景元素是 `rgb(79,70,229)`，刷新后还在。再选图片时显示"Choose image"，传图之前设置仍是纯色，因为切走时已经删掉了原图（符合上面的设计）。传图后是图片，点 Remove 回到无
+    - 浅色：无的侧栏是不透明的 `oklch(0.985 0 0)`；纯色和图片下侧栏是 85% 的色调（深色是 62%），所以浅色下背景只淡淡透出来
+    - 结束时恢复成深色加 `mesh-dark.png` 图片（新 imageId）
+    - 主题背景图的优先级没测：应用 CSS 仍然没用 `--theme-background-image`（只有 `themeBackground.ts` 设置它），已发布主题的背景图本来就不会画出来
   - [x] 性能：缓存加载 JS，主入口 +3,642 字节，一个语言文件约 +1.4 KiB，合计约 5 KiB，低于 15 KiB。设置页懒加载块 +10,390 字节。重渲染只做了推断没有实测：只有 `AppWallpaper` 和设置页订阅这个 localStorage 键，`AppWallpaper` 是根部的叶子节点
   - [x] i18n：22 个新键手动插进 11 个语言文件，每个文件只增不删、不动已有行。`vp run i18n:check` 在 web、mobile、desktop 都通过（agent 的工作分支上，那里另外删了 6 个没人用的键）。没有把那次删除合进来，属于本分支范围外的修复，所以本分支上 i18n 检查仍是基线的失败状态
 
@@ -244,7 +248,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
     - [ ] 滚动探针，用来回答 Q2：composer 用 `clear` 时，同样的失败条件，失败就改用 `tinted`。没测，挪到 LG-10（composer 在那里换材质）
     - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限；GC 后 heap 增加不超过 10%。面板不再是 WebGL，原来推算的 80 到 90MB 显存不存在了，GPU 内存只看浮层
   - [ ] Electron 实机：macOS 红绿灯位置、`wco`、标题栏拖动（LG-3b 后恢复成 main 的行为）
-  - [ ] 开发版加载时控制台有 3 条 "flushSync was called from inside a lifecycle method"，来源还没查，不确定是不是这个分支引入的
+  - [x] 控制台的 3 条 "flushSync was called from inside a lifecycle method"：不是加载时出的，是打开设置的外观页时出的。调用栈是 TipTap 的 `ReactRenderer` 在 React 渲染中挂 `ReactNodeView`（`@tiptap/react`）。分支没碰 TipTap，不是这个分支引入的
 
 ## LG-4 弹层 ⏸
 
