@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { GlassLayer, type GlassMaterial } from "../liquid-glass/glass-layer";
+import { GlassLayer, type GlassLayerProps, type GlassMaterial } from "../liquid-glass/glass-layer";
 import { glassTuning } from "./glassTuning";
 
 export interface ButtonGlassSpec {
@@ -19,6 +19,8 @@ export interface ButtonGlassSpec {
    * frames whenever anything near it moves, and clear glass redraws on scroll.
    */
   readonly mount: "rest" | "touch";
+  /** The glass's own settings, for a control that is not a button (a text field holds still). */
+  readonly layer?: Omit<GlassLayerProps, "material" | "pull">;
 }
 
 export interface ButtonGlassScopeValue {
@@ -56,7 +58,7 @@ export function useButtonGlass(spec: ButtonGlassSpec | null, pull: boolean | und
     window.clearTimeout(releaseTimer.current);
     releaseTimer.current = window.setTimeout(() => {
       if (
-        !host.matches(":hover, :focus-visible, :active") &&
+        !host.matches(":hover, :focus-visible, :has(:focus-visible), :active") &&
         !host.hasAttribute("data-glass-ready")
       ) {
         setTouched(false);
@@ -72,7 +74,7 @@ export function useButtonGlass(spec: ButtonGlassSpec | null, pull: boolean | und
           onPointerEnter: touch,
           onPointerDown: touch,
           onFocus: (event: FocusEvent<HTMLElement>) => {
-            if (event.currentTarget.matches(":focus-visible")) touch();
+            if (event.currentTarget.matches(":focus-visible, :has(:focus-visible)")) touch();
           },
           onPointerLeave: release,
           onBlur: release,
@@ -90,6 +92,7 @@ export function useButtonGlass(spec: ButtonGlassSpec | null, pull: boolean | und
           <GlassLayer
             material={spec.material}
             pull={pull ?? scope.pull}
+            {...spec.layer}
             {...glassTuning("control")}
           />
         ) : null}

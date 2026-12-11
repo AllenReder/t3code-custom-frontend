@@ -449,31 +449,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @utility alert-glass {
-  --alert-glass-tint: transparent;
   background:
     linear-gradient(
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent),
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent)
+      color-mix(in srgb, var(--alert-tint, transparent) 4%, transparent),
+      color-mix(in srgb, var(--alert-tint, transparent) 4%, transparent)
     ),
     color-mix(in srgb, var(--glass-sheet-color) var(--glass-sheet-tint), transparent) !important;
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-
-  &[data-variant="error"] {
-    --alert-glass-tint: var(--destructive);
-  }
-
-  &[data-variant="info"] {
-    --alert-glass-tint: var(--info);
-  }
-
-  &[data-variant="success"] {
-    --alert-glass-tint: var(--success);
-  }
-
-  &[data-variant="warning"] {
-    --alert-glass-tint: var(--warning);
-  }
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     background: var(--background) !important;
@@ -579,6 +562,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     background: var(--popover) !important;
+  }
+}
+
+/* A text field's look until its glass draws, and under data-glass-disabled: the kit's 74% tint, white on a light page and black on a dark one. */
+@utility field-glass {
+  background: color-mix(in srgb, white 74%, transparent);
+
+  @variant dark {
+    background: color-mix(in srgb, black 74%, transparent);
   }
 }
 

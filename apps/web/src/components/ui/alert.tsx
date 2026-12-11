@@ -3,35 +3,43 @@ import { Children, isValidElement } from "react";
 import type * as React from "react";
 
 import { cn } from "~/lib/utils";
+import { popupGlassProps } from "../liquid-glass-adapters/glassPopupLook";
+import { STILL_GLASS_HOST } from "../liquid-glass-adapters/glassStill";
+import { GlassLayer } from "../liquid-glass/glass-layer";
 
-const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-foreground text-sm", {
-  defaultVariants: {
-    size: "default",
-    surface: "default",
-    variant: "default",
+// The glass takes its tint from the variant's colour: 14% of it over the glass's own white or grey.
+const alertVariants = cva(
+  "relative rounded-xl border px-3.5 py-3 text-card-foreground text-sm [--glass-tint:color-mix(in_srgb,var(--alert-tint,transparent)_14%,var(--glass-sheet-color))]",
+  {
+    defaultVariants: {
+      size: "default",
+      surface: "default",
+      variant: "default",
+    },
+    variants: {
+      size: {
+        default: "",
+        compact: "px-3 py-2 text-xs [&_[data-slot=alert-description]]:gap-2",
+      },
+      surface: {
+        default: "",
+        glass: "alert-glass",
+      },
+      variant: {
+        default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",
+        sidebar:
+          "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-1.5 text-[11px] leading-4 [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
+        error:
+          "[--alert-tint:var(--destructive)] border-error/32 bg-error-surface text-error-foreground [&_[data-slot=alert-description]]:text-error-foreground/80 [&_svg]:text-error",
+        info: "[--alert-tint:var(--info)] border-info/32 bg-info/4 [&_svg]:text-info",
+        success:
+          "[--alert-tint:var(--success)] border-success/32 bg-success/4 [&_svg]:text-success",
+        warning:
+          "[--alert-tint:var(--warning)] border-warning/32 bg-warning-surface text-warning-foreground [&_[data-slot=alert-description]]:text-warning-foreground/80 [&_svg]:text-warning",
+      },
+    },
   },
-  variants: {
-    size: {
-      default: "",
-      compact: "px-3 py-2 text-xs [&_[data-slot=alert-description]]:gap-2",
-    },
-    surface: {
-      default: "",
-      glass: "alert-glass",
-    },
-    variant: {
-      default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",
-      sidebar:
-        "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-1.5 text-[11px] leading-4 [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
-      error:
-        "border-error/32 bg-error-surface text-error-foreground [&_[data-slot=alert-description]]:text-error-foreground/80 [&_svg]:text-error",
-      info: "border-info/32 bg-info/4 [&_svg]:text-info",
-      success: "border-success/32 bg-success/4 [&_svg]:text-success",
-      warning:
-        "border-warning/32 bg-warning-surface text-warning-foreground [&_[data-slot=alert-description]]:text-warning-foreground/80 [&_svg]:text-warning",
-    },
-  },
-});
+);
 
 function alertChildSlot(child: React.ReactElement): string | undefined {
   const propsSlot = (child.props as Record<string, string | undefined>)["data-slot"];
@@ -89,8 +97,10 @@ function Alert({
       data-slot="alert"
       data-variant={variant ?? "default"}
       role="alert"
+      {...STILL_GLASS_HOST}
       {...props}
     >
+      <GlassLayer material="clear" swell={false} {...popupGlassProps()} />
       <div
         className={cn(
           "flex flex-wrap gap-2",

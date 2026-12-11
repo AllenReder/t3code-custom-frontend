@@ -11,6 +11,10 @@ import {
 
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
+import { glassFeedbackSize } from "../liquid-glass-adapters/glassFeedbackSizes";
+import { glassTuning } from "../liquid-glass-adapters/glassTuning";
+import { GlassCard } from "../liquid-glass/glass-card";
+import { followGlass } from "../liquid-glass/glass-layer";
 import { usePortalContainer } from "./portal-container";
 
 // Base UI's default, restated because a padding object zeroes the sides it omits.
@@ -118,8 +122,15 @@ function TooltipPositioner({
 }: TooltipPrimitive.Positioner.Props & { instantPosition?: boolean }) {
   const titlebarHeight = useNativeTitlebarHeight();
   const holdPositionOnExit = use(TooltipScrollContext)?.holdPositionOnExit;
+  const positioner = useRef<HTMLDivElement>(null);
+  const anchor = props.anchor;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the shared tooltip moves to a new anchor without remounting, so its kit glass is told to follow
+  useEffect(() => {
+    if (anchor && positioner.current) followGlass(positioner.current);
+  }, [anchor]);
   return (
     <TooltipPrimitive.Positioner
+      ref={positioner}
       className={cn(
         "pointer-events-none z-[140] max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none",
         // Defer repositioning until the popup's fade finishes when its trigger scrolls away.
@@ -180,10 +191,10 @@ function TooltipPopup({
       >
         <TooltipPrimitive.Popup
           className={cn(
-            "relative flex origin-(--transform-origin) rounded-md text-popover-foreground text-xs transition-[scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-md)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
-            variant === "glass"
-              ? "dropdown-glass shadow-xl shadow-black/25 before:hidden"
-              : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
+            // Tooltips open at once: they appear too often for a growing animation.
+            "relative flex origin-(--transform-origin) text-popover-foreground! transition-opacity data-ending-style:opacity-0 data-instant:duration-0",
+            glassFeedbackSize.tooltip.radius,
+            glassFeedbackSize.tooltip.text,
             variant === "code" || variant === "path"
               ? "wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
               : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
@@ -193,9 +204,13 @@ function TooltipPopup({
             className,
           )}
           data-slot="tooltip-popup"
+          render={<GlassCard {...glassTuning("popup")} />}
           {...props}
         >
-          <div className="min-w-0 px-2 py-1" data-slot="tooltip-viewport">
+          <div
+            className={cn("min-w-0", glassFeedbackSize.tooltip.padding)}
+            data-slot="tooltip-viewport"
+          >
             {variant === "path" && typeof children === "string" ? (
               <TooltipPath>{children}</TooltipPath>
             ) : (

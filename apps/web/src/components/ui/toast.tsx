@@ -35,6 +35,12 @@ import {
 } from "./toast.logic";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { SharedTooltipTrigger } from "./shared-tooltip";
+import { glassFeedbackSize } from "../liquid-glass-adapters/glassFeedbackSizes";
+import {
+  TOAST_GLASS_HOST,
+  ToastGlass,
+  toastGlassFollow,
+} from "../liquid-glass-adapters/glassToast";
 
 export type ThreadToastData = {
   threadRef?: ScopedThreadRef | null;
@@ -134,10 +140,11 @@ function errorDescriptionClampClass(
 }
 
 const toastCornerDismissClass = "absolute z-20 -top-1.5 -right-1.5";
+// Shown while the pointer or the keyboard is on the toast, and always where there is nothing to hover with.
 const toastCornerOrbClass = cn(
-  "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-popover/92 text-muted-foreground shadow-sm outline-none backdrop-blur-sm",
-  "transition-[color,background-color,box-shadow] hover:bg-popover hover:text-foreground",
-  "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+  "inline-flex size-5.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-popover text-muted-foreground opacity-0 shadow-sm outline-none",
+  "transition-[opacity,scale,color] duration-150 group-hover/toast:opacity-100 group-has-[:focus-visible]/toast:opacity-100 hover:text-foreground [@media(hover:none)]:opacity-100",
+  "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background active:scale-[0.92] motion-reduce:active:scale-100 group-data-ending-style/toast:invisible!",
 );
 
 function handleToastDismissClick(
@@ -614,8 +621,10 @@ function Toasts({ position }: { position: ToastPosition }) {
           "data-[position*=right]:right-(--toast-inset)",
           "data-[position*=center]:-translate-x-1/2 data-[position*=center]:left-1/2",
         )}
+        data-glass-skip=""
         data-position={position}
         data-slot="toast-viewport"
+        {...toastGlassFollow}
         style={
           {
             "--toast-frontmost-height": `${visibleToastLayout.frontmostHeight}px`,
@@ -633,7 +642,8 @@ function Toasts({ position }: { position: ToastPosition }) {
           return (
             <Toast.Root
               className={cn(
-                "dropdown-glass absolute z-[calc(9999-var(--toast-index))] w-full overflow-visible select-none rounded-lg text-popover-foreground shadow-xl shadow-black/25 [transition:transform_.5s_cubic-bezier(.22,1,.36,1),opacity_.5s,height_.15s]",
+                "group/toast dropdown-glass absolute z-[calc(9999-var(--toast-index))] w-full overflow-visible select-none text-popover-foreground [transition:transform_.5s_cubic-bezier(.22,1,.36,1),opacity_.25s_ease-out,height_.15s,scale_.6s_linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1)] motion-reduce:[transition-property:opacity]!",
+                glassFeedbackSize.toast.radius,
                 "data-[position*=right]:right-0 data-[position*=right]:left-auto",
                 "data-[position*=left]:right-auto data-[position*=left]:left-0",
                 "data-[position*=center]:right-0 data-[position*=center]:left-0",
@@ -656,12 +666,9 @@ function Toasts({ position }: { position: ToastPosition }) {
                 "data-[position*=bottom]:transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--toast-peek))-(var(--toast-shrink)*var(--toast-calc-height))))_scale(var(--toast-scale))]",
                 "data-limited:opacity-0",
                 "data-position:data-expanded:transform-[translateX(var(--toast-swipe-movement-x))_translateY(var(--toast-calc-offset-y))]",
-                "data-[position*=top]:data-starting-style:transform-[translateY(calc(-100%-var(--toast-inset)))]",
-                "data-[position*=bottom]:data-starting-style:transform-[translateY(calc(100%+var(--toast-inset)))]",
-                "data-[position*=top]:data-[position*=right]:data-starting-style:transform-[translateX(calc(100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
-                "data-ending-style:opacity-0",
-                "data-ending-style:not-data-limited:not-data-swipe-direction:transform-[translateY(calc(100%+var(--toast-inset)))]",
-                "data-[position*=top]:data-[position*=right]:data-ending-style:not-data-limited:not-data-swipe-direction:transform-[translateX(calc(100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
+                // A toast rises where it stands, out of 80% of its size, and leaves a little larger.
+                "data-starting-style:scale-80 data-starting-style:opacity-0 data-starting-style:[transition:none]",
+                "data-ending-style:opacity-0 motion-safe:data-ending-style:scale-[1.03] data-ending-style:[transition:opacity_.15s_ease-out,scale_.15s_ease-out,transform_.3s_cubic-bezier(.32,.72,0,1)]",
                 "data-ending-style:data-[swipe-direction=left]:transform-[translateX(calc(var(--toast-swipe-movement-x)-100%-var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
                 "data-ending-style:data-[swipe-direction=right]:transform-[translateX(calc(var(--toast-swipe-movement-x)+100%+var(--toast-inset)))_translateY(var(--toast-calc-offset-y))]",
                 "data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-100%-var(--toast-inset)))]",
@@ -673,6 +680,7 @@ function Toasts({ position }: { position: ToastPosition }) {
               )}
               data-position={position}
               key={toast.id}
+              {...TOAST_GLASS_HOST}
               onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
               style={
                 {
@@ -689,6 +697,7 @@ function Toasts({ position }: { position: ToastPosition }) {
               }
               toast={toast}
             >
+              <ToastGlass />
               <ThreadToastVisibleAutoDismiss
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
@@ -703,17 +712,25 @@ function Toasts({ position }: { position: ToastPosition }) {
                   }
                   type="button"
                 >
-                  <XIcon className="size-3" strokeWidth={2.25} />
+                  <XIcon className="size-2.5" strokeWidth={2.75} />
                 </button>
               </div>
               <Toast.Content
                 className={cn(
                   // overflow-x:clip preserves visible vertical overflow; hidden would force overflow-y:auto
                   // and clip detail panels.
-                  "pointer-events-auto min-h-0 overflow-y-visible pl-3.5 text-sm transition-opacity duration-250 [overflow-x:clip] data-expanded:opacity-100",
+                  "pointer-events-auto min-h-0 overflow-y-visible transition-opacity duration-250 [overflow-x:clip] data-expanded:opacity-100",
+                  glassFeedbackSize.toast.padding.start,
+                  glassFeedbackSize.toast.text,
+                  // What the toast says blurs away as it goes.
+                  "motion-safe:group-data-ending-style/toast:[filter:blur(10px)] motion-safe:group-data-ending-style/toast:[transition:filter_.15s_linear(0.2,0.55,0.8,0.93,1)]",
                   stackedActionLayout
-                    ? "flex flex-col gap-2 py-2.5 pr-3.5"
-                    : cn("py-3", "flex items-center justify-between gap-1.5", inlineContentEndPad),
+                    ? cn("flex flex-col gap-2 pr-3.5", glassFeedbackSize.toast.padding.stacked)
+                    : cn(
+                        glassFeedbackSize.toast.padding.inline,
+                        "flex items-center justify-between gap-1.5",
+                        inlineContentEndPad,
+                      ),
                   hideCollapsedContent &&
                     "not-data-expanded:pointer-events-none not-data-expanded:opacity-0",
                 )}
@@ -778,15 +795,21 @@ function AnchoredToasts() {
               >
                 <Toast.Root
                   className={cn(
-                    "dropdown-glass relative overflow-visible text-balance text-popover-foreground text-xs shadow-xl shadow-black/25 transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
-                    tooltipStyle ? "rounded-md" : "rounded-lg",
+                    "group/toast dropdown-glass relative overflow-visible text-balance text-popover-foreground text-xs transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
+                    tooltipStyle
+                      ? glassFeedbackSize.tooltip.radius
+                      : glassFeedbackSize.toast.radius,
                   )}
                   data-slot="toast-popup"
+                  {...TOAST_GLASS_HOST}
                   onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
                   toast={toast}
                 >
+                  <ToastGlass moves={false} />
                   {tooltipStyle ? (
-                    <Toast.Content className="pointer-events-auto px-2 py-1">
+                    <Toast.Content
+                      className={cn("pointer-events-auto", glassFeedbackSize.tooltip.padding)}
+                    >
                       <Toast.Title data-slot="toast-title" />
                     </Toast.Content>
                   ) : (
@@ -805,16 +828,21 @@ function AnchoredToasts() {
                           }
                           type="button"
                         >
-                          <XIcon className="size-3" strokeWidth={2.25} />
+                          <XIcon className="size-2.5" strokeWidth={2.75} />
                         </button>
                       </div>
                       <Toast.Content
                         className={cn(
-                          "pointer-events-auto min-h-0 overflow-y-visible pl-3.5 text-sm [overflow-x:clip]",
+                          "pointer-events-auto min-h-0 overflow-y-visible [overflow-x:clip]",
+                          glassFeedbackSize.toast.padding.start,
+                          glassFeedbackSize.toast.text,
                           stackedActionLayout
-                            ? "flex flex-col gap-2 py-2.5 pr-3.5"
+                            ? cn(
+                                "flex flex-col gap-2 pr-3.5",
+                                glassFeedbackSize.toast.padding.stacked,
+                              )
                             : cn(
-                                "py-3",
+                                glassFeedbackSize.toast.padding.inline,
                                 "flex items-center justify-between gap-1.5",
                                 inlineContentEndPad,
                               ),
