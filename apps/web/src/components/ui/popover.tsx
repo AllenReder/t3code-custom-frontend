@@ -56,7 +56,7 @@ function PopoverPopup({
   ...props
 }: PopoverPrimitive.Popup.Props & {
   padding?: keyof typeof popoverViewportPaddingClassName;
-  variant?: "default" | "panel" | "panel-slide";
+  variant?: "default" | "card" | "panel" | "panel-slide";
   side?: PopoverPrimitive.Positioner.Props["side"];
   align?: PopoverPrimitive.Positioner.Props["align"];
   sideOffset?: PopoverPrimitive.Positioner.Props["sideOffset"];
@@ -122,6 +122,8 @@ function PopoverPopup({
               !isPanel &&
               "shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
             width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
+            // A popover that holds a whole surface takes the dialog and details card's corner.
+            variant === "card" && "rounded-2xl before:rounded-[calc(var(--radius-2xl)-1px)]",
             isPanel &&
               "w-full overflow-visible rounded-none border-0 bg-transparent shadow-none before:hidden [backdrop-filter:none] [-webkit-backdrop-filter:none]",
             variant === "panel-slide" &&
@@ -141,6 +143,7 @@ function PopoverPopup({
               // A panel scrolls inside its own card; a scrolling viewport would clip the card's shadow.
               !tooltipStyle && !isPanel && "not-data-transitioning:overflow-y-auto",
               isPanel && "overflow-visible py-2 [--viewport-inline-padding:--spacing(2)]",
+              variant === "card" && "rounded-[calc(var(--radius-2xl)-1px)]",
             )}
             data-slot="popover-viewport"
           >
