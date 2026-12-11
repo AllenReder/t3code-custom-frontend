@@ -23123,5 +23123,8 @@
     " kan inte skapa parkopplingskoder."
   ],
   "906ff163a619191c": "Använd en parkopplingskod i stället",
-  "68b319df79ab90f4": "No provider reports subscription limits."
+  "68b319df79ab90f4": "No provider reports subscription limits.",
+  "095343465ab7c0e1": ["Byt modell: ", ["model"]],
+  "c8aacfe7fccd81e3": "Av",
+  "21c32ebefe68061c": "På"
 }

@@ -23282,5 +23282,8 @@
     " no puede crear códigos de emparejamiento."
   ],
   "906ff163a619191c": "Usar un código de emparejamiento en su lugar",
-  "68b319df79ab90f4": "No provider reports subscription limits."
+  "68b319df79ab90f4": "No provider reports subscription limits.",
+  "095343465ab7c0e1": ["Cambiar modelo: ", ["model"]],
+  "c8aacfe7fccd81e3": "No",
+  "21c32ebefe68061c": "Sí"
 }

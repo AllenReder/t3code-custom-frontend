@@ -22085,5 +22085,8 @@
     "의 세션으로는 페어링 코드를 만들 수 없습니다."
   ],
   "906ff163a619191c": "대신 페어링 코드 사용",
-  "68b319df79ab90f4": "No provider reports subscription limits."
+  "68b319df79ab90f4": "No provider reports subscription limits.",
+  "095343465ab7c0e1": ["모델 변경: ", ["model"]],
+  "c8aacfe7fccd81e3": "끔",
+  "21c32ebefe68061c": "켬"
 }
