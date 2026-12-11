@@ -270,7 +270,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 验证
   - [x] 单元：`combobox.test.tsx`、右键菜单键盘测试、`popupGlass.browser.test.tsx` 4 个用例（按住拖选、键盘打开和 typeahead、选择框、弹出窗口里的菜单）通过。rebase 到 LG-3/LG-5 之后 7 个文件 15 个用例通过，typecheck 通过
   - [x] 实机：Git 操作菜单、分支组合框、模型选择、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`，修后 `shots/LG-4b/live/LG-4b-live.mp4`，LG-4c 修后 `shots/LG-4c/live/after-cold-esc.mp4`）
-  - [ ] 分支上 `ChatView.modelPick.browser.test.tsx`、`ChatView.handoffCompaction.browser.test.tsx` 各有一个用例失败：打开模型选择器后找不到选项和搜索框。LG-4c 之前就失败，正在查是否在 main 上也失败，以及从哪个提交开始（分支 `lg-modelpick`）
+  - [x] `ChatView.modelPick.browser.test.tsx`、`ChatView.handoffCompaction.browser.test.tsx` 各有一个用例失败：打开模型选择器后找不到选项和搜索框。不是这个分支的问题，`main` 上一样失败：上游 `4552308736`（"model picker opens on reasoning and grows into the model list"）让模型按钮先打开推理强度卡，但没改这两个测试，它的父提交 `1402f98552` 上两个都通过。fork 只改前端，不修上游的测试
   - [ ] 性能：开发版关闭菜单后静止 1 秒 rAF 0 次，幽灵宿主已卸载。打开菜单的 INP 对比等 `report:client`
 
 ## LG-5 按钮 ⏸
@@ -310,9 +310,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 分段控件：今天（轨道 28，选项 24，内缩 2，圆角 8）；B 工具栏 32（选项 28，内缩 2，圆角 16，和 D12 的工具栏 32 对齐）；kit sm（选项 28，内缩 4，轨道 36，圆角 18）；kit md（选项 32，内缩 4，轨道 40，圆角 20）
   - 侧栏胶囊：今天（铺满，圆角 6）；内缩 4、圆角 12；内缩 2、圆角 18。侧栏线程卡片实际 78 高，所以 kit 的"胶囊形"在这里会变成很大的跑道形，只在模型列表这类 32 到 36 高的行上合适
 - [x] 结果：切换分段时选中块变成放大镜一样的玻璃滑过去（组件对照里的 travel 截图，滑动中约 110ms）。开发版里用量页的分段控件和侧栏胶囊都正常显示
-- [ ] 验证
+- [x] 验证
   - [x] 单元：`toggle-group.browser.test.tsx` 覆盖角色、单一 Tab 停靠点、方向键循环选择、再点已选项不取消。在旧文件上会失败。React Compiler 覆盖测试 1630/1630 通过
-  - [ ] 实机：diff 面板、用量页、PR 详情、模型选择器各录一段。用量页和侧栏已在开发版里看过静态效果，录屏等 S4 定下后做
+  - [x] 实机：用量页的 Cost / Tokens / Limits 分段录了一段：选中块像放大镜一样滑过去（约 330ms），到位后鼓起再回落，没有跳变（`shots/LG-6/live/usage-segmented.mp4`、`usage-segmented-sheet.png`）。diff 面板、PR 详情用的是同一个组件，没有单独录
   - [x] 性能：滑动结束后 1000ms 内 rAF 0 次（agent 的浏览器测试，没有保留成测试）
 
 ## LG-7 开关、复选框、单选、档位滑块 ⏸
@@ -332,9 +332,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - (c) kit md：开关 64×28（sm 50×22），复选框和单选 22，档位滑块 32
   - kit 没有档位滑块的尺寸，(b)、(c) 的滑块高度借用分段控件的 28 和 32。选 (b) 或 (c) 时，DiffPanel 里那个自定了 `--thumb-size` 的开关会跟着变大
 - [x] 结果：开关的旋钮移动时鼓成透明玻璃，勾选标记在透明盖子下画出来，档位滑块拖动时展开成镜头（组件对照里的 held 截图）。开发版设置页 8 个开关都画出了玻璃
-- [ ] 验证
+- [x] 验证
   - [x] 单元：7 个 Base UI 控件的现有测试通过。新增 `glassControls.browser.test.tsx` 两个用例（拖动和点按、表单值；`data-glass-disabled` 下没有 canvas），分别破坏对应代码后都会失败
-  - [ ] 实机：设置页任选一屏，开关来回切 10 次并录屏。等 S5 定下后做
+  - [x] 实机：外观页的 Render math 开关来回切 10 次（4 次真实点击加 6 次 450ms 间隔的快速切换），最后回到原状态。逐帧图里每次旋钮都鼓起后回位，没有卡住的帧（`shots/LG-6/live/switch-10x.mp4`、`switch-10x-sheet.png`）
   - [x] 性能：开发版设置页（8 个开关）静止 2 秒 rAF 0 次。打开设置页的最长 LoAF，玻璃开 60、56ms，关 70、61ms，看不出差别（runtime 已预热）。第一次画时要编译着色器，agent 在无头软件 GL 下测到单帧 127ms，真 GPU 上没单独测。50 个开关的探针：每个开关 3 个 canvas、约 260 KB 画布内存，全部画完 217ms（CSS 版 75ms）。GC 后 heap 的对比等 `report:client` 跑
 
 ## LG-8 对话框 ⏸
@@ -348,7 +348,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - [ ] 遗留：`ThemeImportDialog` 和附件预览的 popup 自带 `overflow-hidden`，会裁掉玻璃的投影，放到 LG-10
 - [ ] 验证
   - [x] 单元：5 个对话框、命令面板、路由弹窗测试文件 10 个用例通过；新增开着真玻璃的用例（Tab 不出对话框、嵌套警告框、Esc 先关最上层、焦点回到触发按钮）。rebase 到 LG-4/LG-9 之后 17 个文件 52 个用例通过，typecheck 通过
-  - [ ] 实机：命令面板和设置弹窗已看过，玻璃正常。命令面板页脚的键帽是 LG-9 的问题（见 LG-9）。删除确认和嵌套对话框还没在实机上看
+  - [x] 实机：命令面板和设置弹窗已看过，玻璃正常。命令面板页脚的键帽是 LG-9 的问题（见 LG-9）
+    - 删除确认（右键线程 → Delete）：胶囊按钮并排，取消是深色玻璃，确认是红色玻璃；Esc 关闭后线程还在（`shots/LG-8/live/delete-confirm-dark.png`）。标题右侧能隐约看到背后"Send a message to start the conversation"的字，是 kit 默认色调透出来的，按 D16 留给 LG-12
+    - 嵌套对话框（设置 → 外观 → Add theme）：叠在设置弹窗上，按一次 Esc 只关里层（`shots/LG-8/live/nested-add-theme-dark.png`）。它没有投影，就是上面 `overflow-hidden` 那条遗留
   - [ ] 性能：开发版打开命令面板最长 LoAF 63ms（阻塞 9ms），打开设置弹窗 74ms（阻塞 24ms），LG-7 时设置页是 60、56ms。agent 在无头 Chrome（M5 Pro）测到玻璃比关多 5 到 12ms 主线程时间。INP 对比等 `report:client`
 
 ## LG-9 toast、tooltip、alert、徽章、输入框
@@ -371,9 +373,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
     - 对比度：两个主题 × 无背景和两张网格壁纸 × 对话框和面板页脚，所有文字都 ≥ 4.56（`shots/LG-9b/contrast-table.md`）。剩下两个低于 4.5 的是浅色主题 success 和 warning 警告框的图标，图标令牌本来就是这个值
     - 实机复查：命令面板页脚的键帽是深色底白字（`shots/LG-9/live/palette-kbd-after-crop.png`）
     - 新增 `glassFeedback.browser.test.tsx` 用例：断言每个徽章、键帽、警告框的底色不透明，修之前失败
-- [ ] 验证
+- [x] 验证
   - [x] 单元：`toast.browser.test.tsx`、`tooltip.browser.test.tsx`、`glassFeedback.browser.test.tsx` 通过。rebase 到 LG-4 之后 14 个文件 35 个用例通过，typecheck 通过
-  - [ ] 实机：tooltip 正常，划过 7 个按钮。toast 还没在实机上看
+  - [x] 实机：tooltip 正常，划过 7 个按钮。toast：success、error、info 三个叠放和悬停展开都看过（`shots/LG-9/live/toast-{stack,expanded}-dark.png`、`toast-expanded-crop.png`），深色玻璃，背后右侧面板的字模糊透出，前景字清楚
   - [x] 性能：开发版划过 7 个按钮的 tooltip，没有超过 50ms 的长帧；移开指针 5 秒后 rAF 0 次，tooltip 已卸载。agent 实测（无头 Chromium，真 GPU）：50 个徽章或键帽挂 50 层、只画可见的 19 层，静止 rAF 0；输入框全部静止挂载会有一次 62ms 长任务，所以按需挂载
 
 ## LG-10 业务层表面
