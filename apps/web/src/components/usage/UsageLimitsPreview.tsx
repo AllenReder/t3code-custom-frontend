@@ -73,7 +73,20 @@ function PoolRow({
   );
 }
 
+// This hover card leaves out Antigravity's Claude and GPT quota ("3p-*" windows).
+const isAntigravityThirdPartyWindow = (window: LimitPoolWindow) =>
+  window.id.startsWith("3p-") || /claude|gpt/i.test(window.label);
+
+function previewWindows(pool: LimitPool) {
+  const windows = displayLimitWindows(pool);
+  return pool.driver === "antigravity"
+    ? windows.filter((window) => !isAntigravityThirdPartyWindow(window))
+    : windows;
+}
+
 function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
+  const windows = previewWindows(pool);
+  if (windows.length === 0) return null;
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const color = barColor(pool.driver);
   return (
@@ -89,7 +102,7 @@ function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: nu
         {label}
       </h3>
       <div className="flex flex-col gap-1.5">
-        {displayLimitWindows(pool).map((window) => (
+        {windows.map((window) => (
           <PoolRow key={`${window.kind}:${window.id}`} pool={window} color={color} now={now} />
         ))}
       </div>
