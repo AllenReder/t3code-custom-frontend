@@ -2,7 +2,9 @@
 
 把 `apps/web` 的全部组件外观和动效换成 [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs)（MIT，bilalgursen/liquid-glass）的玻璃材质与动效，并新增"根背景"设置（无、纯色、自定义壁纸）。服务器、contracts、移动端都不动。
 
-这份文件跟着分支实时维护。每完成一项就勾上，并在后面写上证据：commit、截图路径或测得的数字。新的决定写进"决策记录"，不改旧条目。AGENTS.md 规定不提交计划文件，这里是用户明确要求的例外，所以合并回 `main` 之前要删掉它（LG-11）。
+这份文件跟着分支实时维护。每完成一项就勾上，并在后面写上证据：commit、截图路径或测得的数字。新的决定写进"决策记录"，旧条目只标"已被 Dx 取代"，不改内容。AGENTS.md 规定不提交计划文件，这里是用户明确要求的例外，所以合并回 `main` 之前要删掉它（LG-11）。
+
+**📐 尺寸检查点。** 尺寸由用户人工定，agent 不自己选（D9）。做到标了 📐 的步骤时，agent 停下这个阶段的尺寸工作，准备好对照截图，把选项填进下面的"尺寸表"，然后通知用户并等回复。不依赖这个尺寸的其他阶段可以继续。用户定下的值写进"尺寸表"的"决定"一列，后面的阶段照着用。
 
 ## 决策记录
 
@@ -14,11 +16,17 @@
     - 加下面的适配后，Base UI 版同样多留 350 到 600ms，中途截图和 kit 版一致。
     - Base UI ToggleGroup 的选项加 `role="radio"` 后，GlassLens 出现 `data-glass-moving` 和 `data-glass-traveling`，镜头能滑动。
   - 原型目录是临时的：`/private/tmp/claude-501/-Users-allen-code-t3code-custom-frontend/96eb6eea-f112-4a75-9734-de823415cdc6/scratchpad/spike`。
-- **D3 内容层保持不透明，玻璃只用于浮在内容上的导航和控件层。** kit 文档的说法是长文本和表单放在普通卡片上。时间线消息、代码块、diff、终端、文件预览、设置正文都属于内容层。
+- **D3 内容层保持不透明，玻璃只用于浮在内容上的导航和控件层。**（已被 D8 取代）kit 文档的说法是长文本和表单放在普通卡片上。时间线消息、代码块、diff、终端、文件预览、设置正文都属于内容层。
 - **D4 根背景是本机设置。** 设置值存 localStorage，图片存 IndexedDB。服务器设置 schema 不改（见 memory: custom-frontend-only）。
 - **D5 kit 源码原样复制到 `apps/web/src/components/liquid-glass/`。** 只复制不依赖 `@ui-sdk` 的文件。t3code 自己的改动全部放在适配层，方便以后对照 kit 上游更新。
 - **D6 GlassBadge 的文字流动效果不用。** 它是持续重绘的动画，违反 AGENTS.md "No continuously repainting animations"。徽章用 kit 的玻璃水滴外观加静止居中文字，也就是 kit 在 reduced motion 下的样子。
 - **D7 `prefers-reduced-transparency` 关掉 WebGL。** kit 没处理这个媒体查询，由适配层给根节点加开关，退回不透明。`prefers-reduced-motion` kit 已处理，弹簧直接停在终点。
+- **D8 背景和透明度先照 kit 的效果做。** 用户 2026-12-12 决定，取代 D3。
+  - 侧栏、主内容面板、右侧面板都改成 kit 玻璃，叠在根背景上，和文档演示一样。
+  - 每种玻璃都用 kit 的默认参数，t3code 不另调：GlassCard 透明玻璃的 tint 浅色 0.85、深色 0.62，blur 3px；弹层和对话框是 60% tint、10.25px frost（`glass-popup.tsx` 文件头的说明）。
+  - 面板里的消息、代码块、diff、终端保留各自现有的底色，叠在玻璃面板上。
+- **D9 尺寸由用户在 📐 检查点人工决定。** 用户 2026-12-12 决定。kit 的着色器按 120 单位高的镜头设计，再按实际高度缩放（`engine.ts` 的 `unit`），所以尺寸越小，鼓起、折射和高光越弱。每个检查点给出三张并排截图：kit 自带组件、t3code 现有尺寸、t3code 换成 kit 尺寸，三张用同一块背景。
+- **D10 tint 和 blur 只从一个地方读。** LG-1 的适配层统一提供所有玻璃的 tint 和 blur，默认值就是 kit 的默认值。以后要把透明度和模糊做成设置项（LG-12），只需要加设置界面和存储。kit 每一帧都会重新读 `GlassOptics`，改值不用重建玻璃，可以跟着滑块实时变。
 
 ## 待定问题（由对应阶段的测量回答）
 
@@ -27,6 +35,24 @@
 - [ ] Q3 GlassPopup 的触发方式是松手才展开（按住时按钮先被拉动），Base UI Menu 是按下就打开，并支持按住拖到菜单项上松手选择。两者冲突时取哪个？LG-4 实测后决定，属于交互变化，需要用户看过。
 - [ ] Q4 GlassToast 每次出现会让整页"向它倾斜"，需要拍整页快照。t3code 的 toast 很频繁（227 个文件引用）。由 LG-9 的性能门回答，超了就只保留升起动画。
 - [ ] Q5 右键菜单（`contextMenuFallback.ts`）没有锚点按钮，GlassPopup 的 grow 和 morph 都需要锚点。LG-4 决定是从指针位置生长，还是只用玻璃面板淡入。
+- [ ] Q6 大面板用透明玻璃（D8），时间线在面板里滚动时，kit 会把这次滚动当成玻璃后面有变化，约每 120ms 重拍一次背景，并上传一张面板大小的纹理（`glass-layer.tsx` 的 `onScroll`）。由 LG-3 的滚动探针回答。超预算时按顺序试两个办法：先给 kit 打补丁，让 `onScroll` 忽略宿主内部的滚动容器，补丁记进 LG-0 的补丁清单；不行再让大面板退回 kit 的 CSS 外观。
+
+## 尺寸表（📐 检查点填写）
+
+"现状"是 t3code 桌面宽度下的值，"kit"是 kit 源码里的尺寸档。"决定"一列只由用户填。
+
+| 组件                 | 现状                                      | kit                                     | 检查点         | 决定 |
+| -------------------- | ----------------------------------------- | --------------------------------------- | -------------- | ---- |
+| 整体密度             | 控件以 28 到 32px 为主，正文 14px         | 组件默认 md 档，按钮和输入框 40px       | S0（LG-1）     |      |
+| 按钮                 | default 32，sm 28，xs 24，icon 32、28、24 | sm 32，md 40，lg 48，xl 64              | S0、S3（LG-5） |      |
+| 菜单和选择框         | 行高 32，圆角 rounded-lg                  | 行高 40，面板圆角 24，内边距 6，字号 15 | S2（LG-4）     |      |
+| 分段控件             | 到检查点时量                              | sm 28，md 32，lg 40，圆角 18、20、24    | S4（LG-6）     |      |
+| 开关                 | 到检查点时量                              | 轨道高 sm 22，md 28，lg 36              | S5（LG-7）     |      |
+| 输入框               | 到检查点时量                              | sm 32，md 40，lg 48                     | S7（LG-9）     |      |
+| 面板布局             | 侧栏贴边，内容区直角铺满                  | 卡片默认圆角 28                         | S1（LG-3）     |      |
+| 对话框和警告框       | 圆角 rounded-2xl                          | Apple 警告框布局，胶囊按钮              | S6（LG-8）     |      |
+| toast、tooltip、徽章 | 到检查点时量                              | 到检查点时量                            | S7（LG-9）     |      |
+| Composer 和悬浮控件  | Composer 圆角 24                          | 到检查点时量                            | S8（LG-10）    |      |
 
 ## kit 组件和 t3code 的对应
 
@@ -39,7 +65,7 @@
 | GlassPopup grow（GlassMenu）                              | `ui/menu`、右键菜单兜底                                                                          | LG-4              |
 | GlassPopup stretch（GlassSelect）                         | `ui/select`、`ui/combobox`、`ui/autocomplete`                                                    | LG-4              |
 | GlassPopup morph（GlassPopover、GlassDropdownMenu）       | `ui/popover`、`ui/preview-card`                                                                  | LG-4              |
-| GlassCard 材质                                            | tooltip、ThreadDetailsCard、TimelineMinimap、各种悬浮小卡片、侧栏面板                            | LG-3、LG-9、LG-10 |
+| GlassCard 材质                                            | 侧栏、主内容面板、右侧面板（D8），tooltip、ThreadDetailsCard、TimelineMinimap、各种悬浮小卡片    | LG-3、LG-9、LG-10 |
 | GlassDialog                                               | `ui/dialog`、`ui/alert-dialog`（按 Apple 警告框布局）、`ui/sheet`、`ui/command`、`AppRouteModal` | LG-8              |
 | GlassToast                                                | `ui/toast`                                                                                       | LG-9              |
 | GlassInput、GlassSearch 的外观                            | `ui/input`、`ui/input-group`、`ui/textarea`、`ui/number-field`、命令面板输入框、侧栏搜索         | LG-9              |
@@ -52,25 +78,26 @@
 ## 落地顺序和依赖
 
 ```
-LG-0 基线测量 + 引入 kit 构件（无可见变化）
- ├─ LG-1 适配层（Base UI 接 kit，reduced transparency）
- │   ├─ LG-4 弹层            ⏸ 交互变化，需用户审
- │   ├─ LG-5 按钮            ⏸
- │   ├─ LG-6 分段控件         ⏸
- │   ├─ LG-7 开关、复选、滑块  ⏸
- │   ├─ LG-8 对话框          ⏸
- │   └─ LG-9 toast、tooltip、输入框、徽章
+LG-0 基线测量 + 引入 kit 构件 + 对照页（无可见变化）
+ ├─ LG-1 适配层（Base UI 接 kit，tint 和 blur 统一来源）  📐 S0 整体密度
+ │   ├─ LG-4 弹层            ⏸ 📐 S2
+ │   ├─ LG-5 按钮            ⏸ 📐 S3
+ │   ├─ LG-6 分段控件         ⏸ 📐 S4
+ │   ├─ LG-7 开关、复选、滑块  ⏸ 📐 S5
+ │   ├─ LG-8 对话框          ⏸ 📐 S6
+ │   └─ LG-9 toast、tooltip、输入框、徽章  📐 S7
  ├─ LG-2 根背景设置（只依赖 LG-0，可以和 LG-1 并行）
- └─ LG-3 布局和材质令牌（依赖 LG-1、LG-2）
-LG-10 业务层表面（依赖 LG-3 到 LG-9）
+ └─ LG-3 面板玻璃化和材质令牌（依赖 LG-1、LG-2）  📐 S1
+LG-10 业务层表面（依赖 LG-3 到 LG-9）  📐 S8
 LG-11 收尾（全量性能对比、i18n 检查、删除本文件）
+LG-12 透明度和模糊设置（以后要时再做，只依赖 LG-1、LG-2）
 ```
 
-LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以并行。LG-3 和 LG-10 都会改 `index.css` 和 `my-frontend.css`，必须串行。
+LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以并行。LG-3 和 LG-10 都会改 `index.css` 和 `my-frontend.css`，必须串行。S0 决定整体密度，所以 LG-4 到 LG-9 的尺寸工作要等 S0 定下来再开始。
 
 下面各阶段里的文件路径都相对 `apps/web/src/`。
 
-每个阶段的"验证"都要三项全勾才算完成：单元或类型检查、实机（`test-t3-app`，Replay (dev) provider，隔离的开发数据）、性能。带 ⏸ 的阶段改变了交互，合并前要用户看过录屏。
+每个阶段的"验证"都要三项全勾才算完成：单元或类型检查、实机（`test-t3-app`，Replay (dev) provider，隔离的开发数据）、性能。实机一项还要在同一块背景上，把对照页里的 kit 组件和 t3code 里对应的组件并排截图，差异记在该阶段下面。带 ⏸ 的阶段改变了交互，合并前要用户看过录屏。
 
 ---
 
@@ -79,6 +106,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 依赖：无
 - [ ] 文件：`components/liquid-glass/**`（新增，原样复制），lint 和 format 的忽略配置，本文件
 - [ ] 改动：复制 kit 中不依赖 `@ui-sdk` 的文件，包括 `engine.ts`、`glass-layer.tsx`、`glass-popup.tsx`、`glass-lens.tsx`、`glass-card.tsx`、`dom-snapshot.ts`、`glass-gather.ts`、`glass-badge.tsx`、`glass-action-button.tsx`、`controls/glass/*`、`controls/Icon.tsx`、`controls/shared.ts`。如果 `vp run typecheck` 不通过，最小补丁逐条记在本节下面。
+- [ ] 对照页：在仓库外的 `/Users/allen/code/t3code-liquid-glass-reference` 建一个页面（AGENTS.md 要求额外的目录放在当前 checkout 旁边），用 kit 自带的 `@ui-sdk` 版组件，叠在和 t3code 相同的背景图上。它只用来给 📐 检查点和各阶段截对照图，不进仓库。可以从原型目录改出来。
+- [ ] 补丁清单：kit 文件的每一处改动都列在这里，写明原因（目前为空）
 - [ ] 结果：应用外观不变，kit 能在 web 包里编译。
 - [ ] 验证
   - [ ] 单元：`vp run typecheck` 通过，`vp run check:changed` 通过（kit 目录不参与 lint 和 format）
@@ -114,6 +143,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
     ```
   - 根开关：`prefers-reduced-transparency`、WebGL2 不可用、用户关闭时，根节点加 `data-glass-off`，kit 退回它自己的 CSS 外观
   - 主题：kit 从 CSS 读颜色。确认 `data-theme-id` 用户主题、对比度设置（`--appearance-contrast-*`）、`my-frontend.css` 的 graphite 配色都能传到玻璃上
+  - tint 和 blur 的统一来源（D10）：所有玻璃都从这里取参数，默认值等于 kit 默认值，这一阶段不加任何设置界面
+- [ ] 📐 S0 整体密度：在测试页里放一组按钮、菜单、分段控件和开关，分别截 t3code 现有尺寸和 kit md 档两套，再配对照页的同一组。通知用户定密度，结果写进尺寸表
 - [ ] 结果：一个测试页（不进产品路由）里，Base UI Menu 和 ToggleGroup 的玻璃效果和 kit 自带版本一致。
 - [ ] 验证
   - [ ] 单元：浏览器测试断言关闭时弹层在玻璃收回前不卸载，以及 `data-glass-off` 下没有 canvas。按 `docs/internals/15_testing.md` 的保留标准决定是否提交
@@ -136,34 +167,39 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 优先级：用户壁纸 > 主题自带的 `--theme-background-image`（`themeBackground.ts`）> `--background`
   - 绘制：根部一个 `fixed inset-0` 的 `[data-app-wallpaper]` 元素，放在所有内容后面。它必须是真实的 DOM 元素，`dom-snapshot` 才画得到
 - [ ] 改动：外观设置里新增"背景"一节，可选无、纯色、图片。图片可以上传、替换、移除，可以调填充方式和暗化程度。
-- [ ] 结果：选纯色或图片后，侧栏和窗口边缘露出背景；选"无"回到现状。刷新、重启桌面端后设置还在。
+- [ ] 结果：设置能保存和读取，刷新、重启桌面端后还在；选"无"回到现状。LG-2 单独合入时各面板还是不透明的，所以背景看不到，要等 LG-3 把面板换成玻璃后才露出来。下面的实机截图放到 LG-3 之后补。
 - [ ] 验证
   - [ ] 单元：Schema 解码坏数据时回到 `None`；IndexedDB 里缺图时回到 `None`，并清掉失效的 `imageId`
   - [ ] 实机：依次切换 无、纯色、图片、移除图片、无，每步截图；浅色和深色各一遍；用带背景图的已发布主题确认优先级
   - [ ] 性能：切换背景不触发 React 整树重渲染（`report:client --renders` 对比）；缓存加载 JS 增加不超过 15 KiB
   - [ ] i18n：新文案手动加进 11 个语言文件，不跑 `vp run i18n:generate`（见 memory: nightly-rebase-catalog-conflicts），跑 `vp run i18n:check`
 
-## LG-3 布局和材质令牌
+## LG-3 面板玻璃化和材质令牌
 
 - [ ] 依赖：LG-1、LG-2
-- [ ] 文件：`index.css`，`my-frontend.css`，`components/ui/sidebar.tsx`，`components/AppSidebarLayout.tsx`，`components/ChatView.tsx`（只改标题栏和工作区容器的底色）
+- [ ] 文件：`index.css`，`my-frontend.css`，`components/ui/sidebar.tsx`，`components/AppSidebarLayout.tsx`，`components/ChatView.tsx`（标题栏、工作区和对话区容器的底色），`components/preview/PreviewPanelShell.tsx`，`components/DiffPanelShell.tsx`
 - [ ] 改动：先减后加。
-  - 先减：去掉标题栏（`ChatView.tsx:3975`）、工作区（`:3949`）和侧栏容器的不透明底色；内容区改成内缩的圆角卡片，露出背景
-  - 再加：`surface-glass`、`dropdown-glass`、`dialog-glass`、`alert-glass`、`dialog-backdrop` 这几个工具类改成 kit 的玻璃参数（GlassCard 和 GlassPopup 的 tint、frost、rim）。它们是 kit 首帧之前和 `data-glass-off` 下的外观，所以必须和 kit 的 CSS 外观一致
-  - 侧栏改成悬浮玻璃面板，用 GlassCard 的 `tinted` 材质；行的悬停和选中改成玻璃高光
-- [ ] 结果：所有弹层和面板在 WebGL 接管之前就已经是 kit 的样子；有背景时，侧栏透出背景。
+  - 先减：去掉侧栏容器、标题栏（`ChatView.tsx:3975`）、工作区（`:3949`）、对话区（`:4063`）、右侧面板（`PreviewPanelShell.tsx:191`）和 diff 面板（`DiffPanelShell.tsx:31`）的不透明底色
+  - 再加：侧栏、主内容面板、右侧面板改成 GlassCard 透明玻璃，用 kit 默认参数（D8），叠在根背景上
+  - `surface-glass`、`dropdown-glass`、`dialog-glass`、`alert-glass`、`dialog-backdrop` 改成 kit 的参数。它们是 kit 首帧之前和 `data-glass-off` 下的外观，所以必须和 kit 的 CSS 外观一致
+  - 侧栏行的悬停和选中改成玻璃高光
+- [ ] 📐 S1 面板布局：侧栏和内容面板之间的间距、面板离窗口边缘的距离、面板圆角、标题栏高度。截图配对照页的 GlassCard，通知用户
+- [ ] 结果：没有设背景时，看起来接近现在（玻璃叠在纯色上）；设了背景后，三个面板都透出背景，效果和文档演示的 GlassCard 一样。
 - [ ] 验证
   - [ ] 单元：`vp run typecheck`
-  - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-off`
+  - [ ] 实机：聊天、设置、diff、文件、终端、浏览器面板各截一张，浅色和深色各一遍，再加一张 `data-glass-off`。每张都分别在无背景、纯色、图片三种背景下截
+  - [ ] 可读性：长回复、代码块、diff 在浅色和深色图片背景上都要能看清。看不清的地方记下来，交给 LG-12 的设置项或用户决定，不在这里私自改 tint
   - [ ] 性能
-    - [ ] 滚动探针，用来回答 Q2：composer 用 `clear` 时，掉帧比基线多 5% 以上或单个长任务超过 50ms，就改用 `tinted`。两种材质的数字都写在这里
-    - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限
+    - [ ] 滚动探针，用来回答 Q6：长线程滚动 3 秒，掉帧比基线多 5% 以上或单个长任务超过 50ms 就算失败，然后按 Q6 的顺序处理。每种办法的数字都写在这里
+    - [ ] 滚动探针，用来回答 Q2：composer 用 `clear` 时，同样的失败条件，失败就改用 `tinted`
+    - [ ] `report:client ab main liquid-glass`：切换 p75 不能超过 noise 下限；GC 后 heap 增加不超过 10%
 
 ## LG-4 弹层 ⏸
 
 - [ ] 依赖：LG-1、LG-3
 - [ ] 文件：`components/ui/menu.tsx`，`components/ui/select.tsx`，`components/ui/combobox.tsx`，`components/ui/autocomplete.tsx`，`components/ui/popover.tsx`，`components/ui/preview-card.tsx`，`contextMenuFallback.ts`
 - [ ] 改动：菜单用 grow，选择框和组合框用 stretch，popover 和 preview-card 用 morph。菜单项的高亮改成 kit 的选择光。先回答 Q3 和 Q5。
+- [ ] 📐 S2 菜单行高、面板圆角、内边距、字号
 - [ ] 结果：菜单从按钮里长出来，选择框和按钮之间有一段会拉断的颈部，关闭时原路收回。
 - [ ] 验证
   - [ ] 单元：现有 `combobox.test.tsx` 通过；键盘打开、方向键、Esc、typeahead 行为不变
@@ -175,6 +211,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 依赖：LG-1
 - [ ] 文件：`components/ui/button.tsx`，`components/ui/toggle.tsx`，`components/ui/group.tsx`
 - [ ] 改动：按钮变体对应到 kit 材质。default 用 `tinted` 加 primary 色，outline 和 glass 用 `clear`，ghost 平时透明、悬停和按下时出现玻璃。有拖拽的地方（侧栏线程行）关掉 `pull`。
+- [ ] 📐 S3 t3code 的每个按钮尺寸档（default、sm、xs、icon、pill 等）各对应到哪个高度和圆角。S0 已定整体密度，这里只定逐档的值
 - [ ] 结果：按钮悬停时鼓起，按下时变大，点下后有光。
 - [ ] 验证
   - [ ] 单元：`vp run typecheck`；`button` 的 339 个使用处不改调用方式
@@ -186,6 +223,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 依赖：LG-1
 - [ ] 文件：`components/ui/toggle-group.tsx`，`components/GlideThumb.tsx`，`components/chat/ModelPickerSidebar.tsx`，`components/chat/ModelPickerContent.tsx`，`components/RightPanelTabs.tsx`
 - [ ] 改动：`toggle-group` 的 segmented 变体改成单选 radio 语义（`role="radio"` 加 `aria-checked`），挂 GlassLens。右侧面板标签如果是 `role="tab"` 也挂上。侧栏线程列表不是单选组，GlideThumb 保留弹簧逻辑，只把滑块本身换成 kit 的玻璃胶囊。
+- [ ] 📐 S4 分段控件高度、圆角，GlideThumb 胶囊的高度和内缩距离
 - [ ] 结果：切换分段时选中块变成放大镜一样的玻璃滑过去。
 - [ ] 验证
   - [ ] 单元：键盘左右切换和屏幕阅读器的角色正确
@@ -197,6 +235,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 依赖：LG-1
 - [ ] 文件：`components/ui/switch.tsx`，`components/ui/checkbox.tsx`，`components/ui/radio-group.tsx`，`components/chat/ComposerModelEffort.tsx`
 - [ ] 改动：用 kit 的 `controls/glass/*` 渲染器画外观，交互仍然用 Base UI。kit 的 `controls/Switch.tsx` 等文件依赖 `@ui-sdk`，只能参考，不能复制。
+- [ ] 📐 S5 开关、复选框、单选、档位滑块的尺寸
 - [ ] 结果：开关的旋钮移动时鼓成透明玻璃，勾选标记在透明盖子下画出来，档位滑块拖动时展开成镜头。
 - [ ] 验证
   - [ ] 单元：表单值、`disabled`、键盘操作不变
@@ -208,6 +247,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 依赖：LG-1、LG-3
 - [ ] 文件：`components/ui/dialog.tsx`，`components/ui/dialog-styles.ts`，`components/ui/alert-dialog.tsx`，`components/ui/sheet.tsx`，`components/ui/command.tsx`，`components/AppRouteModal.tsx`
 - [ ] 改动：玻璃面板从页面上升起，背景变暗。alert-dialog 按 Apple 警告框布局：胶囊按钮，面板圆角是按钮圆角加上外边距，保持同心。
+- [ ] 📐 S6 对话框宽度和圆角，警告框按钮的高度和间距，命令面板的宽度和行高
 - [ ] 结果：命令面板、设置弹窗、确认框都用同一种升起动画。
 - [ ] 验证
   - [ ] 单元：`dialog.browser.test.tsx` 通过，焦点锁定和 Esc 行为不变
@@ -223,6 +263,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - tooltip 用 GlassCard 材质，不加展开动效，因为出现太频繁
   - alert 用带色调的玻璃，徽章和键帽用静止的 GlassBadge（见 D6）
   - 输入框用 GlassInput 的外观，清除按钮做成水滴
+- [ ] 📐 S7 toast 宽高、tooltip 内边距和字号、输入框各档高度、徽章和键帽尺寸
 - [ ] 结果：提示类元素和 kit 外观一致。
 - [ ] 验证
   - [ ] 单元：`toast.browser.test.tsx`、`tooltip.browser.test.tsx` 通过
@@ -241,6 +282,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 设置框架：`components/settings/SettingsSidebarNav.tsx:317`，`routes/_chat.settings.tsx:163`
   - 侧栏小部件：`components/sidebar/SidebarThreadRow.tsx:1176` 到 `1195` 的行状态，`components/sidebar/SidebarProviderUpdatePill.tsx:152`，`components/sidebar/SidebarUpdateCapsule.tsx:129`
   - `my-frontend.css` 里 `[data-chat-header]` 的按钮规则改成玻璃胶囊
+- [ ] 📐 S8 Composer 的圆角和内边距、发送按钮尺寸、悬浮胶囊高度、侧栏行高
 - [ ] 结果：没有遗留的旧外观。用 `rg "bg-popover|backdrop-blur|shadow-lg" apps/web/src/components` 复查，剩下的每一处都写明是属于内容层还是有意保留。
 - [ ] 验证
   - [ ] 单元：`vp run check:changed`
@@ -255,6 +297,23 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] README（fork 的）补一段背景设置说明
 - [ ] `scripts/custom-frontend.sh build`，在桌面端实际装上用一天
 - [ ] 删除本文件，然后合并回 `main`
+
+## LG-12 透明度和模糊设置（以后要时再做）
+
+用户说以后可能要。等 LG-3 的可读性检查和日常使用给出理由再开工，现在不排期。
+
+- [ ] 依赖：LG-1（统一来源，D10）、LG-2（复用外观设置里的"背景"一节）
+- [ ] 文件：`wallpaper/**` 或同目录的新文件，`components/settings/AppearanceSettingsPanel.tsx`，`i18n/translations/*.json`
+- [ ] 数据结构：
+  ```ts
+  type GlassTuning = { tint: number | null; blur: number | null }; // null 表示用 kit 默认值
+  ```
+  - 存 localStorage，和背景设置放在一起
+  - 开工前先定一件事：滑块给的是绝对值，还是相对每种玻璃默认值的倍数。不同玻璃的默认值不同，面板是 0.85 和 3px，弹层是 60% 和 10.25px，用绝对值会把它们拉成一样
+- [ ] 改动：背景设置下面加"透明度"和"模糊程度"两个滑块，拖动时所有玻璃实时跟着变，另加一个"恢复默认"
+- [ ] 验证
+  - [ ] 实机：两个滑块各拉到两端和中间，截面板、菜单、对话框；`data-glass-off` 下 CSS 外观也跟着变
+  - [ ] 性能：拖动滑块时只有 kit 引擎在重画，React 不重渲染（`--renders`）；松手 1 秒内 rAF 归零
 
 ## 不改的范围
 
