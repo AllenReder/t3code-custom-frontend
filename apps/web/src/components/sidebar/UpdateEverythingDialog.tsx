@@ -281,7 +281,7 @@ function UpdateEverythingDialogContent({
           </div>
         </ScrollArea>
       ) : null}
-      <AlertDialogFooter>
+      <AlertDialogFooter className="flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end [&>button]:grow-0 [&>button]:basis-auto">
         {disabledReason !== null ? (
           <p className="self-center text-sm max-sm:order-1 max-sm:text-center sm:flex-1">
             {disabledReason}

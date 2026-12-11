@@ -11,7 +11,7 @@ import {
 import {
   ControlledOpenContext,
   DialogAction,
-  renderRetainedPopup,
+  renderGlassPopup,
   useDialogActionInitialFocus,
 } from "~/components/ui/dialog";
 import { usePortalContainer } from "./portal-container";
@@ -31,6 +31,7 @@ function AlertDialogBackdrop({ className, ...props }: AlertDialogPrimitive.Backd
     <AlertDialogPrimitive.Backdrop
       forceRender
       className={cn(DIALOG_BACKDROP_CLASS, className)}
+      data-glass-skip=""
       data-slot="alert-dialog-backdrop"
       {...props}
     />
@@ -67,13 +68,13 @@ function AlertDialogPopup({
       <AlertDialogPrimitive.Popup
         className={cn(
           DIALOG_POPUP_CLASS,
-          "row-start-2 max-h-full max-w-lg text-popover-foreground",
+          "row-start-2 max-h-full max-w-(--alert-width)",
           bottomStickOnMobile && DIALOG_MOBILE_SHEET_CLASS,
           className,
         )}
         data-slot="alert-dialog-popup"
         initialFocus={initialFocus}
-        render={renderRetainedPopup}
+        render={renderGlassPopup}
         {...props}
       />
     ),
@@ -103,20 +104,12 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
   );
 }
 
-function AlertDialogFooter({
-  className,
-  variant = "default",
-  ...props
-}: React.ComponentProps<"div"> & {
-  variant?: "default" | "bare";
-}) {
+function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
+        "flex flex-wrap-reverse gap-(--dialog-button-gap) px-(--dialog-footer-px) py-(--dialog-footer-py) [&>button]:grow [&>button]:basis-[calc(50%-var(--dialog-button-gap)/2)]",
         DIALOG_FOOTER_BUTTONS_CLASS,
-        variant === "default" && "border-t bg-muted/72 py-4",
-        variant === "bare" && "pb-6",
         className,
       )}
       data-slot="alert-dialog-footer"

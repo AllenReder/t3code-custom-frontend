@@ -152,6 +152,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --pane-inset: 0px;
   --pane-radius: 0px;
   --pane-header-height: 52px;
+  /* Sizes of dialogs, alerts and the command palette (S6), in one place; the defaults are
+     today's. Alerts share the dialog's radius and footer. For the footer's buttons to sit
+     concentric with the corner, radius = button height / 2 + footer inset (both insets equal).
+     The row height is a minimum: today's rows are 32px tall by their padding. */
+  --dialog-width: 32rem;
+  --dialog-radius: 1rem;
+  --dialog-button-height: 2.5rem;
+  --dialog-button-gap: 0.5rem;
+  --dialog-footer-px: 1.5rem;
+  --dialog-footer-py: 1rem;
+  --alert-width: 32rem;
+  --command-width: 36rem;
+  --command-row-height: 1.75rem;
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: var(--pane-header-height);
   --workspace-controls-top: var(--pane-inset);
@@ -547,6 +560,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility dialog-backdrop {
   background: rgb(0 0 0 / 30%);
+}
+
+/* A glass pane's own box-shadow is dropped once the glass draws, so the shadow sits on a child. */
+@utility dialog-shadow {
+  box-shadow: 0 28px 70px rgb(0 0 0 / 16%);
 }
 
 @utility dropdown-glass {

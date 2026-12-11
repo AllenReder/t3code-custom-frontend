@@ -27,6 +27,7 @@ import {
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { GlassDialogSurface } from "../liquid-glass-adapters/GlassDialogSurface";
 import { usePortalContainer } from "./portal-container";
 
 const ControlledOpenContext = createContext<boolean | undefined>(undefined);
@@ -46,6 +47,14 @@ function renderRetainedPopup(props: ComponentProps<"div">, state: { open: boolea
     <div {...props}>
       <RetainedWhileClosed open={state.open}>{props.children}</RetainedWhileClosed>
     </div>
+  );
+}
+
+function renderGlassPopup(props: ComponentProps<"div">, state: { open: boolean }) {
+  return (
+    <GlassDialogSurface {...props}>
+      <RetainedWhileClosed open={state.open}>{props.children}</RetainedWhileClosed>
+    </GlassDialogSurface>
   );
 }
 
@@ -95,6 +104,8 @@ function DialogBackdrop({
         variant === "media" ? DIALOG_MEDIA_BACKDROP_CLASS : DIALOG_BACKDROP_CLASS,
         className,
       )}
+      // The glass behind a dialog pictures the page as it is, not its dim.
+      data-glass-skip=""
       data-slot="dialog-backdrop"
       {...props}
     />
@@ -139,14 +150,14 @@ function DialogPopup({
       <DialogPrimitive.Popup
         className={cn(
           variant === "media" ? DIALOG_MEDIA_POPUP_CLASS : DIALOG_POPUP_CLASS,
-          "row-start-2 text-popover-foreground",
-          variant === "default" && "max-h-full max-w-lg",
+          "row-start-2",
+          variant === "default" ? "max-h-full max-w-(--dialog-width)" : "text-popover-foreground",
           bottomStickOnMobile && DIALOG_MOBILE_SHEET_CLASS,
           className,
         )}
         data-slot="dialog-popup"
         initialFocus={initialFocus}
-        render={renderRetainedPopup}
+        render={variant === "media" ? renderRetainedPopup : renderGlassPopup}
         {...props}
       >
         {children}
@@ -220,10 +231,9 @@ function DialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
+        "flex flex-col-reverse gap-(--dialog-button-gap) px-(--dialog-footer-px) py-(--dialog-footer-py) sm:flex-row sm:flex-wrap sm:justify-end",
         DIALOG_FOOTER_BUTTONS_CLASS,
-        variant === "default" && "border-t bg-muted/72 py-4",
-        variant === "bare" && "py-4",
+        variant === "default" && "border-t border-foreground/[0.07]",
         className,
       )}
       data-slot="dialog-footer"
@@ -273,7 +283,7 @@ function DialogPanel({
 
 export {
   ControlledOpenContext,
-  renderRetainedPopup,
+  renderGlassPopup,
   Dialog,
   DialogTrigger,
   DialogPortal,

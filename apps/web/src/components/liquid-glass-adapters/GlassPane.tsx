@@ -5,7 +5,7 @@ import { cn } from "~/lib/utils";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { glassTuning } from "./glassTuning";
 
-const InsideGlassPane = createContext(false);
+export const InsideGlassPane = createContext(false);
 
 /** Whether a glass pane already surrounds this component, so a pane of its own would be glass on glass. */
 export function useInsideGlassPane() {

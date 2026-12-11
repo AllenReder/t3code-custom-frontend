@@ -149,11 +149,11 @@ function Button({
 }
 
 /**
- * A dialog's actions are 40px pills. Callers pass their own sizes, and a close or confirm action
+ * A dialog's actions are pills, `--dialog-button-height` tall (40px). Callers pass their own sizes, and a close or confirm action
  * carries the dialog's `data-slot` in place of the button's.
  */
 export const DIALOG_FOOTER_BUTTONS_CLASS =
-  "[&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:h-10 [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:rounded-full [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:px-5 [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:before:rounded-full";
+  "[&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:h-(--dialog-button-height) [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:rounded-full [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:px-5 [&_:is([data-slot=button],[data-slot=dialog-action],[data-slot=dialog-close],[data-slot=alert-dialog-close])]:before:rounded-full";
 
 export { Button, buttonVariants, type ButtonSize, type ButtonVariant };
 
