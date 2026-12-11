@@ -44,13 +44,15 @@ export const ModelListRow = memo(function ModelListRow(props: {
     subProvider: props.subProvider,
   };
 
+  const modelKey = modelPickerModelKey(props.instanceId, props.slug);
   const row = (
     <ComboboxItem
       hideIndicator
       selectedFill={false}
       index={props.index}
-      value={modelPickerModelKey(props.instanceId, props.slug)}
+      value={modelKey}
       disabled={Boolean(props.disabledReason)}
+      data-model-key={modelKey}
       data-glide-item={props.glideSelection || undefined}
       data-glide-chosen={(props.glideSelection && props.isSelected) || undefined}
       className={cn(
@@ -60,20 +62,23 @@ export const ModelListRow = memo(function ModelListRow(props: {
       )}
     >
       {/* One row shape in every tab: the logo names the provider, so Favorites needs no second line. */}
-      <ProviderInstanceIcon
-        driverKind={props.driverKind}
-        displayName={props.providerDisplayName}
-        accentColor={props.providerAccentColor}
-        acpRegistryAgentId={props.acpRegistryAgentId}
-        acpRegistryIconUrl={props.acpRegistryIconUrl}
-        showBadge={props.showInstanceBadge}
-        className="size-4"
-        iconClassName="size-4"
-        indicatorBackground="var(--popover)"
-        badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
-      />
+      <span data-model-morph="icon" className="flex shrink-0">
+        <ProviderInstanceIcon
+          driverKind={props.driverKind}
+          displayName={props.providerDisplayName}
+          accentColor={props.providerAccentColor}
+          acpRegistryAgentId={props.acpRegistryAgentId}
+          acpRegistryIconUrl={props.acpRegistryIconUrl}
+          showBadge={props.showInstanceBadge}
+          className="size-4"
+          iconClassName="size-4"
+          indicatorBackground="var(--popover)"
+          badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
+        />
+      </span>
       <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <div
+          data-model-morph="name"
           className="min-w-0 truncate text-sm font-normal leading-snug"
           // Names the row in full on hover only when it is cut off.
           onPointerEnter={(event) => {

@@ -27,6 +27,7 @@ import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPick
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { modelPickerModelKey } from "./modelPickerKeys";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
@@ -85,6 +86,109 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
     body.style.overflow = previousBodyOverflow;
     body.style.paddingRight = previousBodyPaddingRight;
   };
+}
+
+type MorphPart = { part: string; rect: DOMRect; clone: HTMLElement };
+/** Snapshots of one view's model logo and name, and the selector of where they land next. */
+type Morph = { parts: MorphPart[]; into: string };
+
+/** Snapshots a model's logo and name before the view switch removes them. */
+function captureMorphParts(scope: Element | null | undefined): MorphPart[] {
+  if (!scope) return [];
+  return Array.from(scope.querySelectorAll<HTMLElement>("[data-model-morph]"), (source) => {
+    const clone = source.cloneNode(true) as HTMLElement;
+    const style = getComputedStyle(source);
+    // The clone leaves the popup, so it keeps the look it inherited there.
+    clone.style.font = style.font;
+    clone.style.color = style.color;
+    return { part: source.dataset.modelMorph ?? "", rect: source.getBoundingClientRect(), clone };
+  });
+}
+
+/**
+ * Flies the snapshots onto the same logo and name in the new view while those slide in along the
+ * same path, so the model reads as one object moving between the card's header and its row.
+ * The virtualized list renders its rows a frame or two after the switch, so the snapshots hold
+ * their place until the targets show up and then join `growth` (the frame's own animation) midway.
+ */
+function morphInto(
+  { parts, into }: Morph,
+  frame: HTMLElement,
+  growth: Animation,
+  size: { from: number; to: number },
+): () => void {
+  const view = frame.ownerDocument.defaultView ?? window;
+  const timing = growth.effect?.getTiming();
+  // Growing, the frame squeezes the list, whose rows hang from its climbing top edge. Shrinking,
+  // it bottom-aligns the compact card, whose header holds still.
+  const rise = Math.max(0, size.to - size.from);
+  for (const { rect, clone } of parts) {
+    // Fixed to the page, above the popup: the list's scroller would clip a row still on its way.
+    Object.assign(clone.style, {
+      position: "fixed",
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      margin: "0",
+      pointerEvents: "none",
+      zIndex: "2147483647",
+    });
+    clone.setAttribute("aria-hidden", "true");
+    frame.ownerDocument.body.append(clone);
+  }
+  const slides: Animation[] = [];
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    for (const slide of slides) slide.cancel();
+    for (const { clone } of parts) clone.remove();
+  };
+  const remove = (clone: HTMLElement) => () => clone.remove();
+  let framesLeft = 6;
+  const land = () => {
+    if (stopped) return;
+    const targets = parts.map(({ part }) =>
+      frame.querySelector<HTMLElement>(`${into} [data-model-morph="${part}"]`),
+    );
+    if (targets.includes(null) && growth.playState === "running" && framesLeft-- > 0) {
+      view.requestAnimationFrame(land);
+      return;
+    }
+    const frameBox = frame.getBoundingClientRect();
+    const climb = rise > 0 ? frameBox.bottom - size.to - frameBox.top : 0;
+    parts.forEach(({ rect, clone }, index) => {
+      const target = targets[index];
+      if (!target || growth.playState !== "running") {
+        // The model has no row in this tab, so the snapshot fades where it stands.
+        clone
+          .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 })
+          .finished.then(remove(clone), remove(clone));
+        return;
+      }
+      const to = target.getBoundingClientRect();
+      const dx = to.left - rect.left;
+      const dy = to.top + climb - rect.top;
+      const slide = target.animate(
+        [{ transform: `translate(${-dx}px, ${-dy - rise}px)` }, { transform: "translate(0, 0)" }],
+        timing,
+      );
+      const flight = clone.animate(
+        // Crossfades into the target's own text, which differs in weight, once it is revealed.
+        [
+          { transform: "translate(0, 0)", opacity: 1 },
+          { opacity: 1, offset: 0.5 },
+          { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 },
+        ],
+        timing,
+      );
+      slide.currentTime = flight.currentTime = growth.currentTime;
+      slides.push(slide);
+      flight.finished.then(remove(clone), remove(clone));
+    });
+  };
+  land();
+  return stop;
 }
 
 export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
@@ -166,6 +270,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const modelRowRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const frameFrom = useRef<{ width: number; height: number } | null>(null);
+  const morphFrom = useRef<Morph | null>(null);
+  const stopMorph = useRef<(() => void) | null>(null);
   const resizeFrame = (update: () => void) => {
     const frame = frameRef.current;
     frameFrom.current = frame ? { width: frame.offsetWidth, height: frame.offsetHeight } : null;
@@ -175,9 +281,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const from = frameFrom.current;
+    const morph = morphFrom.current;
     frameFrom.current = null;
+    morphFrom.current = null;
     if (!frame || !from) return;
     for (const animation of frame.getAnimations()) animation.cancel();
+    // A switch back mid-flight drops the old flight, whose targets the new view removes.
+    stopMorph.current?.();
+    stopMorph.current = null;
     // Base UI sizes the positioner only on open, so it gets the new size here and Floating UI
     // places the popup once, collisions included, before the frame animates into it.
     // It repositions a frame later, so an end- or center-aligned positioner also moves its left
@@ -201,7 +312,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     const to = { width: frame.offsetWidth, height: frame.offsetHeight };
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const options = { duration: 360, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
-    frame.animate(
+    const growth = frame.animate(
       [
         { width: `${from.width}px`, height: `${from.height}px` },
         { width: `${to.width}px`, height: `${to.height}px` },
@@ -211,7 +322,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     frame
       .querySelector("[data-model-picker-top]")
       ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, duration: 240 });
-  }, [compact, popupAlign, frameRef, frameFrom, popupRef]);
+    if (morph) {
+      stopMorph.current = morphInto(morph, frame, growth, { from: from.height, to: to.height });
+    }
+  }, [compact, popupAlign, frameRef, frameFrom, morphFrom, stopMorph, popupRef]);
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -282,6 +396,25 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       ?.click();
   };
 
+  const expandModels = () => {
+    morphFrom.current = {
+      parts: captureMorphParts(modelRowRef.current),
+      // The provider rail marks its chosen tab too, so the target is a part inside a chosen row.
+      into: "[data-glide-chosen]",
+    };
+    resizeFrame(() => setShowModels(true));
+    (isCoarsePointer ? popupRef.current : searchInputRef.current)?.focus({ preventScroll: true });
+  };
+  const chosenModelRow = () =>
+    popupRef.current
+      ?.querySelector("[data-glide-chosen] [data-model-morph]")
+      ?.closest("[data-glide-chosen]");
+  const collapseModels = (row = chosenModelRow()) => {
+    morphFrom.current = { parts: captureMorphParts(row), into: "[data-model-picker-top]" };
+    resizeFrame(() => setShowModels(false));
+    if (!focusEffort("any")) modelRowRef.current?.focus({ preventScroll: true });
+  };
+
   const handleInstanceModelChange = (instanceId: ProviderInstanceId, model: string) => {
     if (props.disabled) return;
     props.onInstanceModelChange(instanceId, model);
@@ -290,9 +423,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       return;
     }
     if (effortFirst && showModels) {
-      resizeFrame(() => setShowModels(false));
-      // The picked row is gone, so focus moves now rather than falling to the popup first.
-      focusEffort("any");
+      collapseModels(
+        popupRef.current?.querySelector(
+          `[data-model-key="${CSS.escape(modelPickerModelKey(instanceId, model))}"]`,
+        ) ?? chosenModelRow(),
+      );
     }
     // The band renders the new model's levels on commit.
     window.requestAnimationFrame(() => focusEffort("levels"));
@@ -364,15 +499,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     ),
     "data-chat-provider-model-picker-label": "true",
   } as const;
-
-  const expandModels = () => {
-    resizeFrame(() => setShowModels(true));
-    (isCoarsePointer ? popupRef.current : searchInputRef.current)?.focus({ preventScroll: true });
-  };
-  const collapseModels = () => {
-    resizeFrame(() => setShowModels(false));
-    if (!focusEffort("any")) modelRowRef.current?.focus({ preventScroll: true });
-  };
 
   const picker = (
     <ModelPickerContent
@@ -621,17 +747,21 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                     }}
                   >
                     {activeEntry ? (
-                      <ProviderInstanceIcon
-                        driverKind={activeEntry.driverKind}
-                        displayName={activeEntry.displayName}
-                        accentColor={activeEntry.accentColor}
-                        acpRegistryAgentId={activeEntry.acpRegistryAgentId}
-                        acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
-                        className="size-4"
-                        iconClassName={cn("size-4", props.activeProviderIconClassName)}
-                      />
+                      <span data-model-morph="icon" className="flex shrink-0">
+                        <ProviderInstanceIcon
+                          driverKind={activeEntry.driverKind}
+                          displayName={activeEntry.displayName}
+                          accentColor={activeEntry.accentColor}
+                          acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+                          acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+                          className="size-4"
+                          iconClassName={cn("size-4", props.activeProviderIconClassName)}
+                        />
+                      </span>
                     ) : null}
-                    <span className="min-w-0 truncate font-medium">{triggerLabel}</span>
+                    <span data-model-morph="name" className="min-w-0 truncate font-medium">
+                      {triggerLabel}
+                    </span>
                     {/* Up: the list opens above, growing the popup upward. */}
                     <ChevronUpIcon aria-hidden="true" className="size-3.5 shrink-0" />
                   </button>
