@@ -348,7 +348,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
 
   const isOpen = () => !!content && content.hasAttribute('data-open') && !content.hasAttribute('data-ending-style')
   // The closing popup leaves the moment the glass is back inside the trigger.
-  const release = () => holdEl?.getAnimations().forEach((a) => a.finish())
+  // t3code: Base UI waits only for the content's own animations (index.css `lg-hold`), so they are
+  // finished here too; the hold's animationend comes only with the browser's next rendered frame.
+  const release = () => {
+    holdEl?.getAnimations().forEach((a) => a.finish())
+    content?.getAnimations().forEach((a) => a.finish())
+  }
   // The list comes in once the panel is open, one option after another (`reveal` = seconds since
   // the first one started); closing fades them out together.
   let reveal = 0

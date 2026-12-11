@@ -20,7 +20,7 @@ import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
 import { startBackgroundThreadAnnouncements } from "./components/BackgroundThreadAnnouncer";
 import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPromptDialog";
 import { syncGlassDisabledAttribute } from "./components/liquid-glass-adapters/glassDisabled";
-import { installGlassPopupHold } from "./components/liquid-glass-adapters/glassPopupHold";
+import { installGlassLastInput } from "./components/liquid-glass-adapters/glassLastInput";
 import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
@@ -278,7 +278,7 @@ export function startAppServices(): AppRouter {
 
   syncDocumentPinchZoomAttribute();
   syncGlassDisabledAttribute();
-  installGlassPopupHold(document);
+  installGlassLastInput(document);
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();
 

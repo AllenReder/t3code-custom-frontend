@@ -17,14 +17,14 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PortalContainerContext } from "../ui/portal-container";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { installGlassPopupHold } from "./glassPopupHold";
+import { installGlassLastInput } from "./glassLastInput";
 
 // test/browserSetup.ts turns glass off for every browser test; these cases need the real popup.
 function glassEnabled(): Disposable {
   const root = document.documentElement;
   const wasDisabled = root.hasAttribute("data-glass-disabled");
   root.removeAttribute("data-glass-disabled");
-  const uninstall = installGlassPopupHold(document);
+  const uninstall = installGlassLastInput(document);
   return {
     [Symbol.dispose]: () => {
       uninstall();
@@ -132,7 +132,7 @@ describe("glass popups keep Base UI's interaction", () => {
       createComment: { value: document.createComment.bind(document) },
       createDocumentFragment: { value: document.createDocumentFragment.bind(document) },
     });
-    using _childHold = { [Symbol.dispose]: installGlassPopupHold(child.document) };
+    using _childHold = { [Symbol.dispose]: installGlassLastInput(child.document) };
     for (const node of document.head.querySelectorAll("style, link[rel=stylesheet]")) {
       child.document.head.appendChild(node.cloneNode(true));
     }

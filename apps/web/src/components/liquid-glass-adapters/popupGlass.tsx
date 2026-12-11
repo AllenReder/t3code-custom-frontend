@@ -13,7 +13,7 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
 import { GlassPopupAnchor, useGlassPopup, type GlassPopup } from "../liquid-glass/glass-popup";
-import { lastInputWasKeyboard } from "./glassPopupHold";
+import { lastInputWasKeyboard } from "./glassLastInput";
 import { glassTuning } from "./glassTuning";
 
 /** How a popup comes out of its trigger: a menu grows, a select stretches, a popover morphs. */

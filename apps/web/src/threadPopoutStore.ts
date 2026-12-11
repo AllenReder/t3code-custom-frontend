@@ -2,7 +2,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 
-import { installGlassPopupHold } from "./components/liquid-glass-adapters/glassPopupHold";
+import { installGlassLastInput } from "./components/liquid-glass-adapters/glassLastInput";
 import { isElectron } from "./env";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 
@@ -193,7 +193,7 @@ export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<void
     if (child === null) return;
     pendingWindow = child;
     makeNodesWithThisDocument(child.document);
-    installGlassPopupHold(child.document);
+    installGlassLastInput(child.document);
     const stopMirroringStyles = mirrorDocumentStyles(child.document);
     // A window closed while its styles load never reports them as loaded.
     const closed = new Promise<"closed">((resolve) => {
