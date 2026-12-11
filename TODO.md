@@ -143,7 +143,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - `glass-layer.tsx` 的 `GLASS_CSS`：去掉 `@layer components{:where([data-glass-host])…}`，同一条规则挪进 `index.css` 的 components 层。React 把 kit 的 `<style precedence>` 放在 `<head>` 最前面，kit 声明的 layer 就成了页面的第一个 layer，排在 base 前面，第一个玻璃按钮挂上时聊天列的 `margin-inline:auto` 失效（LG-5）
   - `glass-layer.tsx` 挂载时：如果宿主已经在指针下面，一开始就算悬停。按需挂载的按钮否则第一次悬停不会鼓起（LG-5）
   - `glass-popup.tsx` 的 `setTuning({tint, blur})`：弹层卡片的色调和磨砂来自 `glassTuning("popup")`，否则 kit 的 `CARD` 常量改不到（LG-4，D10）
-  - `glass-popup.tsx` 的 `setByKey(boolean)`：幽灵宿主在弹层打开之后才挂载，kit 看不到是键盘还是指针打开的，由适配层从 `glassPopupHold` 的记录传进去，键盘打开和关闭仍然是瞬间的（LG-4）
+  - `glass-popup.tsx` 的 `setByKey(boolean)`：幽灵宿主在弹层打开之后才挂载，kit 看不到是键盘还是指针打开的，由适配层从 `glassLastInput` 的记录传进去，键盘打开和关闭仍然是瞬间的（LG-4）
+  - `glass-popup.tsx` 的 `release()`：除了 finish `data-glass-hold` 子元素的动画，也 finish 弹层自己的动画（`index.css` 的 `lg-hold`）。Base UI 只等弹层自己的动画，原先靠子元素的 `animationend` 转发，而浏览器要到下一次渲染帧才派发这个事件，页面没有别的重绘时弹层会多留 0.5 到 2 秒以上（LG-4c，commit `ca3602831a`）
   - `glass-popup.tsx` 的 `from: 'side'`：morph 带出的方向跟着弹层所在的一侧，开在上方的 popover 从按钮里升起，不再先冲过头再落回（LG-4b）
   - `glass-popup.tsx`：用宿主自己的 document 和 window（快照、滚动位置、滚动和按键监听、合成按压的 `view`），线程弹出窗口里的弹层折射的是弹出窗口自己的内容（LG-4b）。`window.devicePixelRatio` 和 `onScroll` 里的 `instanceof Element` 仍按主窗口
   - `dom-snapshot.ts` 的 `walk`：`fixed`、`sticky` 且 z-index 为负的元素在原位画，不再推到最后画在上面。否则 z -10 的背景被画在主内容面板和文字上面，主内容上的透明玻璃折射的是光秃秃的背景（LG-3c，commit `713f7edd23`）。滚动时的重拍次数前后相同，3500 个元素整页快照约 17 到 18ms，前后相同
@@ -163,9 +164,9 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 ## LG-1 适配层
 
 - [x] 依赖：LG-0
-- [x] 文件：`components/liquid-glass-adapters/**`（新增），`index.css`（只加 hold 规则），`appInit.tsx`，`threadPopoutStore.ts`（弹出窗口也装上 hold 监听），`apps/web/vite.config.ts`，`knip.jsonc`（`glassTuning.ts` 在 LG-3 有人用之前先忽略）。commit `126d5509cf`
+- [x] 文件：`components/liquid-glass-adapters/**`（新增），`index.css`（只加 hold 规则），`appInit.tsx`，`threadPopoutStore.ts`（弹出窗口也装上同样的监听），`apps/web/vite.config.ts`，`knip.jsonc`（`glassTuning.ts` 在 LG-3 有人用之前先忽略）。commit `126d5509cf`
 - [x] 改动：写好让 Base UI 接上 kit 的适配，后面的阶段都用它。
-  - 弹层收回等待：给弹层本身挂一个有限长的占位动画，kit 的 `data-glass-hold` 子元素动画结束时一起 finish。原型里验证过的写法：
+  - 弹层收回等待：给弹层本身挂一个有限长的占位动画，kit 收回玻璃时在 `release()` 里一起 finish（LG-4c 的补丁。原先从 `data-glass-hold` 子元素的 `animationend` 转发，事件要等下一次渲染帧，见补丁清单）：
     ```css
     @keyframes lg-hold {
       to {
@@ -176,12 +177,6 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
       animation: lg-hold 60s linear forwards;
     }
     ```
-    ```ts
-    // Base UI waits only for the popup's own animations; the kit's exit runs on a child.
-    el.addEventListener("animationend", done);
-    el.addEventListener("animationcancel", done);
-    // done: if e.target matches [data-glass-hold], finish el's lg-hold animation
-    ```
   - 根开关：`prefers-reduced-transparency` 时 `<html>` 加 `data-glass-disabled`（`glassDisabled.ts`），kit 的引擎和控件运行时都拿不到 WebGL，退回 kit 的 CSS 外观。WebGL2 本来不可用时 kit 自己就会退回。"用户关闭"要等 LG-12 有设置项时再接到这个属性上。没有用 `data-glass-off`，那是 kit 给单个元素用的属性
   - 主题：挪到 LG-3。玻璃第一次出现在产品里是 LG-3，到那时才能确认 `data-theme-id` 用户主题、对比度设置（`--appearance-contrast-*`）、`my-frontend.css` 的 graphite 配色都能传到玻璃上
   - tint 和 blur 的统一来源（D10）：`glassTuning(kind)`，现在返回空对象，也就是 kit 默认值，这一阶段不加任何设置界面
@@ -189,7 +184,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] 📐 S0 整体密度（已定，见 D11）：在测试页里放一组按钮、菜单、分段控件和开关，分别截 t3code 现有尺寸和 kit md 档两套，再配对照页的同一组。通知用户定密度，结果写进尺寸表
 - [x] 结果：Base UI Menu 和 ToggleGroup 接 kit 构件的效果在 D2 的原型里和 kit 自带版本一致（收回动画 350 到 600ms，和 kit 相同；没有适配时 40ms 内就卸载）。没有另做产品内测试页，LG-4 和 LG-6 就是真正的接入
 - [x] 验证
-  - [x] 单元：`glassPopupHold.browser.test.tsx` 两个用例，一个断言关闭时弹层等玻璃收回后才卸载，一个断言 `data-glass-disabled` 下引擎返回 `null`。分别删掉对应代码，各自都会失败。保留提交，因为 Base UI 只等弹层自身动画这一点从代码里看不出来
+  - [x] 单元：`data-glass-disabled` 下引擎返回 `null` 的用例（现在在 `glassDisabled.browser.test.tsx`）。转发收回的用例在 LG-4c 随转发一起删了，真 kit 的关闭卸载由 `popupGlass.browser.test.tsx` 覆盖
   - [x] 实机：合入后开发版正常加载，`lg-hold` 规则已生效。逐帧对比挪到 LG-4，那时菜单才真正变成玻璃
   - [x] 性能：开发版设置页静止 2 秒，rAF 回调 0 次。构建后 JS 总量 51,166,708 字节，比 LG-0 多 778 字节
 
@@ -254,7 +249,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 ## LG-4 弹层 ⏸
 
 - [x] 依赖：LG-1、LG-3
-- [x] 文件：`components/ui/menu.tsx`，`components/ui/select.tsx`，`components/ui/combobox.tsx`，`components/ui/autocomplete.tsx`，`components/ui/popover.tsx`，`components/ui/preview-card.tsx`，`contextMenuFallback.ts`，`index.css`，新增 `liquid-glass-adapters/popupGlass.tsx`、`glassPopupSizes.ts`、`popupGlass.browser.test.tsx`，`glassPopupHold.ts` 记录最后一次输入是键盘还是指针。commit `b3c5f75c0a`
+- [x] 文件：`components/ui/menu.tsx`，`components/ui/select.tsx`，`components/ui/combobox.tsx`，`components/ui/autocomplete.tsx`，`components/ui/popover.tsx`，`components/ui/preview-card.tsx`，`contextMenuFallback.ts`，`index.css`，新增 `liquid-glass-adapters/popupGlass.tsx`、`glassPopupSizes.ts`、`popupGlass.browser.test.tsx`，`glassLastInput.ts`（原 `glassPopupHold.ts`，LG-4c 改名）记录最后一次输入是键盘还是指针。commit `b3c5f75c0a`
 - [x] 改动：菜单用 grow，选择框和组合框用 stretch，popover 用 morph。kit 要求触发按钮本身就是玻璃，t3code 的触发器形状各异，所以弹层在打开它的触发器上叠一个"幽灵"宿主来画这段玻璃，触发器保留自己的结构和 LG-5 的玻璃。行高亮是行文字色 10% 的叠色，kit 的按压光落在按下的位置。
   - 只做 CSS 淡入的：preview-card、悬停打开的 popover、子菜单、带 `anchor` 的弹层、`keepMounted`、`tooltipStyle`、panel 变体、autocomplete、右键菜单
   - 选择框的列表改到触发器下方（原来默认盖住触发器）；玻璃模式下隐藏选择框的滚动箭头
@@ -268,10 +263,14 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
     - 色调：kit 的 GlassSelect 也是从淡紫变深，和我们一致，不改
     - 覆盖面：`anchor` 是元素或 ref 时，幽灵宿主盖在 anchor 上，玻璃从它长出来；函数或矩形这类虚拟 anchor 仍然淡入。Git 操作、项目脚本两处、"选择编辑器"现在是玻璃（实机确认 Git 操作菜单）。`ComposerSelectControl` 以前没注册成触发器，现在注册了。245 个调用点的去向在 `shots/LG-4b/call-sites.tsv`：选择框 102、菜单 68 走玻璃，子菜单 16、popover 14 等走淡入
     - 弹出窗口：`glass-popup.tsx` 用宿主自己的 document 和 window，kit 的按键、指针抬起、取消监听也挂到宿主窗口
-  - [ ] 实机又发现一个（LG-4 时就有）：模型选择 popover 用 Esc 关闭、指针停在触发按钮上时，约 1.2 秒内原位置留着一块淡淡的磨砂矩形，触发按钮的文字被一块深色玻璃压暗，指针移开才消失（`shots/LG-4b/live/popover-close-trigger-5fps.png`）。分支组合框和 Git 操作菜单用 Esc 关闭没有残留。交给 LG-4c（分支 `lg-4c-popup-close`）
+  - [x] 实机又发现一个（LG-4 时就有），LG-4c 已修（commit `ca3602831a`）：模型选择 popover 用 Esc 关闭后，原位置留着磨砂矩形，触发按钮被压暗（`shots/LG-4b/live/popover-close-trigger-5fps.png`）。刷新后第一次打开最容易出现
+    - 根因：探针显示 kit 在按 Esc 后 1ms 就调用了 `release()`，但弹层要等 `lg-hold` 被转发 finish，转发靠子元素的 `animationend`，浏览器在 510 到 520ms 后的下一次渲染帧才派发；没有别的重绘时更久（2.3 秒以上）
+    - 修法：kit 补丁，`release()` 直接 finish 弹层自己的动画，删掉事件转发。LG-4c agent 的看门狗（强制 3 帧或 1.5 秒后结束）只是兜底，没合，分支已删
+    - 实机：刷新后第一次打开、Esc 关闭，三次分别 25ms、24ms 和 150ms 内卸载（修前 510ms 到 2.3 秒以上）。录屏 `shots/LG-4c/live/{before,after}-cold-esc.mp4`，逐帧图 `{before,after}-sheet-5fps.png`。热启动下 popover 指针关闭 554ms、菜单 Esc 约 400ms、分支组合框 450ms，是 kit 自己的收回动画，没有残留
 - [ ] 验证
   - [x] 单元：`combobox.test.tsx`、右键菜单键盘测试、`popupGlass.browser.test.tsx` 4 个用例（按住拖选、键盘打开和 typeahead、选择框、弹出窗口里的菜单）通过。rebase 到 LG-3/LG-5 之后 7 个文件 15 个用例通过，typecheck 通过
-  - [ ] 实机：Git 操作菜单、分支组合框、模型选择、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`，修后 `shots/LG-4b/live/LG-4b-live.mp4`）。等 LG-4c 修完关闭残留再录一次
+  - [x] 实机：Git 操作菜单、分支组合框、模型选择、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`，修后 `shots/LG-4b/live/LG-4b-live.mp4`，LG-4c 修后 `shots/LG-4c/live/after-cold-esc.mp4`）
+  - [ ] 分支上 `ChatView.modelPick.browser.test.tsx`、`ChatView.handoffCompaction.browser.test.tsx` 各有一个用例失败：打开模型选择器后找不到选项和搜索框。LG-4c 之前就失败，正在查是否在 main 上也失败，以及从哪个提交开始（分支 `lg-modelpick`）
   - [ ] 性能：开发版关闭菜单后静止 1 秒 rAF 0 次，幽灵宿主已卸载。打开菜单的 INP 对比等 `report:client`
 
 ## LG-5 按钮 ⏸
