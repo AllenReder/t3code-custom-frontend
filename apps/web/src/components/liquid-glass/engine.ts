@@ -691,6 +691,8 @@ export function onGlassTempo(listener: () => void) {
   tempoListeners.add(listener)
   return () => void tempoListeners.delete(listener)
 }
+/** (t3code: one tint for every clear glass, from the app's settings, in place of each glass's own; `null` keeps theirs.) */
+export const GLASS_TINT: { value: number | null } = { value: null }
 /** A component's tempo: its own `tempo` prop, else the page's. */
 export const tempoOf = (own?: GlassTempo) => own ?? tempoNow
 /**

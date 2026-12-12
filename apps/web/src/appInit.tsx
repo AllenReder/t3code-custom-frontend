@@ -36,7 +36,7 @@ import { startGuideRunNotifications } from "./components/pullRequest/guide/PullR
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
 import { isElectron } from "./env";
-import { startGlassTempo } from "./glassTempo";
+import { startGlassTempo } from "./liquidGlassSettings";
 import { startWallpaper } from "./wallpaper";
 import {
   subscribeComposerDraftModelReconciliation,

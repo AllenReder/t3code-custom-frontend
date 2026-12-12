@@ -399,6 +399,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "glass-tint",
+    title: msg("Liquid glass tint"),
+    to: "/settings/appearance",
+    searchTerms: [msg("transparent transparency clear frost cover opacity")],
+  },
+  {
     id: "wallpaper",
     title: msg("Wallpaper"),
     to: "/settings/appearance",
