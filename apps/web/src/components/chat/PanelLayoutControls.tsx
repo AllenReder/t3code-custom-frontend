@@ -251,6 +251,8 @@ export function ThreadPanelHeaderControl({
 }: PanelLayoutControlsProps & { readonly returning: boolean }) {
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const ref = useRef<HTMLDivElement | null>(null);
+  // Where a slide that was cut short had got to (its viewport left): the next one sets off from there.
+  const cutAt = useRef<number | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- slides the toggle between its place in the titlebar group and this header before the commit paints, timed by the panel's own transition; cancelled on change or unmount.
   useLayoutEffect(() => {
     const host = ref.current;
@@ -262,14 +264,22 @@ export function ThreadPanelHeaderControl({
     // The slot's right edge holds still while it opens or closes.
     const toSlot = slot.getBoundingClientRect().right - toggle.getBoundingClientRect().right;
     const easing = getComputedStyle(panel).transitionTimingFunction;
+    const from = cutAt.current === null ? null : cutAt.current - host.getBoundingClientRect().left;
+    cutAt.current = null;
+    const keepCut = (animation: Animation) => {
+      if (animation.playState === "running") cutAt.current = host.getBoundingClientRect().left;
+    };
     if (!returning) {
       // Leaving, it rides the header, whose edge the panel carries out.
       const animation = host.animate(
-        [{ transform: `translateX(${toSlot}px)` }, { transform: "none" }],
+        [{ transform: `translateX(${from ?? toSlot}px)` }, { transform: "none" }],
         { ...timing, easing },
       );
       followGlass(host);
-      return () => animation.cancel();
+      return () => {
+        keepCut(animation);
+        animation.cancel();
+      };
     }
     // Returning, it lets go of the header and lands early: the panel unmounts as its transition
     // ends, and that commit takes the frames that would show the last of it.
@@ -281,12 +291,15 @@ export function ThreadPanelHeaderControl({
       right: "auto",
     });
     const duration = Number(timing.duration) * RETURN_LANDS_AT;
-    const slide = host.animate([{ transform: "none" }, { transform: `translateX(${toSlot}px)` }], {
-      ...timing,
-      duration,
-      easing,
-      fill: "forwards",
-    });
+    const slide = host.animate(
+      [{ transform: `translateX(${from ?? 0}px)` }, { transform: `translateX(${toSlot}px)` }],
+      {
+        ...timing,
+        duration,
+        easing,
+        fill: "forwards",
+      },
+    );
     // Only its glass melts into the group's: the icon lands on the group's own, which takes over unseen.
     const melt = (host.querySelector("[data-glass-host] > canvas") ?? host).animate(
       [{ opacity: 1 }, { opacity: 0 }],
@@ -294,6 +307,7 @@ export function ThreadPanelHeaderControl({
     );
     followGlass(host);
     return () => {
+      keepCut(slide);
       slide.cancel();
       melt.cancel();
       for (const property of ["position", "left", "top", "right"])
