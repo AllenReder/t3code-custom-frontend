@@ -297,6 +297,8 @@ ${TEMPO_CSS}
 /* No grey flash on a tap: the glass answers the press itself. */
 [data-glass-host],[data-glass-anchor]{-webkit-tap-highlight-color:transparent}
 [data-glass-host][data-glass-ready]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* (t3code) That takes the ring of a button's keyboard focus too (Tailwind's ring is a box-shadow): it comes back as an outline. */
+:is(button,a)[data-glass-host][data-glass-ready]:focus-visible{outline:2px solid #3291FF;outline-offset:2px}
 @keyframes glass-marquee{to{transform:translateX(-50%)}}
 [data-glass-marquee]{animation:glass-marquee var(--glass-marquee-duration,5s) linear infinite}
 /* Swapped labels and icons rise from a soft blur; a check draws itself in. */
