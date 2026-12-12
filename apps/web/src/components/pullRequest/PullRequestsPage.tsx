@@ -1315,7 +1315,7 @@ export function PullRequestsPage() {
   const panelToggleControls = (
     <PanelLayoutControls
       showTerminalControl={false}
-      showThreadPanelControl={false}
+      threadPanelPlace="none"
       terminalAvailable={false}
       terminalOpen={false}
       terminalShortcutLabel={null}

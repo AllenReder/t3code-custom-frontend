@@ -3955,10 +3955,14 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      threadPanelPlace={
+        inlineRightPanelOwnsTitleBar ? "header" : rightPanelControlsAtRoot ? "returning" : "group"
+      }
     />
   );
-  const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
+  const threadPanelHeaderControl = (
+    <ThreadPanelHeaderControl {...panelToggleControlProps} returning={!rightPanelOpen} />
+  );
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
       showMaximizeControl={!shouldUsePlanSidebarSheet}
@@ -3994,7 +3998,8 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
+      {/* One mount whether the panel is open or not: a remount would draw its glass anew. */}
+      {!embedded && !rightPanelControlsInPanel ? panelLayoutControls : null}
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
@@ -4027,14 +4032,13 @@ export default function ChatView(props: ChatViewProps) {
               COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
           >
-            {isElectron && rightPanelControlsAtRoot ? (
+            {isElectron && !rightPanelControlsInPanel ? (
               <span
                 aria-hidden
                 className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
-            {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+            {rightPanelControlsAtRoot ? threadPanelHeaderControl : null}
             <ChatHeader
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}

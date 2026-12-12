@@ -756,7 +756,7 @@ export function IssuesPage() {
             >
               <PanelLayoutControls
                 showTerminalControl={false}
-                showThreadPanelControl={false}
+                threadPanelPlace="none"
                 terminalAvailable={false}
                 terminalOpen={false}
                 terminalShortcutLabel={null}

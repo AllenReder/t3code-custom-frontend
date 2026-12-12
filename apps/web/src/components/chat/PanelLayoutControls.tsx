@@ -11,6 +11,7 @@ import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { cn } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { followGlass } from "~/components/liquid-glass/glass-layer";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
@@ -21,14 +22,20 @@ import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
 
-/** Matches the right inset of `ThreadPanelHeaderControl`. */
-const THREAD_PANEL_HEADER_INSET_PX = 12;
-
 /** Marks an open panel; the group's glass draws everything else about the button. */
 const PANEL_TOGGLE_OPEN = "data-pressed:bg-(--contrast-accent)";
 
+/** How far into a close (0–1) the returning toggle has landed in the group and melted into it. */
+const RETURN_LANDS_AT = 0.8;
+
+/**
+ * Where the thread details toggle is: in the group, out of it in the chat header beside the inline
+ * right panel, on its way back from there (its place in the group open but empty), or nowhere.
+ */
+export type ThreadPanelPlace = "group" | "header" | "returning" | "none";
+
 export interface PanelLayoutControlsProps {
-  showThreadPanelControl?: boolean;
+  threadPanelPlace?: ThreadPanelPlace;
   showTerminalControl?: boolean;
   showRightPanelControl?: boolean;
   terminalAvailable: boolean;
@@ -48,7 +55,7 @@ export interface PanelLayoutControlsProps {
 }
 
 export const PanelLayoutControls = memo(function PanelLayoutControls({
-  showThreadPanelControl = true,
+  threadPanelPlace = "group",
   showTerminalControl = true,
   showRightPanelControl = true,
   terminalAvailable,
@@ -105,7 +112,28 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       data-panel-layout-controls
     >
       <GlassButtonGroup size="sm" material="clear">
-        {showThreadPanelControl ? threadPanelControl : null}
+        {threadPanelPlace === "none" ? null : (
+          <span
+            className={cn(
+              "grid shrink-0 justify-end [[data-panel-animations=true]_&]:transition-[grid-template-columns] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
+              threadPanelPlace === "header" ? "grid-cols-[0fr]" : "grid-cols-[1fr]",
+              threadPanelPlace !== "group" && "opacity-0",
+            )}
+            inert={threadPanelPlace !== "group"}
+            data-thread-panel-slot
+          >
+            {/* Kept to the slot's right edge, which holds still while it opens (its track, mid-way
+                between fractions, is narrower than the slot itself). */}
+            <span
+              className={cn(
+                "flex min-w-0 justify-end",
+                threadPanelPlace !== "group" && "overflow-hidden",
+              )}
+            >
+              {threadPanelControl}
+            </span>
+          </span>
+        )}
         {showTerminalControl ? (
           <SharedTooltipTrigger
             render={<span className="flex shrink-0" />}
@@ -215,14 +243,69 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
 });
 
 /** The thread panel toggle on a header whose right side the inline right panel covers. */
-export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
+export function ThreadPanelHeaderControl({
+  returning,
+  ...props
+}: PanelLayoutControlsProps & { readonly returning: boolean }) {
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
+  const ref = useRef<HTMLDivElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- slides the toggle between its place in the titlebar group and this header before the commit paints, timed by the panel's own transition; cancelled on change or unmount.
+  useLayoutEffect(() => {
+    const host = ref.current;
+    const toggle = host?.querySelector("[data-thread-panel-toggle]");
+    const slot = host?.ownerDocument.querySelector("[data-thread-panel-slot]");
+    const panel = host?.ownerDocument.querySelector("[data-preview-panel-mode='inline']");
+    const timing = panel?.getAnimations()[0]?.effect?.getTiming();
+    if (!host || !toggle || !slot || !panel || !timing) return;
+    // The slot's right edge holds still while it opens or closes.
+    const toSlot = slot.getBoundingClientRect().right - toggle.getBoundingClientRect().right;
+    const easing = getComputedStyle(panel).transitionTimingFunction;
+    if (!returning) {
+      // Leaving, it rides the header, whose edge the panel carries out.
+      const animation = host.animate(
+        [{ transform: `translateX(${toSlot}px)` }, { transform: "none" }],
+        { ...timing, easing },
+      );
+      followGlass(host);
+      return () => animation.cancel();
+    }
+    // Returning, it lets go of the header and lands early: the panel unmounts as its transition
+    // ends, and that commit takes the frames that would show the last of it.
+    const { left, top } = host.getBoundingClientRect();
+    Object.assign(host.style, {
+      position: "fixed",
+      left: `${left}px`,
+      top: `${top}px`,
+      right: "auto",
+    });
+    const duration = Number(timing.duration) * RETURN_LANDS_AT;
+    const slide = host.animate([{ transform: "none" }, { transform: `translateX(${toSlot}px)` }], {
+      ...timing,
+      duration,
+      easing,
+      fill: "forwards",
+    });
+    // Only its glass melts into the group's: the icon lands on the group's own, which takes over unseen.
+    const melt = (host.querySelector("[data-glass-host] > canvas") ?? host).animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { delay: (timing.delay ?? 0) + duration / 2, duration: duration / 2, fill: "forwards" },
+    );
+    followGlass(host);
+    return () => {
+      slide.cancel();
+      melt.cancel();
+      for (const property of ["position", "left", "top", "right"])
+        host.style.removeProperty(property);
+    };
+  }, [returning]);
   return (
     <div
+      ref={ref}
       className={cn(
         "absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
         mobileSidebarSheetMounted && "hidden",
       )}
+      inert={returning}
       data-workspace-titlebar-controls
     >
       <PanelLayoutControls {...props} showTerminalControl={false} showRightPanelControl={false} />
@@ -240,36 +323,16 @@ export function WorkspaceTitlebarControls(props: {
   readonly maximizeShortcutLabel: string | null;
   readonly children: ReactNode;
 }) {
-  const { rightPanelOpen, maximized } = props;
-  const controlsRef = useRef<HTMLDivElement | null>(null);
-  const previous = useRef({ rightPanelOpen, maximized });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the toggle's slide before the commit that swapped it in paints; the animation is cancelled on change or unmount.
-  useLayoutEffect(() => {
-    const { rightPanelOpen: wasOpen, maximized: wasMaximized } = previous.current;
-    previous.current = { rightPanelOpen, maximized };
-    if (!wasOpen || rightPanelOpen || wasMaximized) return;
-    const toggle = controlsRef.current?.querySelector("[data-thread-panel-toggle]");
-    const panel = toggle?.ownerDocument.querySelector("[data-preview-panel-mode='inline']");
-    const timing = panel?.getAnimations()[0]?.effect?.getTiming();
-    if (!toggle || !panel || !timing) return;
-    // The header's toggle was just removed, so slide this one in from where it sat.
-    const headerRight = panel.getBoundingClientRect().left - THREAD_PANEL_HEADER_INSET_PX;
-    const offset = headerRight - toggle.getBoundingClientRect().right;
-    const animation = toggle.animate(
-      [{ transform: `translateX(${offset}px)` }, { transform: "none" }],
-      { ...timing, easing: getComputedStyle(panel).transitionTimingFunction },
-    );
-    return () => animation.cancel();
-  }, [rightPanelOpen, maximized]);
-
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   return (
     <div
-      ref={controlsRef}
       className={cn(
         "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
         mobileSidebarSheetMounted && "hidden",
       )}
+      // The header's thread details toggle leaves from beside this group: a rim that pictured the
+      // group, lit by the press that opened the panel, would carry that light away with it.
+      data-glass-skip
       data-workspace-titlebar-controls
     >
       {props.showMaximizeControl ? (
