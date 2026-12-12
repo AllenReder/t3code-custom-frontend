@@ -434,8 +434,8 @@ export default defineConfig(({ command, mode }) => {
       tanstackRouter({ autoCodeSplitting: true }),
       // Hashes each <T> and message template before React Compiler reads the file. Builds only until generaltranslation/gt#3093: it doubles dev start, and the runtime computes the same hashes.
       { ...gtCompiler(), apply: "build" },
-      // The copied liquid glass kit manages its own refs and frames and is not written for the compiler.
-      react({ compiler: true, exclude: [/\/node_modules\//, /\/vendor\/liquid-glass\//] }),
+      // The liquid glass kit manages its own refs and frames and is not written for the compiler.
+      react({ compiler: true, exclude: [/\/node_modules\//, /\/components\/liquid-glass\//] }),
       tailwindPlugins(bundledDev),
       warmBundledDevPlugin(),
       bundledDev ? bundledDevStableNamesPlugin() : undefined,

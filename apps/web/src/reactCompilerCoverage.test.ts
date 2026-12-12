@@ -16,8 +16,8 @@ const webSourceFiles = NodeFS.readdirSync(NodePath.join(repoRoot, "apps/web/src"
   .map(String)
   .filter((file) => /\.tsx?$/.test(file) && !/\.(test|browser)\.tsx?$/.test(file))
   .filter((file) => !file.endsWith(".gen.ts"))
-  // The copied liquid glass kit is excluded from the compiler in vite.config.ts.
-  .filter((file) => !file.startsWith("vendor/liquid-glass/"))
+  // The liquid glass kit is excluded from the compiler in vite.config.ts.
+  .filter((file) => !file.startsWith("components/liquid-glass/"))
   .map((file) => `apps/web/src/${file}`);
 
 // ChatView is ~9k lines. Compiling it takes ~9s on a fast machine and can pass the
