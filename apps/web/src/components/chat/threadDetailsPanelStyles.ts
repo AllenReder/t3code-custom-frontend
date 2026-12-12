@@ -37,8 +37,9 @@ export const THREAD_DETAILS_PANEL_ICON_ACTION_CLASS = `size-6 justify-center rou
 
 export const THREAD_DETAILS_PANEL_META_ACTION_CLASS = `h-6 gap-1 rounded-full border-transparent px-1.5 text-xs font-medium text-muted-foreground ${THREAD_DETAILS_PANEL_ROW_SURFACE_CLASS}`;
 
+// Rounded for the fill a group can paint itself, such as Git progress behind its primary half.
 export const THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS =
-  "group/details-split flex w-full items-center";
+  "group/details-split flex w-full items-center rounded-full";
 
 export const THREAD_DETAILS_PANEL_SPLIT_PRIMARY_CLASS = `${THREAD_DETAILS_PANEL_CONTROL_CLASS} flex-1 justify-start ${THREAD_DETAILS_PANEL_SPLIT_BUTTON_SURFACE_CLASS}`;
 
