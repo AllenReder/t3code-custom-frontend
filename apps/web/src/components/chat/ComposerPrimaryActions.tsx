@@ -21,7 +21,7 @@ import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useShortcutModifierState } from "../../shortcutModifierState";
 import { GlassButton } from "../liquid-glass/glass-button";
-import { Button } from "../ui/button";
+import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -74,7 +74,6 @@ interface ComposerPrimaryActionsProps {
 
 const formatPendingPrimaryActionLabel = (
   input: {
-    compact: boolean;
     isLastQuestion: boolean;
     isResponding: boolean;
     questionIndex: number;
@@ -83,11 +82,6 @@ const formatPendingPrimaryActionLabel = (
 ) => {
   if (input.isResponding) {
     return resolve(msg("Submitting..."));
-  }
-  if (input.compact) {
-    return input.isLastQuestion
-      ? resolve(msg({ context: "verb, submits answers" })`Submit`)
-      : resolve(msg({ context: "button that goes to the next question" })`Next`);
   }
   if (!input.isLastQuestion) {
     return resolve(msg("Next question"));
@@ -98,9 +92,6 @@ const formatPendingPrimaryActionLabel = (
 const STOP_PENDING_MAX_MS = 10_000;
 // The action that takes Stop's place ignores clicks this long, so repeat Stop clicks can't resume.
 const STOP_LANDED_CLICK_GUARD_MS = 500;
-
-const messageActionPillClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-message-action font-medium text-base text-message-action-foreground shadow-xs shadow-message-action/24 outline-none hover:bg-message-action-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
 
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
@@ -314,61 +305,58 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   );
 
   if (pendingAction) {
+    const submitDisabled =
+      !canOperateThread ||
+      isEnvironmentUnavailable ||
+      isSendDisabled ||
+      pendingAction.isResponding ||
+      (!voiceInputActive &&
+        (pendingAction.isLastQuestion ? !pendingAction.isComplete : !pendingAction.canAdvance));
     return (
       <div className={cn("flex items-center justify-end", compact ? "gap-1.5" : "gap-2")}>
-        {pendingAction.questionIndex > 0 ? (
-          compact ? (
-            <Button
-              size="icon-sm"
-              variant="outline"
-              {...pointerFocusProps}
-              onClick={onPreviousPendingQuestion}
-              disabled={pendingAction.isResponding}
-              aria-label={gt`Previous question`}
-            >
-              <ChevronLeftIcon className="size-3.5" />
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              {...pointerFocusProps}
-              onClick={onPreviousPendingQuestion}
-              disabled={pendingAction.isResponding}
-            >
-              {gt({ context: "button that goes to the previous question" })`Previous`}
-            </Button>
-          )
-        ) : null}
         {children}
-        <button
-          type="submit"
-          className={cn(messageActionPillClassName, "h-8 sm:h-7", compact ? "px-3" : "px-4")}
-          {...pointerFocusProps}
-          onClick={(event) => {
-            if (stopPhase === "landed") event.preventDefault();
-          }}
-          disabled={
-            !canOperateThread ||
-            isEnvironmentUnavailable ||
-            isSendDisabled ||
-            pendingAction.isResponding ||
-            (!voiceInputActive &&
-              (pendingAction.isLastQuestion
-                ? !pendingAction.isComplete
-                : !pendingAction.canAdvance))
-          }
-        >
-          {formatPendingPrimaryActionLabel(
-            {
-              compact,
-              isLastQuestion: pendingAction.isLastQuestion,
-              isResponding: pendingAction.isResponding,
-              questionIndex: pendingAction.questionIndex,
-            },
-            m,
-          )}
-        </button>
+        <GlassButtonGroup size="sm" aria-label={gt`Answer`}>
+          {pendingAction.questionIndex > 0 ? (
+            <GlassButtonGroup size="sm" material="clear">
+              <GlassButtonGroupItem
+                reveal={gt({ context: "button that goes to the previous question" })`Previous`}
+                {...pointerFocusProps}
+                onClick={onPreviousPendingQuestion}
+                disabled={pendingAction.isResponding}
+              >
+                <ChevronLeftIcon />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+          ) : null}
+          <GlassButtonGroup
+            size="sm"
+            className={
+              submitDisabled
+                ? "bg-foreground/12 text-muted-foreground"
+                : "bg-message-action text-message-action-foreground"
+            }
+          >
+            <GlassButtonGroupItem
+              type="submit"
+              className="px-0!"
+              {...pointerFocusProps}
+              onClick={(event) => {
+                if (stopPhase === "landed") event.preventDefault();
+              }}
+              disabled={submitDisabled}
+              aria-label={formatPendingPrimaryActionLabel(
+                {
+                  isLastQuestion: pendingAction.isLastQuestion,
+                  isResponding: pendingAction.isResponding,
+                  questionIndex: pendingAction.questionIndex,
+                },
+                m,
+              )}
+            >
+              {pendingAction.isResponding ? <Spinner size="sm" /> : <CheckIcon />}
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </GlassButtonGroup>
         {canInterrupt || stopPhase === "pending" || stopPhase === "timedOut"
           ? renderStopGenerationButton(true)
           : null}

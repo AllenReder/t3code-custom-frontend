@@ -85,7 +85,9 @@ it.each(["resume", "draft", "question"] as const)(
         hasSendableContent: mode === "draft",
       }),
     );
-    const action = { resume: "Resume thread", draft: "Submit message", question: "Submit" }[mode];
+    const action = { resume: "Resume thread", draft: "Submit message", question: "Submit answer" }[
+      mode
+    ];
     expect(screen.getByRole("button", { name: "Stop generation" }).query()).toBeNull();
     expect(target()).toBe(screen.getByRole("button", { name: action, exact: true }).element());
     await act(() => {
