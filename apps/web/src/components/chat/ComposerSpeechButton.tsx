@@ -85,10 +85,10 @@ function RecordingStatus(props: {
   useEffect(() => {
     if (preparing || frozen) return;
     const startedAt = recordingStartedAt ?? Date.now();
-    const timer = window.setInterval(
-      () => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1_000)),
-      250,
-    );
+    const tick = () => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1_000));
+    // At once: a body kept from the last recording still shows that one's time.
+    tick();
+    const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
   }, [preparing, frozen, recordingStartedAt]);
 
