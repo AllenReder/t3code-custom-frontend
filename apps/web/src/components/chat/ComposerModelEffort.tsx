@@ -344,7 +344,7 @@ function EffortSlider(props: {
   };
   // The lens drags the level itself, but not without WebGL2 or under reduced motion: then the
   // level under the pointer is picked as it moves.
-  const dragging = useRef(false);
+  const dragPointer = useRef<number | null>(null);
   const pickAt = (track: HTMLElement, clientX: number) => {
     const box = track.getBoundingClientRect();
     const cell = (box.width - 4) / count;
@@ -407,15 +407,17 @@ function EffortSlider(props: {
               !window.matchMedia("(prefers-reduced-motion: reduce)").matches
             )
               return;
-            dragging.current = true;
+            if (dragPointer.current !== null) return;
+            dragPointer.current = event.pointerId;
             event.currentTarget.setPointerCapture(event.pointerId);
             pickAt(event.currentTarget, event.clientX);
           }}
           onPointerMove={(event) => {
-            if (dragging.current) pickAt(event.currentTarget, event.clientX);
+            if (event.pointerId === dragPointer.current) pickAt(event.currentTarget, event.clientX);
           }}
-          onPointerUp={() => (dragging.current = false)}
-          onPointerCancel={() => (dragging.current = false)}
+          onLostPointerCapture={(event) => {
+            if (event.pointerId === dragPointer.current) dragPointer.current = null;
+          }}
         >
           <GlassLens
             value={index >= 0 ? choices[index]!.id : null}
