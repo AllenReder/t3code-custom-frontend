@@ -232,7 +232,7 @@ type Page = {
 const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: null, key: '', at: 0, stale: true, fill: '', size: '', left: 0, top: 0, sx: 0, sy: 0, pinned: [], rigid: false, scrolled: false, timer: 0 })
 
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
-function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom) {
+function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom, live = false) {
   /** Its own tempo (the `tempo` prop), if it has one; else the page's (see GlassTempo in engine.ts). */
   let tempo: GlassTempo | undefined
   const quick = () => tempoOf(tempo) === 'quick'
@@ -925,7 +925,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // Never re-read the page mid-flight: that would drop frames. Nor for its age while the
           // page scrolls and the glass rides along (as in GlassLayer): nothing behind it changes
           // then, and it takes one picture once the scroll has ended, in its turn.
-          const aged = now - page.at > 120
+          // (t3code: `live` reads it again every frame once the surface is still, as GlassLayer's `live` does.)
+          const aged = now - page.at > (live ? 12 : 120)
           const carried = rides && page.scrolled
           page.scrolled = false
           const again = !!page.ctx && (page.stale || (key !== page.key && !rides) || (!moving && aged && !carried))
@@ -1524,7 +1525,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       visible: el.hasAttribute('data-open'),
       // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
       choices: grows,
-      step: () => moving,
+      step: () => moving || (live && isOpen()),
       lens: (refresh) => {
         if (refresh) readColours()
         const s = shape()
@@ -1761,8 +1762,8 @@ export function GlassPopupText({ children, delay = 0, className }: { children: s
 export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
 
 /** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
-export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo } = {}): GlassPopup {
-  const popup = useMemo(() => createMorph(matchWidth, opening, from), [matchWidth, opening, from])
+export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, live = false }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; live?: boolean } = {}): GlassPopup {
+  const popup = useMemo(() => createMorph(matchWidth, opening, from, live), [matchWidth, opening, from, live])
   // (Read on every frame: a change takes effect at once, with nothing made again.)
   popup.setTempo(tempo)
   return popup
