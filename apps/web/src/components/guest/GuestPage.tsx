@@ -40,7 +40,8 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
-import { ComposerControl, ComposerControlIcon } from "../chat/ComposerControl";
+import { ComposerControl } from "../chat/ComposerControl";
+import { GlassButton } from "../liquid-glass/glass-button";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 import { GuestMessageAttachments } from "../chat/GuestMessageAttachments";
 import { HostImageUrlContext } from "../chat/hostImageUrl";
@@ -761,12 +762,14 @@ function GuestComposer({
             event.target.value = "";
           }}
         />
-        <ComposerControl
+        <GlassButton
+          size="sm"
+          className="size-8! px-0! [&_svg]:size-4!"
           aria-label={gt`Attach files`}
           onClick={() => fileInputRef.current?.click()}
         >
-          <ComposerControlIcon icon={PaperclipIcon} />
-        </ComposerControl>
+          <PaperclipIcon aria-hidden className="translate-y-px" />
+        </GlassButton>
         <GuestModelLabel model={model} />
         {error !== null ? (
           <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
