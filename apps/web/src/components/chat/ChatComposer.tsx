@@ -184,7 +184,7 @@ import {
 import {
   ComposerDictationLevel,
   ComposerDictationLevelPill,
-  ComposerSpeechControls,
+  ComposerSpeechDroplet,
   ComposerSpeechNotice,
 } from "./ComposerSpeechButton";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
@@ -2244,6 +2244,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }),
         })
       : undefined;
+  const [dictationLanded, setDictationLanded] = useState(0);
   const speechInput = useEnvironmentSpeechInput({
     environmentId,
     projectId: activeProjectId,
@@ -2282,6 +2283,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         focusEditorAfterReplace: false,
       });
       if (!applied) return;
+      setDictationLanded((count) => count + 1);
       const cursor = collapseExpandedComposerCursor(text, selection.start, isLiteralPendingAnswer);
       setComposerCursor(cursor);
       if (!hiddenThreadRef.current) {
@@ -2371,15 +2373,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // The level row stands in for an empty draft from the first sound until the transcript lands, so
   // stopping never flashes the placeholder. A draft that already had text stays readable, and its
   // level floats above the composer instead.
-  const dictationCoversDraft =
-    !speechInput.draftHadText &&
-    (speechInput.state.phase === "recording" ||
-      speechInput.state.phase === "transcribing" ||
-      speechInput.state.phase === "post-processing");
+  // The footer's droplet shows the level itself, so the draft stays as it is.
+  const dictationCoversDraft = false;
   const dictationOwnerKey = questionAttachmentTarget ?? composerDraftTargetKey;
-  const dictationLevelFloats =
-    speechInput.draftHadText &&
-    (speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing");
+  const dictationLevelFloats = false;
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
   const [dictationPillHost, setDictationPillHost] = useState<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
@@ -2411,21 +2408,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     // Another draft's recording dims this mic in place, so the footer keeps its width.
     speechInput.available || speechDownload || speechInput.busyElsewhere ? (
       <>
-        <ComposerSpeechNotice
+        {/* The droplet reports everything but a first-use download, which floats above it. */}
+        {speechDownload ? (
+          <ComposerSpeechNotice
+            state={speechInput.state}
+            download={speechDownload}
+            disabled={dictationDisabled}
+            onStart={() => void speechInput.start()}
+            onCancel={() => speechInput.cancel()}
+            onCancelDownload={() => void speechInput.setup.cancelDownload()}
+            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+          />
+        ) : null}
+        <ComposerSpeechDroplet
           state={speechInput.state}
-          download={speechDownload}
-          disabled={dictationDisabled}
-          onStart={() => void speechInput.start()}
-          onCancel={() => speechInput.cancel()}
-          onCancelDownload={() => void speechInput.setup.cancelDownload()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
-        <ComposerSpeechControls
-          floatingStatus
-          download={speechDownload}
-          state={speechInput.state}
+          progress={null}
+          landed={dictationLanded}
           shortcutLabel={dictationShortcutLabel}
-          disabled={dictationDisabled || speechInput.busyElsewhere}
+          finishShortcutLabel={dictationShortcutLabel}
+          cancelShortcutLabel="Esc"
+          ownerKey={dictationOwnerKey}
+          recordingStartedAt={speechInput.recordingStartedAt}
+          disabled={dictationDisabled || speechInput.busyElsewhere || speechDownload !== null}
           onStart={() => void speechInput.start()}
           onPrewarm={speechInput.prewarm}
           onStop={() => void speechInput.stop()}
