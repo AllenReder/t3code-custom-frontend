@@ -175,7 +175,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
     const canvas = canvasRef.current
     const root = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
+    const engine = disabled ? null : getGlassEngine(root)
     if (!canvas || !root || !ctx || !engine) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
