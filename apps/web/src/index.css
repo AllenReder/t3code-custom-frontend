@@ -145,19 +145,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --glass-saturation: 1.5;
   --glass-sheet-color: white;
   --glass-sheet-tint: max(calc(var(--glass-opacity) * 0.75), calc(var(--glass-opacity) * 2 - 100%));
-  /* Sizes of dialogs, alerts and the command palette (S6), in one place; the defaults are
-     today's. Alerts share the dialog's radius and footer. For the footer's buttons to sit
+  /* Sizes of dialogs, alerts and the command palette (S6): the kit's proportions with 40px
+     buttons. Alerts share the dialog's radius and footer. For the footer's buttons to sit
      concentric with the corner, radius = button height / 2 + footer inset (both insets equal).
-     The row height is a minimum: today's rows are 32px tall by their padding. */
-  --dialog-width: 32rem;
-  --dialog-radius: 1rem;
+     The row height is a minimum. */
+  --dialog-width: 28rem;
+  --dialog-radius: 34px;
   --dialog-button-height: 2.5rem;
-  --dialog-button-gap: 0.5rem;
-  --dialog-footer-px: 1.5rem;
-  --dialog-footer-py: 1rem;
-  --alert-width: 32rem;
-  --command-width: 36rem;
-  --command-row-height: 1.75rem;
+  --dialog-button-gap: 0.625rem;
+  --dialog-footer-px: 14px;
+  --dialog-footer-py: 14px;
+  --alert-width: 22rem;
+  --command-width: 40rem;
+  --command-row-height: 2.25rem;
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
