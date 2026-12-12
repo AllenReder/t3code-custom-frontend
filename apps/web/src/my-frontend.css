@@ -135,6 +135,12 @@
 html[data-wallpaper] body {
   background: transparent !important;
 }
+/* Unseen under the wallpaper, but liquid glass takes the first background it finds above a
+   button as the page's colour, light or dark. With the window cleared that is html, whose inline
+   colour syncBrowserChromeTheme stops updating once the surfaces it reads are transparent. */
+html[data-wallpaper] {
+  background-color: var(--background) !important;
+}
 html[data-wallpaper] [data-slot="sidebar-inset"],
 html[data-wallpaper] [data-slot="sidebar-inset"] > div:has(> [data-chat-column]),
 html[data-wallpaper] [data-chat-header],
