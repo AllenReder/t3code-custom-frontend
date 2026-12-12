@@ -113,7 +113,8 @@ export function SidebarProjectScopeMenu({
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
   const combobox = useVirtualizedCombobox();
   // The trigger's glass becomes the menu, which opens over it, corner on corner.
-  const glass = useGlassPopup({ opening: "morph" });
+  // `live`: what scrolls or streams behind the open menu shows through it at once.
+  const glass = useGlassPopup({ opening: "morph", live: true });
   const glassAnchorRef = useRef<HTMLSpanElement>(null);
   // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
   const suppressNextScopeChangeRef = useRef(false);
