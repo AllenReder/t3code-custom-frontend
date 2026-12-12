@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { followGlass } from "~/components/liquid-glass/glass-layer";
-import { GlassCard } from "~/components/ui/glass-card";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { usePortalContainer } from "./portal-container";
