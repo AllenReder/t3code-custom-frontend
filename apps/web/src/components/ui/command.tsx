@@ -1,6 +1,7 @@
+import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
 import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
 import { SearchIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useRef } from "react";
 import type * as React from "react";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
@@ -17,12 +18,16 @@ import {
 } from "~/components/ui/autocomplete";
 import { DIALOG_POPUP_BASE_CLASS } from "~/components/ui/dialog-styles";
 import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { GlassInput } from "~/components/liquid-glass/glass-input";
 import { Button } from "~/components/ui/button";
 import { closeOpenPopups } from "~/components/ui/open-popups";
 import { Kbd, KbdGroup } from "./kbd";
 import { usePortalContainer } from "./portal-container";
 
 const CommandDialog = CommandDialogPrimitive.Root;
+
+// Inside the palette's glass card the search field is liquid glass too.
+const CommandGlassContext = createContext(false);
 
 function CommandDialogPortal(props: CommandDialogPrimitive.Portal.Props) {
   return <CommandDialogPrimitive.Portal container={usePortalContainer()} {...props} />;
@@ -141,7 +146,7 @@ function CommandDialogPopup({
         >
           {/* The content is clipped here, not on the popup: the glass and its shadow reach past it. */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
-            {children}
+            <CommandGlassContext value>{children}</CommandGlassContext>
           </div>
         </CommandDialogPrimitive.Popup>
       </CommandDialogViewport>
@@ -170,6 +175,29 @@ function CommandInput({
   placeholder,
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
+  const glass = use(CommandGlassContext);
+  if (glass) {
+    const { startAddon, size: _size, showTrigger: _trigger, showClear: _clear, ...rest } = props;
+    return (
+      <div className="px-2.5 pt-2.5 pb-1">
+        <AutocompletePrimitive.Input
+          autoFocus
+          className={className}
+          placeholder={placeholder}
+          data-slot="autocomplete-input"
+          render={
+            <GlassInput
+              size="md"
+              className="w-full"
+              start={startAddon ?? <SearchIcon />}
+              clearable={false}
+            />
+          }
+          {...rest}
+        />
+      </div>
+    );
+  }
   return (
     <div className="px-[var(--command-shell-inset)] py-1.5 [&_[data-slot=autocomplete-start-addon]]:ps-[calc(var(--command-shell-inset)+0.0625rem)]">
       <AutocompleteInput
