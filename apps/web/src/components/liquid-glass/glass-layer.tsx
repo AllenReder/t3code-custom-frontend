@@ -296,8 +296,8 @@ const GROW_WIDE = 128
 /** The CSS the glass relies on. Rendered once per page by <GlassStyles /> (React 19 dedupes it). */
 export const GLASS_CSS = `
 ${TEMPO_CSS}
-/* Layered, so a utility class on the host (absolute, fixed) still wins over relative. */
-@layer components{:where([data-glass-host]){position:relative;isolation:isolate}}
+/* (t3code) The host's position:relative and isolation live in my-frontend.css: this <style> is
+   hoisted above the app's CSS, and a layer named here first would reorder the app's layers. */
 /* Unlayered on purpose: once the glass draws, it must beat the host's own fill utilities. */
 /* No grey flash on a tap: the glass answers the press itself. */
 [data-glass-host],[data-glass-anchor]{-webkit-tap-highlight-color:transparent}

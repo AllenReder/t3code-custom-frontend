@@ -150,3 +150,13 @@ html[data-wallpaper] [data-workspace-area="conversation"] {
 html[data-wallpaper] [data-slot="sidebar-inner"] {
   background: color-mix(in srgb, var(--sidebar) 45%, transparent);
 }
+
+/* Liquid glass hosts. Layered, so a utility class on the host (absolute, fixed) still wins over
+   relative. Kept here, not in the kit's <style>, which React hoists above this file: a layer named
+   there first would put `components` before `base`, and the base reset would beat every component. */
+@layer components {
+  :where([data-glass-host]) {
+    position: relative;
+    isolation: isolate;
+  }
+}
