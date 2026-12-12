@@ -1263,8 +1263,38 @@ export function GlassLayer({
     ro.observe(host)
     // The host's owner resized it by hand and says so (see the top of this file).
     host.addEventListener('glass-measure', dirty)
-    // Content changes (label, selected state) re-check the droplet and colours.
-    const mo = new MutationObserver(dirty)
+    // (t3code) A neighbour that changes colour (a send button lighting up) is in what the rim
+    // mirrors: glass that changes tells the clear glass near it to look around again.
+    const NEAR = 48
+    const recoloured = () => dispatchEvent(new CustomEvent('glass-recolour', { detail: host }))
+    // Only once the neighbour's own canvas shows its new colour, a few frames on: a picture taken
+    // at once would keep the old one, and the engine would make the next wait out AROUND_WAIT.
+    let lookAgain = 0
+    const onRecolour = (e: Event) => {
+      const other = (e as CustomEvent<Element>).detail
+      if (!clear || other === host) return
+      const a = host.getBoundingClientRect()
+      const b = other.getBoundingClientRect()
+      if (!(b.left - a.right < NEAR && a.left - b.right < NEAR && b.top - a.bottom < NEAR && a.top - b.bottom < NEAR)) return
+      clearTimeout(lookAgain)
+      lookAgain = window.setTimeout(() => {
+        // What surrounds it changed, not the glass: only the rim's picture is taken again.
+        view.around = 'changed'
+        engine.wake()
+      }, 120)
+    }
+    addEventListener('glass-recolour', onRecolour)
+    // Its colour may also arrive by a transition of its own, after the change that started it.
+    const onTransitionEnd = (e: TransitionEvent) => {
+      if (e.target === host) recoloured()
+    }
+    host.addEventListener('transitionend', onTransitionEnd)
+    // Content changes (label, selected state) re-check the droplet and colours. Only a change of
+    // its own state (an attribute) can change its colour for the neighbours.
+    const mo = new MutationObserver((records) => {
+      dirty()
+      if (records.some((r) => r.type === 'attributes')) recoloured()
+    })
     mo.observe(host, {
       childList: true,
       attributes: true,
@@ -1301,6 +1331,9 @@ export function GlassLayer({
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
       mo.disconnect()
+      removeEventListener('glass-recolour', onRecolour)
+      clearTimeout(lookAgain)
+      host.removeEventListener('transitionend', onTransitionEnd)
       removeEventListener('scroll', onScroll, { capture: true })
       target.removeEventListener('pointerdown', onDown)
       target.removeEventListener('pointerup', onUp)
