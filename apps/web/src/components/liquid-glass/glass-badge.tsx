@@ -43,7 +43,7 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
     const canvas = canvasRef.current
     const host = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    const engine = getGlassEngine()
+    const engine = getGlassEngine(host)
     if (!canvas || !host || !ctx || !engine) return
 
     let w = 0

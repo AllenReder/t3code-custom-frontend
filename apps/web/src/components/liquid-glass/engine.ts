@@ -3572,8 +3572,11 @@ function createEngine(): GlassEngine | null {
 let engine: GlassEngine | null | undefined
 
 /** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
-export function getGlassEngine(): GlassEngine | null {
+// (t3code) `el`: glass in another window's document (a popped-out thread) gets the CSS look too:
+// the engine pictures this window's page, which is not what lies behind it there.
+export function getGlassEngine(el?: Element | null): GlassEngine | null {
   if (typeof window === 'undefined') return null
+  if (el && el.ownerDocument !== document) return null
   if (engine === undefined) engine = createEngine()
   return engine
 }

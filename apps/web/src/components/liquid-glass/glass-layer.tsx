@@ -478,7 +478,7 @@ const followed = new WeakSet<Element>()
  * rest, the measuring stops. Call it when the move begins.
  */
 export function followGlass(root: Element) {
-  const engine = getGlassEngine()
+  const engine = getGlassEngine(root)
   if (!engine || followed.has(root)) return
   followed.add(root)
   const placed = new Map<Element, string>()
@@ -564,7 +564,7 @@ export function GlassLayer({
     const canvas = canvasRef.current
     const host = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
+    const engine = disabled ? null : getGlassEngine(host)
     if (!canvas || !host || !ctx || !engine) return
 
     const clear = material === 'clear'

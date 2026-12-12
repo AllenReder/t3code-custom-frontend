@@ -1119,7 +1119,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   const setTrigger = (canvas: HTMLCanvasElement | null) => {
     const el = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    engine = getGlassEngine()
+    engine = getGlassEngine(el)
     if (!canvas || !el || !ctx || !engine) return () => {}
     const e = engine
     host = el
@@ -1578,7 +1578,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const el = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
     if (!canvas || !el || !ctx) return () => {}
-    const e = getGlassEngine()
+    const e = getGlassEngine(el)
     if (!e) {
       el.dataset.glassOff = ''
       return () => {}
