@@ -1,6 +1,6 @@
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
 
-import { GlassCard } from "~/components/ui/glass-card";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { cn } from "~/lib/utils";
 import { usePortalContainer } from "./portal-container";
 
