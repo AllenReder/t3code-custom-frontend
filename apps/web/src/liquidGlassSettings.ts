@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { MENU, QUICK, setGlassTempo } from "./components/liquid-glass/engine";
+import { GLASS_TINT, MENU, QUICK, setGlassTempo } from "./components/liquid-glass/engine";
 import {
   readLocalStorageValue,
   subscribeLocalStorageKey,
@@ -46,7 +46,30 @@ function applyGlassSpeed(speed: number) {
   setGlassTempo("quick");
 }
 
-/** Plays every liquid glass motion at the stored speed, from now on and as it changes. */
+const GLASS_TINT_STORAGE_KEY = "t3code:glass-tint";
+/** How much tint covers every clear glass (0–1). The kit's own run from 0.6 to 0.85. */
+export const DEFAULT_GLASS_TINT = 0.2;
+
+const clampTint = (tint: number) =>
+  Number.isFinite(tint) ? Math.min(1, Math.max(0, tint)) : DEFAULT_GLASS_TINT;
+
+export function useGlassTintSetting() {
+  const [tint, setTint] = useLocalStorage(
+    GLASS_TINT_STORAGE_KEY,
+    DEFAULT_GLASS_TINT,
+    Schema.Number,
+  );
+  return [clampTint(tint), setTint] as const;
+}
+
+// GLASS_TINT is read as glass draws; the variable is there because a change to html's style is
+// what makes the engine draw every glass again.
+function applyGlassTint(tint: number) {
+  GLASS_TINT.value = tint;
+  document.documentElement.style.setProperty("--app-glass-tint", String(tint));
+}
+
+/** Plays every liquid glass motion at the stored speed and tint, from now on and as they change. */
 export function startGlassTempo() {
   const apply = () =>
     applyGlassSpeed(
@@ -54,6 +77,17 @@ export function startGlassTempo() {
         readLocalStorageValue(GLASS_SPEED_STORAGE_KEY, DEFAULT_GLASS_SPEED, GlassSpeedSchema),
       ),
     );
+  const applyTint = () =>
+    applyGlassTint(
+      clampTint(readLocalStorageValue(GLASS_TINT_STORAGE_KEY, DEFAULT_GLASS_TINT, Schema.Number)),
+    );
   apply();
-  return subscribeLocalStorageKey(GLASS_SPEED_STORAGE_KEY, apply);
+  applyTint();
+  const stops = [
+    subscribeLocalStorageKey(GLASS_SPEED_STORAGE_KEY, apply),
+    subscribeLocalStorageKey(GLASS_TINT_STORAGE_KEY, applyTint),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

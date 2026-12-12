@@ -61,6 +61,7 @@ import {
   smooth,
   stepSpring,
   surfaceColorOf,
+  GLASS_TINT,
   onGlassTempo,
   tempoOf,
   type GlassTempo,
@@ -1170,7 +1171,7 @@ export function GlassLayer({
                 dispersion: Math.max(0, o?.dispersion ?? 0.12),
                 blurCenter: Math.max(0, o?.clearBlur ?? 0.35),
                 blurEdge: Math.max(0, o?.clearBlurEdge ?? 2.2),
-                frost: clamp(darkGlass ? (o?.dark?.tint ?? tint) : tint),
+                frost: clamp(GLASS_TINT.value ?? (darkGlass ? (o?.dark?.tint ?? tint) : tint)), // (t3code: GLASS_TINT)
                 blur,
                 blurMix: o?.frostMix,
                 radial: o?.bendMode === 'radial' ? 0.065 * Math.max(0, o?.refraction ?? 1) : undefined,
