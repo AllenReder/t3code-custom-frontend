@@ -111,3 +111,42 @@
     background-color: transparent;
   }
 }
+
+/* Wallpaper (Settings → Appearance), set by wallpaper.ts: an image behind the whole window, a
+   layer over it that blurs and dims it, and the window's own surfaces cleared to show it. */
+[data-app-wallpaper] {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--app-wallpaper) center / cover no-repeat;
+}
+[data-app-wallpaper] > div {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: var(--app-wallpaper-filter, none);
+  background-color: color-mix(
+    in srgb,
+    var(--background) var(--app-wallpaper-dim, 40%),
+    transparent
+  );
+}
+/* useTheme writes the chrome colour on body inline (syncBrowserChromeTheme). */
+html[data-wallpaper] body {
+  background: transparent !important;
+}
+/* Unseen under the wallpaper, but liquid glass takes the first background it finds above a
+   button as the page's colour, light or dark. With the window cleared that is html, whose inline
+   colour syncBrowserChromeTheme stops updating once the surfaces it reads are transparent. */
+html[data-wallpaper] {
+  background-color: var(--background) !important;
+}
+html[data-wallpaper] [data-slot="sidebar-inset"],
+html[data-wallpaper] [data-slot="sidebar-inset"] > div:has(> [data-chat-column]),
+html[data-wallpaper] [data-chat-header],
+html[data-wallpaper] [data-workspace-area="conversation"] {
+  background: transparent;
+}
+html[data-wallpaper] [data-slot="sidebar-inner"] {
+  background: color-mix(in srgb, var(--sidebar) 45%, transparent);
+}

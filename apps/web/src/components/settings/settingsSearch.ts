@@ -391,6 +391,24 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "glass-tint",
+    title: msg("Liquid glass tint"),
+    to: "/settings/appearance",
+    searchTerms: [msg("transparent transparency clear frost cover opacity")],
+  },
+  {
+    id: "wallpaper",
+    title: msg("Wallpaper"),
+    to: "/settings/appearance",
+    searchTerms: [msg("background image picture photo blur dim")],
+  },
+  {
+    id: "glass-tempo",
+    title: msg("Liquid glass animations"),
+    to: "/settings/appearance",
+    searchTerms: [msg("motion speed fast quick slow tempo menus popups")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",

@@ -27,8 +27,13 @@ export function usePreviewPanelInlineSize(
 ): PreviewPanelInlineSize {
   const enabled = options.enabled ?? true;
   const container = options.container;
+  // The row's cap from the first render: a clamp that arrives after mount changes the width,
+  // and the panel shell then drops its open transition as it would for a resize.
   const [maxWidth, setMaxWidth] = useState(() =>
-    getPreviewPanelMaxWidth(typeof window === "undefined" ? 1280 : window.innerWidth),
+    getPreviewPanelMaxWidth(
+      typeof window === "undefined" ? 1280 : window.innerWidth,
+      container?.clientWidth,
+    ),
   );
   const { width, handlers } = useResizableWidth({
     storageKey: options.widthStorageKey ?? PREVIEW_PANEL_WIDTH_STORAGE_KEY,

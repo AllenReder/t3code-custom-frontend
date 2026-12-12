@@ -33,6 +33,8 @@ import { startGuideRunNotifications } from "./components/pullRequest/guide/PullR
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
 import { isElectron } from "./env";
+import { startGlassTempo } from "./liquidGlassSettings";
+import { startWallpaper } from "./wallpaper";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
@@ -279,6 +281,8 @@ export function startAppServices(): AppRouter {
   guardDomAgainstPageTranslation();
 
   startClientAppearance();
+  startGlassTempo();
+  startWallpaper();
   startI18n();
   startDocumentTitle(router);
   startHostEnvironmentLookup();

@@ -1,6 +1,8 @@
 import {
   memo,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type MouseEventHandler,
   type PointerEventHandler,
@@ -15,14 +17,15 @@ import {
   CornerUpRightIcon,
   ListPlusIcon,
 } from "lucide-react";
-import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { observeResize } from "~/lib/observeResize";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useShortcutModifierState } from "../../shortcutModifierState";
-import { StageBackdropButtonArt, useSidebarStageBackdropVariant } from "../SidebarStageBackdrop";
-import { Button } from "../ui/button";
+import { GlassButton } from "../liquid-glass/glass-button";
+import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
+import { GLASS_REVEAL, GlassSwap, followGlass } from "../liquid-glass/glass-layer";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -75,7 +78,6 @@ interface ComposerPrimaryActionsProps {
 
 const formatPendingPrimaryActionLabel = (
   input: {
-    compact: boolean;
     isLastQuestion: boolean;
     isResponding: boolean;
     questionIndex: number;
@@ -84,11 +86,6 @@ const formatPendingPrimaryActionLabel = (
 ) => {
   if (input.isResponding) {
     return resolve(msg("Submitting..."));
-  }
-  if (input.compact) {
-    return input.isLastQuestion
-      ? resolve(msg({ context: "verb, submits answers" })`Submit`)
-      : resolve(msg({ context: "button that goes to the next question" })`Next`);
   }
   if (!input.isLastQuestion) {
     return resolve(msg("Next question"));
@@ -100,8 +97,41 @@ const STOP_PENDING_MAX_MS = 10_000;
 // The action that takes Stop's place ignores clicks this long, so repeat Stop clicks can't resume.
 const STOP_LANDED_CLICK_GUARD_MS = 500;
 
-const messageActionPillClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-message-action font-medium text-base text-message-action-foreground shadow-xs shadow-message-action/24 outline-none hover:bg-message-action-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
+// The word's box follows the word's width over the reveal's timing, and the glass follows it.
+// `word` is an object because GlassButton's GlassSwap compares only primitive props: it keeps
+// this face, and the GlassSwap inside changes the word letter by letter.
+function GlassSizedWord({ word, className }: { word: { text: string }; className?: string }) {
+  const inner = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState<number>();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the word in the DOM so its box can transition to the new width
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const measure = () => {
+      const next = parseFloat(getComputedStyle(el).width);
+      setWidth((was) => {
+        if (was !== undefined && was !== next) followGlass(el.closest("[data-glass-host]") ?? el);
+        return next;
+      });
+    };
+    measure();
+    return observeResize(el, measure);
+  }, []);
+  return (
+    <span
+      className={cn(
+        "block overflow-hidden [interpolate-size:numeric-only] transition-[width]",
+        GLASS_REVEAL,
+        className,
+      )}
+      style={{ width }}
+    >
+      <span ref={inner} className="block w-max whitespace-nowrap">
+        <GlassSwap>{word.text}</GlassSwap>
+      </span>
+    </span>
+  );
+}
 
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
@@ -160,11 +190,12 @@ function StopGenerationButton({
   return (
     <SharedTooltipTrigger
       render={
-        <button
-          type="button"
+        <GlassButton
+          material="tinted"
+          size="sm"
           className={cn(
-            "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none",
-            insidePendingAction ? "size-8 sm:size-7" : "size-8 sm:h-8 sm:w-8",
+            "size-8! bg-destructive/90 px-0! text-white disabled:cursor-default [&_svg]:pointer-events-none",
+            insidePendingAction && "sm:size-7!",
           )}
           onPointerDown={preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
           disabled={!canOperateThread || isStopDisabled}
@@ -277,7 +308,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const pointerFocusProps = preserveComposerFocusOnPointerDown
     ? { onPointerDown: preventPointerFocus }
     : undefined;
-  const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const shortcutModifiers = useShortcutModifierState();
   const isQueuing =
     !isEditingQueuedMessage &&
@@ -291,7 +321,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     }) === "queue";
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;
-  const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
 
   const renderStopGenerationButton = (insidePendingAction: boolean) => (
     <StopGenerationButton
@@ -316,61 +345,58 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   );
 
   if (pendingAction) {
+    const submitDisabled =
+      !canOperateThread ||
+      isEnvironmentUnavailable ||
+      isSendDisabled ||
+      pendingAction.isResponding ||
+      (!voiceInputActive &&
+        (pendingAction.isLastQuestion ? !pendingAction.isComplete : !pendingAction.canAdvance));
     return (
       <div className={cn("flex items-center justify-end", compact ? "gap-1.5" : "gap-2")}>
-        {pendingAction.questionIndex > 0 ? (
-          compact ? (
-            <Button
-              size="icon-sm"
-              variant="outline"
-              {...pointerFocusProps}
-              onClick={onPreviousPendingQuestion}
-              disabled={pendingAction.isResponding}
-              aria-label={gt`Previous question`}
-            >
-              <ChevronLeftIcon className="size-3.5" />
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              {...pointerFocusProps}
-              onClick={onPreviousPendingQuestion}
-              disabled={pendingAction.isResponding}
-            >
-              {gt({ context: "button that goes to the previous question" })`Previous`}
-            </Button>
-          )
-        ) : null}
         {children}
-        <button
-          type="submit"
-          className={cn(messageActionPillClassName, "h-8 sm:h-7", compact ? "px-3" : "px-4")}
-          {...pointerFocusProps}
-          onClick={(event) => {
-            if (stopPhase === "landed") event.preventDefault();
-          }}
-          disabled={
-            !canOperateThread ||
-            isEnvironmentUnavailable ||
-            isSendDisabled ||
-            pendingAction.isResponding ||
-            (!voiceInputActive &&
-              (pendingAction.isLastQuestion
-                ? !pendingAction.isComplete
-                : !pendingAction.canAdvance))
-          }
-        >
-          {formatPendingPrimaryActionLabel(
-            {
-              compact,
-              isLastQuestion: pendingAction.isLastQuestion,
-              isResponding: pendingAction.isResponding,
-              questionIndex: pendingAction.questionIndex,
-            },
-            m,
-          )}
-        </button>
+        <GlassButtonGroup size="sm" aria-label={gt`Answer`}>
+          {pendingAction.questionIndex > 0 ? (
+            <GlassButtonGroup size="sm" material="clear">
+              <GlassButtonGroupItem
+                reveal={gt({ context: "button that goes to the previous question" })`Previous`}
+                {...pointerFocusProps}
+                onClick={onPreviousPendingQuestion}
+                disabled={pendingAction.isResponding}
+              >
+                <ChevronLeftIcon />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+          ) : null}
+          <GlassButtonGroup
+            size="sm"
+            className={
+              submitDisabled
+                ? "bg-foreground/12 text-muted-foreground"
+                : "bg-message-action text-message-action-foreground"
+            }
+          >
+            <GlassButtonGroupItem
+              type="submit"
+              className="px-0!"
+              {...pointerFocusProps}
+              onClick={(event) => {
+                if (stopPhase === "landed") event.preventDefault();
+              }}
+              disabled={submitDisabled}
+              aria-label={formatPendingPrimaryActionLabel(
+                {
+                  isLastQuestion: pendingAction.isLastQuestion,
+                  isResponding: pendingAction.isResponding,
+                  questionIndex: pendingAction.questionIndex,
+                },
+                m,
+              )}
+            >
+              {pendingAction.isResponding ? <Spinner size="sm" /> : <CheckIcon />}
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        </GlassButtonGroup>
         {canInterrupt || stopPhase === "pending" || stopPhase === "timedOut"
           ? renderStopGenerationButton(true)
           : null}
@@ -442,14 +468,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
   const sendButton = (
-    <button
+    <GlassButton
+      material="tinted"
+      size="sm"
       type={showResume ? "button" : "submit"}
-      className={cn(
-        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
-        stageBackdropVariant
-          ? "bg-transparent text-white enabled:shadow-black/24 enabled:hover:brightness-110 disabled:opacity-64"
-          : "bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground",
-      )}
+      className="size-9! bg-message-action px-0! text-message-action-foreground disabled:bg-foreground/12 disabled:text-muted-foreground sm:size-8! [&_svg]:pointer-events-none"
       {...pointerFocusProps}
       onClick={(event) => {
         if (stopPhase === "landed") {
@@ -468,11 +491,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       aria-label={submitStatus ?? submitLabel}
       aria-busy={isBusyOrHeld || undefined}
     >
-      {stageBackdropVariant ? (
-        <span className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-          <StageBackdropButtonArt variant={stageBackdropVariant} />
-        </span>
-      ) : null}
       {isBusyOrHeld ? (
         <Spinner size="sm" aria-hidden="true" />
       ) : showResume ? (
@@ -494,7 +512,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           />
         </svg>
       )}
-    </button>
+    </GlassButton>
   );
 
   const submit = (
@@ -516,9 +534,17 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     <div data-chat-composer-compact-send="true" className="flex items-center gap-2">
       <SharedTooltipTrigger
         render={
-          <button
-            type="button"
-            className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-(--control-radius) px-2 font-medium text-base text-foreground/80 tabular-nums outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-64 sm:text-sm aria-pressed:bg-accent/60 aria-pressed:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
+          <GlassButton
+            size="sm"
+            material="tinted"
+            icon={<Minimize2Icon aria-hidden="true" />}
+            iconPosition="start"
+            className={cn(
+              "h-7! gap-1.5 px-2.5! font-medium! text-base! transition-colors duration-300 sm:text-sm! [&_svg]:pointer-events-none [&_svg]:size-4!",
+              keepFullHistory
+                ? "bg-foreground/12 text-foreground/80"
+                : "bg-message-action text-message-action-foreground",
+            )}
             {...pointerFocusProps}
             aria-pressed={!keepFullHistory}
             aria-label={gt`Compact ${{ tokens: compactTokens }} tokens of history before sending`}
@@ -539,13 +565,15 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           </>
         }
       >
-        <Minimize2Icon aria-hidden="true" />
-        <span className="@max-[480px]/composer-surface:hidden">
-          {keepFullHistory
-            ? gt({ context: "keep full history instead of compacting" })`Keep`
-            : gt({ context: "verb, compact history before sending" })`Compact`}
-        </span>
-        <span className="text-muted-foreground">{compactTokens}</span>
+        <GlassSizedWord
+          className="@max-[480px]/composer-surface:hidden"
+          word={{
+            text: keepFullHistory
+              ? gt({ context: "keep full history instead of compacting" })`Keep`
+              : gt({ context: "verb, compact history before sending" })`Compact`,
+          }}
+        />
+        <span className="tabular-nums opacity-70">{compactTokens}</span>
       </SharedTooltipTrigger>
       {children}
       {submit}

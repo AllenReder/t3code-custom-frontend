@@ -22,6 +22,7 @@ import {
   SidebarStageBackdrop,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -72,11 +73,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     >
       {backdropVariant ? <SidebarStageBackdrop variant={backdropVariant} /> : null}
       <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
-        <SidebarTrigger
-          variant={backdropVariant ? "media-navigation" : "ghost"}
-          className="relative top-auto translate-y-0"
-          aria-label={gt`Toggle main sidebar`}
-        />
+        <SidebarTrigger aria-label={gt`Toggle main sidebar`} />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 items-center gap-x-2 overflow-hidden py-0.5">
         {pillLabel ? (
@@ -181,38 +178,34 @@ function SidebarUtilityItem({
   onClick: () => void;
 }) {
   return (
-    <SidebarMenuItem className="shrink-0">
-      <SharedTooltipTrigger
-        render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
-            {icon}
-          </SidebarMenuButton>
-        }
-        label={label}
-      />
-    </SidebarMenuItem>
+    <SharedTooltipTrigger
+      render={
+        <GlassButtonGroupItem aria-label={label} onClick={onClick}>
+          {icon}
+        </GlassButtonGroupItem>
+      }
+      label={label}
+    />
   );
 }
 
 /** The usage button previews every provider's limits on hover instead of showing a tooltip. */
 function SidebarUsageItem({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <SidebarMenuItem className="shrink-0">
-      <PreviewCard>
-        <PreviewCardTrigger
-          // No open delay: the limits are the reason to hover this button.
-          delay={0}
-          render={
-            <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
-              <ChartNoAxesColumnIcon />
-            </SidebarMenuButton>
-          }
-        />
-        <PreviewCardPopup side="top" align="start">
-          <UsageLimitsPreview />
-        </PreviewCardPopup>
-      </PreviewCard>
-    </SidebarMenuItem>
+    <PreviewCard>
+      <PreviewCardTrigger
+        // No open delay: the limits are the reason to hover this button.
+        delay={0}
+        render={
+          <GlassButtonGroupItem aria-label={label} onClick={onClick}>
+            <ChartNoAxesColumnIcon />
+          </GlassButtonGroupItem>
+        }
+      />
+      <PreviewCardPopup glass side="top" align="center">
+        <UsageLimitsPreview />
+      </PreviewCardPopup>
+    </PreviewCard>
   );
 }
 
@@ -272,30 +265,32 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           </SidebarMenuButton>
         </SidebarMenuItem>
       ) : (
-        <>
-          <SidebarUtilityItem
-            icon={<SettingsIcon />}
-            label={gt`Settings`}
-            onClick={handleSettingsClick}
-          />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+        <SidebarMenuItem className="shrink-0">
+          <GlassButtonGroup size="sm" material="clear">
             <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
+              icon={<SettingsIcon />}
+              label={gt`Settings`}
+              onClick={handleSettingsClick}
             />
-          ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
-            <SidebarUtilityItem
-              icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
-              onClick={handleIssuesClick}
-            />
-          ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUsageItem label={gt`Usage`} onClick={handleUsageClick} />
-          ) : null}
-        </>
+            {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+              <SidebarUtilityItem
+                icon={<PullRequestGlyph.pullRequest />}
+                label={gt`Pull requests`}
+                onClick={handlePullRequestsClick}
+              />
+            ) : null}
+            {issuesSupported && !hiddenEntries.includes("issues") ? (
+              <SidebarUtilityItem
+                icon={<IssueGlyph.issue />}
+                label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+                onClick={handleIssuesClick}
+              />
+            ) : null}
+            {!hiddenEntries.includes("usage") ? (
+              <SidebarUsageItem label={gt`Usage`} onClick={handleUsageClick} />
+            ) : null}
+          </GlassButtonGroup>
+        </SidebarMenuItem>
       )}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />

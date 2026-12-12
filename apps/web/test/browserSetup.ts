@@ -1,4 +1,4 @@
-import { beforeEach } from "vite-plus/test";
+import { beforeEach, vi } from "vite-plus/test";
 import { commands } from "vite-plus/test/browser";
 
 import { initializeI18n } from "../src/i18n/initializeI18n";
@@ -38,6 +38,13 @@ await Promise.all(
 beforeEach(async () => {
   await commands.resetPointer();
 });
+
+// The liquid glass engine is one frame loop per page: a test's fake timers or stubbed observers
+// would leave it stopped for every later test in the file. Tests get the kit's no-WebGL fallback.
+vi.mock("../src/components/liquid-glass/engine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/components/liquid-glass/engine")>()),
+  getGlassEngine: () => null,
+}));
 
 // The app initializes GT at startup; components using its hooks need the same here.
 initializeI18n();

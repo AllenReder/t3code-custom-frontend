@@ -9,6 +9,8 @@ import {
   type RefObject,
 } from "react";
 
+import { followGlass } from "~/components/liquid-glass/glass-layer";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { usePortalContainer } from "./portal-container";
@@ -118,8 +120,17 @@ function TooltipPositioner({
 }: TooltipPrimitive.Positioner.Props & { instantPosition?: boolean }) {
   const titlebarHeight = useNativeTitlebarHeight();
   const holdPositionOnExit = use(TooltipScrollContext)?.holdPositionOnExit;
+  // The glass card is redrawn only when it is measured, and moving to another trigger (by this
+  // element's inline style) resizes nothing, so the glass is told to follow the move.
+  const followMoves = (node: HTMLDivElement | null) => {
+    if (!node) return;
+    const watch = new MutationObserver(() => followGlass(node));
+    watch.observe(node, { attributes: true, attributeFilter: ["style"] });
+    return () => watch.disconnect();
+  };
   return (
     <TooltipPrimitive.Positioner
+      ref={followMoves}
       className={cn(
         "pointer-events-none z-[140] max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none",
         // Defer repositioning until the popup's fade finishes when its trigger scrolls away.
@@ -180,10 +191,7 @@ function TooltipPopup({
       >
         <TooltipPrimitive.Popup
           className={cn(
-            "relative flex origin-(--transform-origin) rounded-md text-popover-foreground text-xs transition-[scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-md)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
-            variant === "glass"
-              ? "dropdown-glass shadow-xl shadow-black/25 before:hidden"
-              : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
+            "relative flex origin-(--transform-origin) rounded-xl text-popover-foreground text-xs transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0",
             variant === "code" || variant === "path"
               ? "wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
               : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
@@ -193,9 +201,11 @@ function TooltipPopup({
             className,
           )}
           data-slot="tooltip-popup"
+          // A liquid glass card, for every variant: the glass takes the place of a fill, border and shadow.
+          render={<GlassCard />}
           {...props}
         >
-          <div className="min-w-0 px-2 py-1" data-slot="tooltip-viewport">
+          <div className="min-w-0 px-2.5 py-1" data-slot="tooltip-viewport">
             {variant === "path" && typeof children === "string" ? (
               <TooltipPath>{children}</TooltipPath>
             ) : (

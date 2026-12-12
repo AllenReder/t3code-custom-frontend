@@ -208,7 +208,7 @@ function OpenContentSearchDialog(props: {
         </div>
       }
       inputProps={{
-        className: "pe-30",
+        className: "*:data-[slot=autocomplete-input]:pe-30",
         disabled: !search.canReadFiles,
         placeholder: gt`Search in ${{ project: target.projectName }}`,
         onKeyDown: (event) => {

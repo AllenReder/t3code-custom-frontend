@@ -5,7 +5,11 @@ import { T, useGT } from "gt-react";
 import { PanelLeftCloseIcon, PanelLeftIcon } from "lucide-react";
 import * as React from "react";
 import { cn } from "~/lib/utils";
-import { Button } from "~/components/ui/button";
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  type GlassButtonGroupItemProps,
+} from "~/components/liquid-glass/glass-button-group";
 import { Input, type InputProps } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import {
@@ -444,32 +448,38 @@ function Sidebar({
   );
 }
 
-function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
+function SidebarTrigger({
+  className,
+  onClick,
+  ...props
+}: Omit<GlassButtonGroupItemProps, "children" | "asChild" | "reveal">) {
   const { toggleSidebar } = useSidebar();
   const isOpen = useSidebarVisibility();
 
   return (
-    <Button
-      className={cn(
-        "size-[var(--workspace-titlebar-control-size)]! [-webkit-app-region:no-drag]",
-        className,
-      )}
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      aria-pressed={isOpen}
-      onClick={(event) => {
-        onClick?.(event);
-        toggleSidebar();
-      }}
-      size="icon"
-      variant="ghost"
-      {...props}
+    <GlassButtonGroup
+      size="sm"
+      material="clear"
+      className={cn("[-webkit-app-region:no-drag]", className)}
     >
-      {isOpen ? <PanelLeftCloseIcon className="size-4" /> : <PanelLeftIcon className="size-4" />}
-      <span className="sr-only">
-        <T>Toggle Sidebar</T>
-      </span>
-    </Button>
+      {/* The glass body's padding and rim make up the rest of the titlebar control's size. */}
+      <GlassButtonGroupItem
+        className="size-[calc(var(--workspace-titlebar-control-size)-0.25rem-2px)]! min-w-0! px-0!"
+        data-sidebar="trigger"
+        data-slot="sidebar-trigger"
+        aria-pressed={isOpen}
+        onClick={(event) => {
+          onClick?.(event);
+          toggleSidebar();
+        }}
+        {...props}
+      >
+        {isOpen ? <PanelLeftCloseIcon className="size-4" /> : <PanelLeftIcon className="size-4" />}
+        <span className="sr-only">
+          <T>Toggle Sidebar</T>
+        </span>
+      </GlassButtonGroupItem>
+    </GlassButtonGroup>
   );
 }
 
