@@ -39,6 +39,7 @@ import {
   useTraitsSelection,
 } from "./TraitsPicker";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { getGlassEngine } from "../liquid-glass/engine";
 import { GlassLens } from "../liquid-glass/glass-lens";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
@@ -341,6 +342,14 @@ function EffortSlider(props: {
     const choice = choices[Math.min(last, Math.max(0, next))];
     if (choice && choice.id !== value) props.onPick(choice.id);
   };
+  // The lens drags the level itself, but not without WebGL2 or under reduced motion: then the
+  // level under the pointer is picked as it moves.
+  const dragging = useRef(false);
+  const pickAt = (track: HTMLElement, clientX: number) => {
+    const box = track.getBoundingClientRect();
+    const cell = (box.width - 4) / count;
+    if (cell > 0) pick(Math.floor((clientX - box.left - 2) / cell));
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (locked || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing)
       return;
@@ -391,6 +400,22 @@ function EffortSlider(props: {
           )}
           style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
           onKeyDown={onKeyDown}
+          onPointerDown={(event) => {
+            if (locked || event.button !== 0) return;
+            if (
+              getGlassEngine(event.currentTarget) &&
+              !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            )
+              return;
+            dragging.current = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pickAt(event.currentTarget, event.clientX);
+          }}
+          onPointerMove={(event) => {
+            if (dragging.current) pickAt(event.currentTarget, event.clientX);
+          }}
+          onPointerUp={() => (dragging.current = false)}
+          onPointerCancel={() => (dragging.current = false)}
         >
           <GlassLens
             value={index >= 0 ? choices[index]!.id : null}
