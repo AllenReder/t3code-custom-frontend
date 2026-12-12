@@ -73,22 +73,24 @@ function RecordingStatus(props: {
   preparing: boolean;
   recordingStartedAt?: number | null | undefined;
   recordingLimitSeconds?: number | undefined;
+  /** Keeps the last time shown, for the closing body after a cancel. */
+  frozen?: boolean | undefined;
 }) {
-  const { preparing, recordingStartedAt } = props;
+  const { preparing, recordingStartedAt, frozen } = props;
   const [elapsedSeconds, setElapsedSeconds] = useState(() =>
     recordingStartedAt ? Math.max(0, Math.floor((Date.now() - recordingStartedAt) / 1_000)) : 0,
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- owns the timer displaying the native recording duration
   useEffect(() => {
-    if (preparing) return;
+    if (preparing || frozen) return;
     const startedAt = recordingStartedAt ?? Date.now();
     const timer = window.setInterval(
       () => setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1_000)),
       250,
     );
     return () => window.clearInterval(timer);
-  }, [preparing, recordingStartedAt]);
+  }, [preparing, frozen, recordingStartedAt]);
 
   return (
     <>
@@ -421,6 +423,7 @@ export function ComposerSpeechDroplet(props: {
                 preparing={face === "preparing"}
                 level={face === "preparing" ? 0 : props.level}
                 recordingStartedAt={props.recordingStartedAt}
+                frozen={idle}
               />
             </>
           ) : (
