@@ -17,7 +17,7 @@ import {
   AutocompleteListVirtualized,
 } from "~/components/ui/autocomplete";
 import { DIALOG_POPUP_BASE_CLASS } from "~/components/ui/dialog-styles";
-import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { GlassCard } from "~/components/ui/glass-card";
 import { GlassInput } from "~/components/liquid-glass/glass-input";
 import { Button } from "~/components/ui/button";
 import { closeOpenPopups } from "~/components/ui/open-popups";
