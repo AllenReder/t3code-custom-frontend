@@ -110,6 +110,7 @@ const ITEMS = ':is([role=option],[role=menuitem],[data-glass-item])'
 /** What lights the surface where it is pressed: the items, and anything marked `data-glass-pick` (a popover's Close). */
 const PICKS = ':is([role=option],[role=menuitem],[data-glass-item],[data-glass-pick])'
 const LIST = ':is([role=listbox],[role=menu],[data-glass-list])'
+// (t3code: the CSS below skips a list inside a `data-glass-list`, so a wrapped listbox moves once.)
 /** Closing, a stretching surface's list is gone this long (seconds) after the close begins, ahead of the glass. */
 const LIST_OUT = 0.07
 /** What a morphing surface writes on its content for the list: where it is, how large, its cut and its focus. */
@@ -178,14 +179,14 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 [data-glass-popup]{isolation:isolate;overflow:visible!important;background:transparent}
 [data-glass-popup][data-glass-off]{background:rgb(255 255 255 / .86);border:1px solid rgb(0 0 0 / .1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 :is(.dark,[data-theme=dark]) [data-glass-popup][data-glass-off]{background:rgb(23 23 23 / .86);border-color:rgb(255 255 255 / .14)}
-[data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:var(--glass-out,0)}
+[data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]):not([data-glass-list] *){opacity:var(--glass-out,0)}
 [data-glass-popup]:not([data-glass-off]) :is([role=option],[role=menuitem],[data-glass-item]){--glass-in:clamp(0,calc((var(--glass-items,0) - var(--glass-i,0) * var(--glass-gap)) / var(--glass-fade)),1);opacity:calc(var(--glass-base,1) * var(--glass-in));translate:0 calc((1 - var(--glass-in)) * 6px)}
 [data-glass-popup] :is([role=option],[role=menuitem],[data-glass-item])[data-disabled]{--glass-base:.4}
-[data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]){overflow:hidden}
-[data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]){transition:opacity .16s ease}
-[data-glass-popup][data-glass-off]:is([data-starting-style],[data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:0}
+[data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]):not([data-glass-list] *){overflow:hidden}
+[data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]):not([data-glass-list] *){transition:opacity .16s ease}
+[data-glass-popup][data-glass-off]:is([data-starting-style],[data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]):not([data-glass-list] *){opacity:0}
 [data-glass-anchor]>:not(canvas){translate:0 var(--glass-sway-y,0px);scale:var(--glass-sway-sx,1) var(--glass-sway-sy,1);filter:var(--glass-lit,none)}
-[data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
+[data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]):not([data-glass-list] *){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
 [data-glass-anchor][data-glass-morphing]>:not(canvas){filter:var(--glass-lit,) blur(var(--glass-label-blur,0px)) opacity(var(--glass-label,1))}
 [data-glass-hold]{position:absolute;width:0;height:0;opacity:1;pointer-events:none}
 [data-glass-card-shadow]{position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 20px 48px oklch(0 0 0 / .105),0 3px 10px oklch(0 0 0 / .045)}
@@ -197,10 +198,12 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 @keyframes glass-char-fade{from{opacity:0}}
 @keyframes glass-hold{to{opacity:0}}
 [data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:glass-hold 60s linear forwards}
+[data-glass-popup]:not([data-glass-off])[data-ending-style]{animation:glass-hold 60s linear forwards}
 @media (prefers-reduced-motion:reduce){
 [data-glass-anchor]:not([data-glass-label=in]) :is([data-glass-char],svg){opacity:1!important;animation:none!important}
 [data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg){animation:glass-char-fade .15s ease-out both!important}
 [data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:none}
+[data-glass-popup]:not([data-glass-off])[data-ending-style]{animation:none}
 }
 `
 
@@ -348,8 +351,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let panelRadius = 24
 
   const isOpen = () => !!content && content.hasAttribute('data-open') && !content.hasAttribute('data-ending-style')
-  // The closing popup leaves the moment the glass is back inside the trigger.
-  const release = () => holdEl?.getAnimations().forEach((a) => a.finish())
+  // The closing popup leaves the moment the glass is back inside the trigger. (t3code: Base UI
+  // waits only for the popup's own animations, so the popup holds too, and is let go with it.)
+  const release = () => {
+    holdEl?.getAnimations().forEach((a) => a.finish())
+    content?.getAnimations().forEach((a) => a.finish())
+  }
   // The list comes in once the panel is open, one option after another (`reveal` = seconds since
   // the first one started); closing fades them out together.
   let reveal = 0
