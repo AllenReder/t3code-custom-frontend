@@ -105,18 +105,21 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
   expect(status.element().querySelector("[data-composer-effort-glyph]")).not.toBeNull();
   await expect.element(status).toHaveTextContent("");
 
-  const slider = screen.getByRole("slider", { name: "Thinking" });
-  await expect.element(slider).toHaveAttribute("aria-valuemax", "2");
-  await expect.element(slider).toHaveAttribute("aria-valuetext", "Medium");
+  const levels = screen.getByRole("radiogroup", { name: "Thinking" });
+  expect(levels.getByRole("radio").elements()).toHaveLength(3);
+  const medium = levels.getByRole("radio", { name: "Medium" });
+  await expect.element(medium).toBeChecked();
   await expect
-    .element(screen.getByRole("slider", { name: "Session Mode" }))
+    .element(screen.getByRole("radiogroup", { name: "Session Mode" }))
     .not.toBeInTheDocument();
 
   // Left and Right step through the levels; the other options are chips in the footer.
   await userEvent.tab();
-  await expect.element(slider).toHaveFocus();
+  await expect.element(medium).toHaveFocus();
   await userEvent.keyboard("{ArrowRight}");
-  await expect.element(slider).toHaveAttribute("aria-valuetext", "High");
+  const high = levels.getByRole("radio", { name: "High" });
+  await expect.element(high).toBeChecked();
+  await expect.element(high).toHaveFocus();
 
   // A select besides reasoning opens its choices from a chip; a boolean toggles as one.
   await userEvent.click(screen.getByRole("button", { name: "Speed: Standard" }));
