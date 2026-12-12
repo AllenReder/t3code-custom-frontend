@@ -945,8 +945,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // Never re-read the page mid-flight: that would drop frames. Nor for its age while the
           // page scrolls and the glass rides along (as in GlassLayer): nothing behind it changes
           // then, and it takes one picture once the scroll has ended, in its turn.
-          // (t3code: `live` reads it again every frame once the surface is still, as GlassLayer's `live` does.)
-          const aged = now - page.at > (live ? 12 : 120)
+          // (t3code: `live` reads it again every frame once the surface is still, as GlassLayer's `live`
+          // does: only while it is open. A closed control is static glass like any other.)
+          const aged = now - page.at > (live && isOpen() ? 12 : 120)
           const carried = rides && page.scrolled
           page.scrolled = false
           const again = !!page.ctx && (page.stale || (key !== page.key && !rides) || (!moving && aged && !carried))
@@ -1535,7 +1536,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // (When it is the page that scrolls, the glass and what is behind it go by together.)
     const onScroll = (ev: Event) => {
       if (!(ev.target instanceof Element)) for (const p of [...pages, panelPage]) if (p) p.scrolled = true
-      if (triggerView) triggerView.repaint = true
+      // (t3code) As in GlassLayer: a box scrolling elsewhere, or behind an inert page, is nothing to the control's glass.
+      const box = ev.target instanceof Element ? ev.target : null
+      const a = box && !box.contains(el) ? box.getBoundingClientRect() : null
+      const b = a && el.getBoundingClientRect()
+      const touches = !a || !b || (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
+      if (triggerView && touches && !el.closest('[inert]')) triggerView.repaint = true
       if (panelView) panelView.repaint = true
       e.wake()
     }

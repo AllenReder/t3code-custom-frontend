@@ -749,9 +749,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               ref={frameRef}
               // Bottom-aligned: the popup opens above the composer, so while it grows or shrinks
               // the levels and footer hold still and the top edge moves. One width for both views
-              // (inside the viewport's 5px collision padding and the popup border), so a switch only
-              // changes height.
-              className="flex max-h-(--available-height) w-[min(--spacing(100),calc(100vw-12px))] flex-col justify-end overflow-hidden"
+              // (inside the viewport's 5px collision padding and the glass popup's 8px padding), so a
+              // switch only changes height.
+              className="flex max-h-(--available-height) w-[min(--spacing(100),calc(100vw-26px))] flex-col justify-end overflow-hidden"
             >
               {/* One fixed height for the list and the effort band under it, so a model with more
                 options shortens the list instead of resizing the popup. Short windows shrink it
