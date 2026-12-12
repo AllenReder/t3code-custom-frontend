@@ -89,6 +89,8 @@ export type GlassButtonGroupItemProps = {
    */
   reveal?: string
   className?: string
+  /** (t3code) Base UI's: `false` with `disabled` takes the item out of the toolbar's tab stop and arrow keys. */
+  focusableWhenDisabled?: boolean
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'>
 
 type Group = { size: GlassButtonGroupSize; vertical: boolean }

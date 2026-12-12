@@ -74,8 +74,10 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   const closeFromPanelByPointer = useRef(false);
+  // Away in the header, its place in the group must not hold the group's one tab stop.
+  const threadPanelAway = threadPanelPlace === "header" || threadPanelPlace === "returning";
   const threadPanelToggle = (
-    <GlassButtonGroupItem asChild>
+    <GlassButtonGroupItem asChild disabled={threadPanelAway} focusableWhenDisabled={false}>
       <TogglePrimitive
         className={PANEL_TOGGLE_OPEN}
         pressed={threadPanelOpen}
