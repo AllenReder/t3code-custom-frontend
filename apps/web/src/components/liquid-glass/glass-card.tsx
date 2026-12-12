@@ -14,7 +14,7 @@
 // and stays still under the pointer: a card holds content, it is not a button. Size and
 // padding are yours, with classes. COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { useMemo, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
+import { useMemo, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
 
@@ -31,6 +31,8 @@ export type GlassCardProps = {
   /** Fine-tuning of the glass: tint colour, a rim line, frost mix, bend, light and shadow. Merged over the card's own. */
   optics?: GlassOptics
   className?: string
+  /** (t3code) The card's element: React 19 passes it through with the rest, onto the host. */
+  ref?: Ref<HTMLDivElement>
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>
 
 // The card's own glass: the rim pulls the backdrop towards the centre by 6.5% of the viewport,

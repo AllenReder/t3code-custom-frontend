@@ -1,6 +1,7 @@
-import type { ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps, type RefObject } from "react";
 
 import { cn } from "~/lib/utils";
+import { GlassCard } from "../liquid-glass/glass-card";
 
 function Shell({
   contextRow = false,
@@ -50,15 +51,77 @@ function Host({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export function composerMainSurfaceClassName(className?: string) {
+function composerMainSurfaceClassName(className?: string) {
   return cn(
-    "group relative z-10 rounded-composer p-px shadow-lift",
+    // The glass card brings a 1px border of its own, in place of the padding.
+    "group relative z-10 rounded-composer",
     outlineClasses,
     "after:z-20 after:hidden group-has-data-[composer-banner-surface=attached]/composer-surface:after:block",
     "group-has-data-[composer-banner-surface=attached]/composer-surface:bg-(--chat-composer-glass-surface)/(--glass-opacity) group-has-data-[composer-banner-surface=attached]/composer-surface:backdrop-blur-(--glass-blur) group-has-data-[composer-banner-surface=attached]/composer-surface:backdrop-saturate-(--glass-saturation)",
     "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:group-has-data-[composer-banner-surface=attached]/composer-surface:bg-(--chat-composer-glass-surface)",
     "group-has-data-[composer-banner-surface=attached]/composer-surface:**:data-[chat-composer-mobile-collapsed=true]:min-h-[calc(1rem+1px)]",
     className,
+  );
+}
+
+/** Matches the composer's CSS glass (`--glass-blur`): text behind the card must not read through it. */
+const MAIN_SURFACE_BLUR = 12;
+/** How long after the last scroll the glass stops repainting every frame. */
+const SCROLL_SETTLE_MS = 150;
+/** A list this close to its end shows only the room it keeps clear for the composer. */
+const LIST_END_SLACK = 4;
+/** What may scroll behind the card: its own conversation, not a page or popup laid over it. */
+const BEHIND_SCOPE = "[data-chat-canvas]";
+
+/**
+ * The composer's card, of liquid glass. It is resident, so its glass is read once and kept; while
+ * a list scrolls behind it, away from its end, it repaints every frame so what passes under it
+ * keeps up, and settles again once the scroll stops.
+ */
+function MainSurface({
+  ref,
+  className,
+  ...props
+}: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
+  const [live, setLive] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to scroll events behind the card to drive its glass
+  useEffect(() => {
+    const host = ref.current;
+    const scope = host?.closest(BEHIND_SCOPE);
+    if (!host || !scope) return;
+    let timer = 0;
+    const away = new WeakSet<Element>();
+    const onScroll = (event: Event) => {
+      const box = event.target;
+      if (!(box instanceof Element) || !scope.contains(box) || box.contains(host)) return;
+      if (host.contains(box) || host.closest("[inert]")) return;
+      const a = box.getBoundingClientRect();
+      const b = host.getBoundingClientRect();
+      if (!(a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)) return;
+      // The scroll that lands on the end still repaints: static glass re-reads at most every 120 ms
+      // and would keep what was behind it a moment ago. Scrolls that stay at the end do not.
+      const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight <= LIST_END_SLACK;
+      if (atEnd && !away.has(box)) return;
+      if (atEnd) away.delete(box);
+      else away.add(box);
+      setLive(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setLive(false), SCROLL_SETTLE_MS);
+    };
+    addEventListener("scroll", onScroll, { passive: true, capture: true });
+    return () => {
+      removeEventListener("scroll", onScroll, { capture: true });
+      window.clearTimeout(timer);
+    };
+  }, [ref]);
+  return (
+    <GlassCard
+      {...props}
+      ref={ref}
+      live={live}
+      blur={MAIN_SURFACE_BLUR}
+      className={composerMainSurfaceClassName(className)}
+    />
   );
 }
 
@@ -76,4 +139,4 @@ function ContextStrip({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export const ComposerSurface = { Shell, Host, ContextStrip };
+export const ComposerSurface = { Shell, Host, MainSurface, ContextStrip };
