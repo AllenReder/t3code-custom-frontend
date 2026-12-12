@@ -496,10 +496,7 @@ function OptionMenuChip(props: { descriptor: SelectDescriptor; traits: TraitsSel
             ref={triggerRef}
             type="button"
             aria-label={`${descriptor.label}: ${current}`}
-            className={cn(
-              FOOTER_CHIP,
-              "max-w-full data-popup-open:bg-foreground/[0.07] data-popup-open:text-foreground",
-            )}
+            className={cn(FOOTER_CHIP, "max-w-full")}
           />
         }
       >
@@ -663,15 +660,16 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
 }
 
 /** A modifier that lights up in its own color when on; pressing it again turns it off. */
+// Controls inside the glass card are filled, not glass: the effort track's fill, which a toggle
+// trades for its colour while on and a menu deepens while open.
 const FOOTER_CHIP =
-  "flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-muted-foreground text-xs outline-none transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-checked:ring-1 data-checked:ring-inset";
+  "flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-foreground/[0.06] px-2.5 text-muted-foreground text-xs outline-none transition-colors hover:bg-foreground/[0.1] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.1] data-popup-open:text-foreground";
 // The effort tones already carry light and dark variants: gold for speed, purple for Ultracode.
 const SPEED_ON =
-  "data-checked:bg-(--effort-max)/12 data-checked:text-(--effort-max) data-checked:ring-(--effort-max)/30";
-const OPTION_ON =
-  "data-checked:bg-foreground/[0.08] data-checked:text-foreground data-checked:ring-foreground/15";
+  "data-checked:bg-(--effort-max)/15 data-checked:text-(--effort-max) data-checked:hover:bg-(--effort-max)/20";
+const OPTION_ON = "data-checked:bg-foreground/[0.14] data-checked:text-foreground";
 const ULTRACODE_ON =
-  "data-checked:bg-(--effort-xhigh)/12 data-checked:text-(--effort-xhigh) data-checked:ring-(--effort-xhigh)/30";
+  "data-checked:bg-(--effort-xhigh)/15 data-checked:text-(--effort-xhigh) data-checked:hover:bg-(--effort-xhigh)/20";
 
 function SpeedChip(props: {
   checked: boolean;
@@ -795,7 +793,7 @@ function PermissionsMenu(props: {
             type="button"
             data-composer-permissions-trigger
             aria-label={gt`Permissions: ${{ mode: current.label }}`}
-            className="ms-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
+            className={cn("ms-auto", FOOTER_CHIP)}
           />
         }
       >

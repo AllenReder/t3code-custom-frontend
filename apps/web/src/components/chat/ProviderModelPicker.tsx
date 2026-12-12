@@ -764,7 +764,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                       type="button"
                       aria-expanded={false}
                       aria-label={gt`Change model: ${{ model: triggerLabel }}`}
-                      className="flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm outline-none hover:bg-foreground/[0.07] focus-visible:bg-foreground/[0.07] [&>svg:last-child]:text-muted-foreground"
+                      className="flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm outline-none hover:bg-foreground/[0.07] focus-visible:bg-foreground/[0.07] [&>svg:last-child]:text-muted-foreground"
                       onClick={expandModels}
                       onKeyDown={(event) => {
                         if (event.key !== "ArrowDown") return;
