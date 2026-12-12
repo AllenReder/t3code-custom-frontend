@@ -160,12 +160,14 @@ function paintOptions(
 export type GlassLensProps = {
   /** The selected value (any change slides the lens). `null` = nothing selected. */
   value: string | number | null
+  /** (t3code) Names the options' layout: a change re-measures the selection and slides the lens there, as a new value would. */
+  layout?: string
   /** Drag axis. Omit to follow `aria-orientation` / `data-orientation` on the container, or the options' layout. */
   orientation?: 'horizontal' | 'vertical'
   disabled?: boolean
 }
 
-export function GlassLens({ value, orientation, disabled = false }: GlassLensProps) {
+export function GlassLens({ value, layout, orientation, disabled = false }: GlassLensProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const syncRef = useRef<((slide: boolean) => void) | null>(null)
 
@@ -648,7 +650,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
 
   useEffect(() => {
     syncRef.current?.(true)
-  }, [value])
+  }, [value, layout])
 
   return (
     <>

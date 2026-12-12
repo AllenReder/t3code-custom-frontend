@@ -14,7 +14,6 @@ import {
   type MouseEvent,
   type ReactNode,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -364,41 +363,8 @@ function EffortSlider(props: {
     // Focus follows the selection, as in any radio group.
     trackRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
+  // A model with other levels re-lays the cells: the lens slides to where its level now stands.
   const levelsKey = choices.map((choice) => choice.id).join(" ");
-  const lastLayout = useRef<{ key: string; centers: Map<string, number> } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A model pick re-lays the track's cells in one frame; this measures them before paint and animates kept levels from where they stood.
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    const width = track?.clientWidth ?? 0;
-    if (!track || width === 0) {
-      lastLayout.current = null;
-      return;
-    }
-    const cells = Array.from(track.querySelectorAll<HTMLElement>("[data-level-id]"));
-    const centers = new Map(
-      cells.map((cell) => [
-        cell.dataset.levelId ?? "",
-        (cell.offsetLeft + cell.offsetWidth / 2) / width,
-      ]),
-    );
-    const before = lastLayout.current;
-    lastLayout.current = { key: levelsKey, centers };
-    if (!before || before.key === levelsKey) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    for (const cell of cells) {
-      const from = before.centers.get(cell.dataset.levelId ?? "");
-      const to = centers.get(cell.dataset.levelId ?? "") ?? 0;
-      cell.animate(
-        from === undefined
-          ? [
-              { opacity: 0, scale: 0.6 },
-              { opacity: 1, scale: 1 },
-            ]
-          : [{ translate: `${(from - to) * width}px 0` }, { translate: "0 0" }],
-        { duration: 500, easing: "cubic-bezier(0.34, 1.5, 0.64, 1)" },
-      );
-    }
-  }, [levelsKey, trackRef, lastLayout]);
   return (
     // No title row: the cells name the levels and the trigger names the chosen one.
     <div className="px-2 py-1">
@@ -426,7 +392,11 @@ function EffortSlider(props: {
           style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
           onKeyDown={onKeyDown}
         >
-          <GlassLens value={index >= 0 ? choices[index]!.id : null} disabled={locked} />
+          <GlassLens
+            value={index >= 0 ? choices[index]!.id : null}
+            layout={levelsKey}
+            disabled={locked}
+          />
           {unlistedValue ? (
             <span id={valueId} className="sr-only">
               {unlistedValue}
