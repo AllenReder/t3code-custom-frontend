@@ -1,4 +1,13 @@
-import { useEffect, useState, type ComponentProps, type RefObject } from "react";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
+import {
+  createContext,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from "react";
 
 import { cn } from "~/lib/utils";
 import { GlassCard } from "../liquid-glass/glass-card";
@@ -22,9 +31,9 @@ function Shell({
         "before:pointer-events-none before:absolute before:inset-0 before:z-0 before:rounded-composer before:bg-(--chat-composer-glass-surface)/(--glass-opacity) before:backdrop-blur-(--glass-blur) before:backdrop-saturate-(--glass-saturation)",
         "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:before:bg-(--chat-composer-glass-surface)",
         "has-data-[composer-banner-surface=attached]:before:hidden",
-        // With a context row below, one page-coloured pane holds the card and the row; the card
-        // paints its own raised glass over it (see Host).
-        "data-context-row:before:bg-(--background)/(--glass-opacity)",
+        // With a context row below there is no pane: the card paints its own raised glass (see
+        // Host), and the row's controls and labels bring their own (see ContextStrip).
+        "data-context-row:before:hidden",
         className,
       )}
       {...props}
@@ -70,21 +79,17 @@ const MAIN_SURFACE_BLUR = 12;
 const SCROLL_SETTLE_MS = 150;
 /** A list this close to its end shows only the room it keeps clear for the composer. */
 const LIST_END_SLACK = 4;
-/** What may scroll behind the card: its own conversation, not a page or popup laid over it. */
+/** What may scroll behind the composer: its own conversation, not a page or popup laid over it. */
 const BEHIND_SCOPE = "[data-chat-canvas]";
 
 /**
- * The composer's card, of liquid glass. It is resident, so its glass is read once and kept; while
- * a list scrolls behind it, away from its end, it repaints every frame so what passes under it
- * keeps up, and settles again once the scroll stops.
+ * The composer's glass is resident, so it is read once and kept; while a list scrolls behind
+ * `ref`, away from its end, it should repaint every frame (`live`) so what passes under it keeps
+ * up, and settle again once the scroll stops.
  */
-function MainSurface({
-  ref,
-  className,
-  ...props
-}: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
+function useLiveWhileScrolledBehind(ref: RefObject<HTMLElement | null>) {
   const [live, setLive] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to scroll events behind the card to drive its glass
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to scroll events behind the element to drive its glass
   useEffect(() => {
     const host = ref.current;
     const scope = host?.closest(BEHIND_SCOPE);
@@ -114,6 +119,16 @@ function MainSurface({
       window.clearTimeout(timer);
     };
   }, [ref]);
+  return live;
+}
+
+/** The composer's card, of liquid glass. */
+function MainSurface({
+  ref,
+  className,
+  ...props
+}: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
+  const live = useLiveWhileScrolledBehind(ref);
   return (
     <GlassCard
       {...props}
@@ -125,18 +140,32 @@ function MainSurface({
   );
 }
 
-/** A row under the card (environment, worktree, branch), bare on the shell's pane; under an attached banner it brings its own page-coloured glass. */
-function ContextStrip({ className, ...props }: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="composer-context-strip"
-      className={cn(
-        "group/composer-context relative flex w-full items-center gap-2 overflow-x-clip px-2 pt-2 pb-2 text-muted-foreground group-has-data-[composer-banner-surface=attached]/composer-surface:pb-0 group-has-data-[composer-banner-surface=attached]/composer-surface:surface-glass",
-        className,
-      )}
-      {...props}
-    />
-  );
+/** Whether the glass controls of the context row repaint every frame: while the chat scrolls behind the row. */
+export const ContextStripGlassLive = createContext(false);
+
+/**
+ * A row under the card (environment, worktree, branch) with no surface of its own: its controls
+ * are glass capsules (ComposerControl), and its plain labels get a frosted capsule each so they
+ * stay readable over the chat scrolling behind, without the rim that would make them look pressable.
+ */
+function ContextStrip({ className, children, ...props }: ComponentProps<"div">) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const live = useLiveWhileScrolledBehind(stripRef);
+  const own = {
+    "data-slot": "composer-context-strip",
+    className: cn(
+      "group/composer-context relative flex w-full items-center gap-2 overflow-x-clip px-2 pt-2 pb-2 text-muted-foreground group-has-data-[composer-banner-surface=attached]/composer-surface:pb-0",
+      "[&_[data-composer-context-control]:not([data-glass-host],[data-slot=separator])]:rounded-full [&_[data-composer-context-control]:not([data-glass-host],[data-slot=separator])]:bg-(--background)/(--glass-opacity) [&_[data-composer-context-control]:not([data-glass-host],[data-slot=separator])]:backdrop-blur-(--glass-blur) [&_[data-composer-context-control]:not([data-glass-host],[data-slot=separator])]:backdrop-saturate-(--glass-saturation)",
+      className,
+    ),
+  };
+  return useRender({
+    defaultTagName: "div",
+    ref: stripRef,
+    props: mergeProps<"div">(own, props, {
+      children: <ContextStripGlassLive value={live}>{children}</ContextStripGlassLive>,
+    }),
+  });
 }
 
 export const ComposerSurface = { Shell, Host, MainSurface, ContextStrip };
