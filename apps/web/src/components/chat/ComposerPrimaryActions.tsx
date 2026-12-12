@@ -1,6 +1,8 @@
 import {
   memo,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type MouseEventHandler,
   type PointerEventHandler,
@@ -18,10 +20,12 @@ import {
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { observeResize } from "~/lib/observeResize";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useShortcutModifierState } from "../../shortcutModifierState";
 import { GlassButton } from "../liquid-glass/glass-button";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
+import { GLASS_REVEAL, GlassSwap, followGlass } from "../liquid-glass/glass-layer";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -92,6 +96,42 @@ const formatPendingPrimaryActionLabel = (
 const STOP_PENDING_MAX_MS = 10_000;
 // The action that takes Stop's place ignores clicks this long, so repeat Stop clicks can't resume.
 const STOP_LANDED_CLICK_GUARD_MS = 500;
+
+// The word's box follows the word's width over the reveal's timing, and the glass follows it.
+// `word` is an object because GlassButton's GlassSwap compares only primitive props: it keeps
+// this face, and the GlassSwap inside changes the word letter by letter.
+function GlassSizedWord({ word, className }: { word: { text: string }; className?: string }) {
+  const inner = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState<number>();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the word in the DOM so its box can transition to the new width
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const measure = () => {
+      const next = parseFloat(getComputedStyle(el).width);
+      setWidth((was) => {
+        if (was !== undefined && was !== next) followGlass(el.closest("[data-glass-host]") ?? el);
+        return next;
+      });
+    };
+    measure();
+    return observeResize(el, measure);
+  }, []);
+  return (
+    <span
+      className={cn(
+        "block overflow-hidden [interpolate-size:numeric-only] transition-[width]",
+        GLASS_REVEAL,
+        className,
+      )}
+      style={{ width }}
+    >
+      <span ref={inner} className="block w-max whitespace-nowrap">
+        <GlassSwap>{word.text}</GlassSwap>
+      </span>
+    </span>
+  );
+}
 
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
@@ -494,9 +534,17 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     <div data-chat-composer-compact-send="true" className="flex items-center gap-2">
       <SharedTooltipTrigger
         render={
-          <button
-            type="button"
-            className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-(--control-radius) px-2 font-medium text-base text-foreground/80 tabular-nums outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-64 sm:text-sm aria-pressed:bg-accent/60 aria-pressed:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
+          <GlassButton
+            size="sm"
+            material="tinted"
+            icon={<Minimize2Icon aria-hidden="true" />}
+            iconPosition="start"
+            className={cn(
+              "h-7! gap-1.5 px-2.5! font-medium! text-base! transition-colors duration-300 sm:text-sm! [&_svg]:pointer-events-none [&_svg]:size-4!",
+              keepFullHistory
+                ? "bg-foreground/12 text-foreground/80"
+                : "bg-message-action text-message-action-foreground",
+            )}
             {...pointerFocusProps}
             aria-pressed={!keepFullHistory}
             aria-label={gt`Compact ${{ tokens: compactTokens }} tokens of history before sending`}
@@ -517,13 +565,15 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           </>
         }
       >
-        <Minimize2Icon aria-hidden="true" />
-        <span className="@max-[480px]/composer-surface:hidden">
-          {keepFullHistory
-            ? gt({ context: "keep full history instead of compacting" })`Keep`
-            : gt({ context: "verb, compact history before sending" })`Compact`}
-        </span>
-        <span className="text-muted-foreground">{compactTokens}</span>
+        <GlassSizedWord
+          className="@max-[480px]/composer-surface:hidden"
+          word={{
+            text: keepFullHistory
+              ? gt({ context: "keep full history instead of compacting" })`Keep`
+              : gt({ context: "verb, compact history before sending" })`Compact`,
+          }}
+        />
+        <span className="tabular-nums opacity-70">{compactTokens}</span>
       </SharedTooltipTrigger>
       {children}
       {submit}
