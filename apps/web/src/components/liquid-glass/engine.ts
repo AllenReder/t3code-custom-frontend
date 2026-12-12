@@ -1042,9 +1042,23 @@ vec3 bent(vec2 p, vec2 bend, float split, float lod) {
     backdrop(toUv(p + bend), lod).g,
     backdrop(toUv(p + bend * (1.0 - split)), lod).b);
 }
+// t3code: continuous corners, the kit's own iOS curve (glass-wave-renderer.ts): an n = 3.26
+// superellipse that starts 1.528665 radii from the corner. A corner too round to fit that blends
+// towards a circle, all the way once it would need 1.4 times the room, so a pill (r = m - 0.5 css px)
+// keeps round ends. Away from the corners this is the circular box.
 float roundRect(vec2 p, vec2 b, float r) {
-  vec2 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float m = min(b.x, b.y);
+  float a = min(r * 1.528665, m);
+  vec2 q = abs(p) - b + a;
+  if (a < 1e-4 || q.x <= 0.0 || q.y <= 0.0) return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - a;
+  float n = mix(3.26, 2.0, clamp((r * 1.528665 / m - 1.0) / 0.4, 0.0, 1.0));
+  vec2 u = q / a;
+  vec2 un = pow(u, vec2(n));
+  float s = un.x + un.y;
+  float norm = pow(s, 1.0 / n);
+  // The n-norm over the length of its gradient, (u / norm)^(n - 1). Deep inside, that estimate runs
+  // past the straight edges, which bound it.
+  return max((norm - 1.0) * a * s / (norm * length(un / u)), max(q.x, q.y) - a);
 }
 // The body: a rounded box with a radius of its own in each corner. (The four distances agree
 // where the quadrants meet: away from a corner, a rounded box does not depend on its radius.)

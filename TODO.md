@@ -53,6 +53,7 @@
   - S2 菜单和选择框：行高 32、字号 14，面板圆角 16，内边距 4，行圆角 12（`glassPopupSizes.ts`）。
   - S6 对话框：宽 448、圆角 34、按钮 40、按钮间距 10、页脚内缩 14；警告框宽 352；命令面板宽 640、行高 36（`index.css` 的 `:root`）。
   - S7 提示类：kit 形状、今天的高度。toast 圆角 22，tooltip 圆角 12，输入框、徽章是胶囊形，键帽圆角 6（`glassFeedbackSizes.ts`）。
+- **D18 玻璃圆角用 iOS 连续曲线（A）。** 用户 2026-12-12 决定。kit 主引擎原本画的是和 CSS 一样的圆弧，kit 只在波纹渲染器里有连续曲线；现在主引擎也用这条曲线，半径数值不变。CSS 画的表面先不改，记在 LG-10。
 
 ## 待定问题（由对应阶段的测量回答）
 
@@ -149,6 +150,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - `glass-popup.tsx` 的 `setTuning({tint, blur})`：弹层卡片的色调和磨砂来自 `glassTuning("popup")`，否则 kit 的 `CARD` 常量改不到（LG-4，D10）
   - `glass-popup.tsx` 的 `setByKey(boolean)`：幽灵宿主在弹层打开之后才挂载，kit 看不到是键盘还是指针打开的，由适配层从 `glassLastInput` 的记录传进去，键盘打开和关闭仍然是瞬间的（LG-4）
   - `glass-popup.tsx` 的 `release()`：除了 finish `data-glass-hold` 子元素的动画，也 finish 弹层自己的动画（`index.css` 的 `lg-hold`）。Base UI 只等弹层自己的动画，原先靠子元素的 `animationend` 转发，而浏览器要到下一次渲染帧才派发这个事件，页面没有别的重绘时弹层会多留 0.5 到 2 秒以上（LG-4c，commit `ca3602831a`）
+  - `engine.ts` 的着色器 `roundRect`：圆角从圆弧换成 kit 自己 `glass-wave-renderer.ts` 里的 iOS 连续曲线（n = 3.26 的超椭圆，从离角 1.528665 倍半径处开始弯），半径快到一半边长时渐变回圆，胶囊两端仍是正圆。角深处的距离用直边约束，kit 原版在那里偏大约 14%（D18）。微基准里每次在角内的计算多 7 皮秒左右，按每像素约 45 次计算估算，一个弹窗每帧多约 15 微秒
   - `glass-popup.tsx` 的 `from: 'side'`：morph 带出的方向跟着弹层所在的一侧，开在上方的 popover 从按钮里升起，不再先冲过头再落回（LG-4b）
   - `glass-popup.tsx`：用宿主自己的 document 和 window（快照、滚动位置、滚动和按键监听、合成按压的 `view`），线程弹出窗口里的弹层折射的是弹出窗口自己的内容（LG-4b）。`window.devicePixelRatio` 和 `onScroll` 里的 `instanceof Element` 仍按主窗口
   - `dom-snapshot.ts` 的 `walk`：`fixed`、`sticky` 且 z-index 为负的元素在原位画，不再推到最后画在上面。否则 z -10 的背景被画在主内容面板和文字上面，主内容上的透明玻璃折射的是光秃秃的背景（LG-3c，commit `713f7edd23`）。滚动时的重拍次数前后相同，3500 个元素整页快照约 17 到 18ms，前后相同
@@ -399,6 +401,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
   - 侧栏小部件：`components/sidebar/SidebarThreadRow.tsx:1176` 到 `1195` 的行状态，`components/sidebar/SidebarProviderUpdatePill.tsx:152`，`components/sidebar/SidebarUpdateCapsule.tsx:129`
   - `my-frontend.css` 里 `[data-chat-header]` 的按钮规则改成玻璃胶囊
 - [ ] 📐 S8 Composer 的圆角和内边距、发送按钮尺寸、悬浮胶囊高度、侧栏行高
+- [ ] CSS 画的表面换连续圆角（D18 留下的）：`dropdown-glass` 的 toast、tooltip、选择框、悬停卡片，菜单高亮行，网页版的右键菜单。用 CSS `corner-shape: superellipse(1.705)`，`border-radius` 放大到 1.528665 倍才和玻璃一样大。只有 Chromium 支持，Safari 退回圆弧。胶囊和正圆（`rounded-full`）不能加，否则会变方
 - [ ] 结果：没有遗留的旧外观。用 `rg "bg-popover|backdrop-blur|shadow-lg" apps/web/src/components` 复查，剩下的每一处都写明是属于内容层还是有意保留。
 - [ ] 验证
   - [ ] 单元：`vp run check:changed`
