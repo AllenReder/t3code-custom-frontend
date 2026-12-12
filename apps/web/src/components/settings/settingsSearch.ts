@@ -391,6 +391,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "wallpaper",
+    title: msg("Wallpaper"),
+    to: "/settings/appearance",
+    searchTerms: [msg("background image picture photo blur dim")],
+  },
+  {
     id: "glass-tempo",
     title: msg("Liquid glass animations"),
     to: "/settings/appearance",

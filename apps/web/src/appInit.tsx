@@ -34,6 +34,7 @@ import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
 import { isElectron } from "./env";
 import { startGlassTempo } from "./glassTempo";
+import { startWallpaper } from "./wallpaper";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
@@ -281,6 +282,7 @@ export function startAppServices(): AppRouter {
 
   startClientAppearance();
   startGlassTempo();
+  startWallpaper();
   startI18n();
   startDocumentTitle(router);
   startHostEnvironmentLookup();

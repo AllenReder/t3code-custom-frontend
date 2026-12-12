@@ -45,6 +45,7 @@ import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
+import { WallpaperSettingsRows } from "./WallpaperSettingsRows";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
   artwork: msg("Artwork"),
@@ -316,6 +317,8 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+
+        <WallpaperSettingsRows />
 
         <SettingsRow
           {...searchableSetting("chat-width")}
