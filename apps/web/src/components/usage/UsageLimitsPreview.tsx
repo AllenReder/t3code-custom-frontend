@@ -38,24 +38,24 @@ function PoolRow({
   // The tick marks where even spending would be by now, as the usage page draws it.
   const [barRef, paceMark] = usePaceMark(pool.paceRemainingPercent);
   return (
-    <div className="col-span-full grid grid-cols-subgrid items-baseline gap-y-1">
-      <span className="col-start-1 min-w-0 truncate text-xs text-muted-foreground">
+    <div className="col-span-full grid grid-cols-subgrid items-baseline gap-y-1.5">
+      <span className="col-start-1 min-w-0 truncate text-xs font-medium opacity-60">
         {pool.label}
       </span>
       {/* The reset sits beside the percentage, so a window takes two lines instead of three. */}
       {nextReset ? (
-        <span className="col-start-2 pl-2 text-right text-2xs tabular-nums text-muted-foreground">
+        <span className="col-start-2 pl-2 text-right text-2xs font-medium tabular-nums opacity-60">
           {formatDuration(nextReset.at - now, m)}
         </span>
       ) : null}
       {/* The bar reads as remaining usage, so the percentage needs no "left" after it. */}
-      <span className="col-start-3 pl-1.5 text-right text-xs font-medium tabular-nums text-foreground">
+      <span className="col-start-3 pl-1.5 text-right text-xs font-semibold tabular-nums">
         {pool.remainingPercent}%
       </span>
-      <div ref={barRef} className="relative col-span-full h-1.5 w-full">
+      <div ref={barRef} className="relative col-span-full h-1 w-full">
         {/* Clip both layers so the pace gap exposes even a translucent surface. */}
         <div className="absolute inset-0" style={paceMark?.gap}>
-          <div className="absolute inset-0 rounded-full bg-muted" />
+          <div className="absolute inset-0 rounded-full bg-current/15" />
           <div
             className="absolute inset-y-0 left-0 rounded-full"
             style={{ width: `${pool.remainingPercent}%`, backgroundColor: color }}
@@ -64,7 +64,7 @@ function PoolRow({
         {paceMark ? (
           <span
             aria-hidden
-            className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+            className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-current"
             style={paceMark.tick}
           />
         ) : null}
@@ -98,7 +98,7 @@ function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: nu
   const color = barColor(pool.driver);
   return (
     <section className="col-span-full grid grid-cols-subgrid gap-y-2">
-      <h3 className="col-span-full flex items-center gap-1.5 text-xs font-medium text-foreground">
+      <h3 className="col-span-full flex items-center gap-1.5 text-sm font-semibold">
         <ProviderInstanceIcon
           driverKind={pool.driver}
           displayName={label}
@@ -108,7 +108,7 @@ function PoolPreview({ pool, now }: { readonly pool: LimitPool; readonly now: nu
         />
         {label}
       </h3>
-      <div className="col-span-full grid grid-cols-subgrid gap-y-1.5">
+      <div className="col-span-full grid grid-cols-subgrid gap-y-2.5">
         {windows.map((window) => (
           <PoolRow key={`${window.kind}:${window.id}`} pool={window} color={color} now={now} />
         ))}
@@ -153,13 +153,13 @@ export function UsageLimitsPreview() {
 
   return (
     // Every row shares these columns (label, reset, percentage) through subgrids, so percentages line up.
-    <div className="grid w-72 max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)_auto_auto] gap-y-3 p-3">
+    <div className="grid w-72 max-w-[calc(100vw-2rem)] grid-cols-[minmax(0,1fr)_auto_auto] gap-y-4 p-4">
       <div className="col-span-full flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-foreground">
+        <span className="text-2xs font-semibold tracking-wide uppercase opacity-60">
           <T>Usage</T>
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="text-2xs text-muted-foreground">
+          <span className="text-2xs font-medium opacity-60">
             <T>All providers</T>
           </span>
           <SharedTooltipTrigger
@@ -179,7 +179,7 @@ export function UsageLimitsPreview() {
         </span>
       </div>
       {pools.length === 0 ? (
-        <p className="col-span-full text-xs text-muted-foreground">
+        <p className="col-span-full text-xs opacity-60">
           <T>No provider reports subscription limits.</T>
         </p>
       ) : (
