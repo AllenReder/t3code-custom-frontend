@@ -75,7 +75,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { Skeleton } from "../ui/skeleton";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { GlassTabs } from "../liquid-glass/glass-tabs";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
   WorkspaceBreadcrumb,
@@ -430,37 +430,29 @@ export function UsagePage() {
         {/* Limits are always current, so they have no period. The period sits before the metric
             tabs so dropping it never moves them. */}
         {showingLimits ? null : (
-          <ToggleGroup
+          <GlassTabs
             aria-label={gt`Usage period`}
-            variant="segmented"
-            value={[String(windowDays)]}
-            onValueChange={(next) => {
-              const value = next[0];
-              if (value) selectWindow(Number(value));
-            }}
-          >
-            {WINDOW_OPTIONS.map((option) => (
-              <Toggle key={option.days} value={String(option.days)} title={shortcutTitle(option)}>
-                {m(option.label)}
-              </Toggle>
-            ))}
-          </ToggleGroup>
+            size="sm"
+            value={String(windowDays)}
+            onValueChange={(value) => selectWindow(Number(value))}
+            options={WINDOW_OPTIONS.map((option) => ({
+              value: String(option.days),
+              label: m(option.label),
+              title: shortcutTitle(option),
+            }))}
+          />
         )}
-        <ToggleGroup
+        <GlassTabs
           aria-label={gt`Usage metric`}
-          variant="segmented"
-          value={[metric]}
-          onValueChange={(next) => {
-            const value = next[0];
-            if (isUsageMetric(value)) selectMetric(value);
-          }}
-        >
-          {METRIC_OPTIONS.map((option) => (
-            <Toggle key={option.value} value={option.value} title={shortcutTitle(option)}>
-              {m(option.label)}
-            </Toggle>
-          ))}
-        </ToggleGroup>
+          size="sm"
+          value={metric}
+          onValueChange={selectMetric}
+          options={METRIC_OPTIONS.map((option) => ({
+            value: option.value,
+            label: m(option.label),
+            title: shortcutTitle(option),
+          }))}
+        />
         <Button
           onClick={refreshWindow}
           aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
@@ -918,26 +910,16 @@ function UsageOverview({
           <h2 className="text-sm font-medium text-foreground">
             <T>Breakdown</T>
           </h2>
-          <ToggleGroup
+          <GlassTabs
             aria-label={gt`Usage breakdown`}
-            variant="segmented"
-            value={[breakdown]}
-            onValueChange={(next) => {
-              const value = next[0];
-              if (value === "model" || value === "time") setBreakdown(value);
-            }}
-          >
-            {(
-              [
-                { value: "model", label: gt`Model` },
-                { value: "time", label: shownHourly ? gt`Hour` : gt`Day` },
-              ] as const
-            ).map((option) => (
-              <Toggle key={option.value} value={option.value}>
-                {option.label}
-              </Toggle>
-            ))}
-          </ToggleGroup>
+            size="sm"
+            value={breakdown}
+            onValueChange={setBreakdown}
+            options={[
+              { value: "model", label: gt`Model` },
+              { value: "time", label: shownHourly ? gt`Hour` : gt`Day` },
+            ]}
+          />
         </div>
 
         {breakdown === "model" ? (
