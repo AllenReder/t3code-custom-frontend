@@ -13,13 +13,13 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
-import { type Edges, edgesAt, FRAME_MS, trajectory } from "~/lib/edgeSpring";
 import { cn } from "~/lib/utils";
 import {
   Menu,
@@ -40,6 +40,7 @@ import {
   useTraitsSelection,
 } from "./TraitsPicker";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { GlassLens } from "../liquid-glass/glass-lens";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 type BooleanDescriptor = Extract<ProviderOptionDescriptor, { type: "boolean" }>;
@@ -166,7 +167,12 @@ export function describeComposerEffort(
         )}
       >
         {word || glyph ? (
-          <span data-effort-mark className="relative flex min-w-0 items-center">
+          <span
+            data-effort-mark
+            // Its colour tints the rim of a liquid glass trigger.
+            data-glass-tint=""
+            className="relative flex min-w-0 items-center"
+          >
             {word ? (
               <span
                 data-composer-control-label
@@ -308,9 +314,8 @@ function LevelBars(props: { filled: number; tone: string | null; spectrum: boole
 }
 
 /**
- * The model's reasoning levels as a segmented track with a pill that slides between them. The pill
- * follows a drag and snaps to the nearest level on release; a click jumps to a level. Left and Right
- * step, Home and End jump to the ends, and a typed letter finds a level by its name.
+ * The model's reasoning levels as a radio group whose selection is a liquid glass lens. Left and
+ * Right step, Home and End jump to the ends, and a typed letter finds a level by its name.
  */
 function EffortSlider(props: {
   label: string;
@@ -323,26 +328,19 @@ function EffortSlider(props: {
 }) {
   const messages = useMessages();
   const { label, choices, value, locked } = props;
-  // An "Ultrathink:" prefix selects a level the slider does not offer.
+  // An "Ultrathink:" prefix selects a level the track does not offer.
   const index = choices.findIndex((choice) => choice.id === value);
-  const current = choices[index];
+  const valueId = useId();
+  // With no level checked, the group itself says what the value is.
+  const unlistedValue = index < 0 ? props.fallbackLabel : null;
   const count = choices.length;
   const last = count - 1;
-  // A drag moves the pill continuously; the level changes when it is released.
-  const [dragPosition, setDragPosition] = useState<number | null>(null);
-  const pointerStart = useRef<number | null>(null);
-  const releasedAt = useRef<number | null>(null);
-  const shown = dragPosition !== null ? Math.round(dragPosition) : index;
   const startsAtOff = OFF_LEVEL_IDS.has(choices[0]?.id ?? "");
   const withBars = count <= MAX_LEVELS_WITH_BARS;
+  const trackRef = useRef<HTMLDivElement>(null);
   const pick = (next: number) => {
     const choice = choices[Math.min(last, Math.max(0, next))];
     if (choice && choice.id !== value) props.onPick(choice.id);
-  };
-  const positionAt = (element: HTMLElement, clientX: number) => {
-    const track = element.getBoundingClientRect();
-    const cell = (track.width - 4) / count;
-    return cell > 0 ? Math.min(last, Math.max(0, (clientX - track.left - 2) / cell - 0.5)) : 0;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (locked || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing)
@@ -363,68 +361,10 @@ function EffortSlider(props: {
     event.preventDefault();
     event.stopPropagation();
     pick(next);
+    // Focus follows the selection, as in any radio group.
+    trackRef.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
-  const endDrag = () => {
-    pointerStart.current = null;
-    if (dragPosition === null) return;
-    releasedAt.current = dragPosition;
-    pick(Math.round(dragPosition));
-    setDragPosition(null);
-  };
-  const valueLabel = current?.label ?? props.fallbackLabel ?? "";
-  const pillPosition = dragPosition ?? index;
-  const pillRef = useRef<HTMLSpanElement>(null);
-  // Where the pill rests, in cells, and the glide carrying it there.
-  const pillGlide = useRef<{
-    index: number;
-    count: number;
-    motion: { animation: Animation; frames: Edges[] } | null;
-  } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Springs the pill's two edges on the compositor when the level changes; render only sets where it rests.
-  useLayoutEffect(() => {
-    const pill = pillRef.current;
-    const placed = pillGlide.current;
-    const running = placed?.motion?.animation.playState === "running" ? placed.motion : null;
-    if (!pill || dragPosition !== null || index < 0) {
-      placed?.motion?.animation.cancel();
-      pillGlide.current = null;
-      return;
-    }
-    const released = releasedAt.current;
-    releasedAt.current = null;
-    // Positions are in cells: translateX percentages are of the pill, which is one cell wide.
-    let from: Edges | null = null;
-    if (released !== null) {
-      from = { start: released, end: released + 1, startVelocity: 0, endVelocity: 0 };
-    } else if (running && placed?.count === count) {
-      from = edgesAt(running.frames, Number(running.animation.currentTime ?? 0));
-    } else if (placed) {
-      const scale = count / placed.count;
-      from = {
-        start: placed.index * scale,
-        end: (placed.index + 1) * scale,
-        startVelocity: 0,
-        endVelocity: 0,
-      };
-    }
-    placed?.motion?.animation.cancel();
-    const next: NonNullable<typeof pillGlide.current> = { index, count, motion: null };
-    pillGlide.current = next;
-    const still = pill.ownerDocument.defaultView?.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (!from || still || (from.start === index && from.end === index + 1)) return;
-    const frames = trajectory(from, index, index + 1, 0.002);
-    const animation = pill.animate(
-      frames.map((frame) => ({
-        transform: `translateX(${frame.start * 100}%) scaleX(${Math.max(0.01, frame.end - frame.start)})`,
-      })),
-      { duration: (frames.length - 1) * FRAME_MS, easing: "linear" },
-    );
-    next.motion = { animation, frames };
-  }, [index, count, dragPosition, pillRef, pillGlide, releasedAt]);
   const levelsKey = choices.map((choice) => choice.id).join(" ");
-  const trackRef = useRef<HTMLDivElement>(null);
   const lastLayout = useRef<{ key: string; centers: Map<string, number> } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A model pick re-lays the track's cells in one frame; this measures them before paint and animates kept levels from where they stood.
   useLayoutEffect(() => {
@@ -468,84 +408,82 @@ function EffortSlider(props: {
         </div>
       ) : null}
       {last > 0 ? (
+        // The kit's tabs: a liquid glass lens slides between the levels, and can be dragged.
         <div
           ref={trackRef}
-          role="slider"
-          tabIndex={locked ? -1 : 0}
+          role="radiogroup"
           aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={last}
-          aria-valuenow={Math.max(0, index)}
-          aria-valuetext={valueLabel}
           aria-disabled={locked || undefined}
+          aria-describedby={unlistedValue ? valueId : undefined}
+          // Locked, no level takes focus: the group does, after a model pick and on the shortcut.
+          tabIndex={locked ? -1 : undefined}
           data-effort-row
-          // Focus lands here after a model pick and on the effort shortcut.
-          data-effort-level={locked ? undefined : valueLabel}
-          data-dragging={dragPosition !== null || undefined}
+          data-glass-host=""
           className={cn(
-            "group/slider relative grid h-8.5 touch-none rounded-full bg-foreground/[0.06] p-0.5 outline-none select-none",
-            locked
-              ? "cursor-not-allowed opacity-64"
-              : "cursor-pointer data-dragging:cursor-grabbing",
+            "relative isolate grid h-8.5 touch-none rounded-full bg-foreground/[0.06] p-0.5 outline-none select-none",
+            locked && "cursor-not-allowed opacity-64",
           )}
           style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
           onKeyDown={onKeyDown}
-          onPointerDown={(event) => {
-            if (locked || event.button !== 0) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            pointerStart.current = event.clientX;
-            pick(Math.round(positionAt(event.currentTarget, event.clientX)));
-          }}
-          onPointerMove={(event) => {
-            const start = pointerStart.current;
-            if (start === null) return;
-            // A click that wobbles a pixel or two should not count as a drag.
-            if (dragPosition === null && Math.abs(event.clientX - start) < 3) return;
-            setDragPosition(positionAt(event.currentTarget, event.clientX));
-          }}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
         >
-          {index >= 0 || dragPosition !== null ? (
-            <span
-              ref={pillRef}
-              aria-hidden="true"
-              className="absolute top-0.5 bottom-0.5 left-0.5 origin-left rounded-full bg-background shadow-sm/5 ring-1 ring-black/5 group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-ring group-focus-visible/slider:ring-inset dark:bg-foreground/15 dark:ring-white/10"
-              style={{
-                width: `calc((100% - 4px) / ${count})`,
-                transform: `translateX(${pillPosition * 100}%)`,
-              }}
-            />
+          <GlassLens value={index >= 0 ? choices[index]!.id : null} disabled={locked} />
+          {unlistedValue ? (
+            <span id={valueId} className="sr-only">
+              {unlistedValue}
+            </span>
           ) : null}
           {choices.map((choice, stop) => {
-            const selected = stop === shown;
+            const selected = stop === index;
             const ultra = choice.id === "ultra";
             return (
-              <span
+              <button
                 key={choice.id}
-                aria-hidden="true"
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={choice.label}
+                // One tab stop: the selected level, or the first when none is.
+                tabIndex={selected || (index < 0 && stop === 0) ? 0 : -1}
+                disabled={locked}
+                // Focus lands here after a model pick and on the effort shortcut.
+                data-effort-level={choice.label}
                 data-level-id={choice.id}
                 className={cn(
-                  "relative flex min-w-0 items-center justify-center gap-0.75 px-0.5 text-xs transition-colors",
-                  selected ? "font-semibold text-foreground" : "text-muted-foreground",
+                  "relative flex min-w-0 cursor-pointer items-center justify-center gap-0.75 rounded-full px-0.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed [[data-glass-moving]_&]:transition-none",
+                  selected
+                    ? "font-semibold text-foreground [[data-glass-traveling]_&]:text-muted-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
+                onClick={() => pick(stop)}
               >
-                {withBars ? (
-                  <LevelBars
-                    filled={Math.min(LEVEL_BARS, startsAtOff ? stop : stop + 1)}
-                    tone={selected && !ultra ? (EFFORT_TONES[choice.id] ?? null) : null}
-                    spectrum={selected && ultra}
+                {selected ? (
+                  <span
+                    aria-hidden="true"
+                    data-glass-highlight=""
+                    className="absolute inset-0 rounded-full bg-glass-highlight shadow-sm/5 ring-1 ring-black/5 dark:ring-white/10 [[data-glass-moving]_&]:opacity-0"
                   />
                 ) : null}
                 <span
-                  className={cn(
-                    "truncate",
-                    selected && ultra && "effort-spectrum bg-clip-text text-transparent",
-                  )}
+                  aria-hidden="true"
+                  className="relative z-20 flex min-w-0 items-center gap-0.75"
                 >
-                  {SHORT_LEVEL_LABELS[choice.id] ?? choice.label}
+                  {withBars ? (
+                    <LevelBars
+                      filled={Math.min(LEVEL_BARS, startsAtOff ? stop : stop + 1)}
+                      tone={selected && !ultra ? (EFFORT_TONES[choice.id] ?? null) : null}
+                      spectrum={selected && ultra}
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "truncate",
+                      selected && ultra && "effort-spectrum bg-clip-text text-transparent",
+                    )}
+                  >
+                    {SHORT_LEVEL_LABELS[choice.id] ?? choice.label}
+                  </span>
                 </span>
-              </span>
+              </button>
             );
           })}
         </div>

@@ -290,6 +290,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-diff-deletion: var(--diff-deletion);
   --color-diff-addition-foreground: var(--diff-addition-foreground);
   --color-diff-deletion-foreground: var(--diff-deletion-foreground);
+  --color-glass-highlight: var(--glass-highlight);
   --color-info-foreground: var(--info-foreground);
   --color-info: var(--info);
   --color-guest: var(--guest);
@@ -2546,6 +2547,8 @@ code {
 }
 
 :root {
+  /* A liquid glass lens rests on this; opaque, as the lens drops a colour's alpha. */
+  --glass-highlight: light-dark(var(--color-white), var(--color-neutral-700));
   --diff-addition: var(--success);
   --diff-deletion: var(--destructive);
   --diff-addition-foreground: light-dark(var(--color-emerald-700), var(--color-emerald-400));

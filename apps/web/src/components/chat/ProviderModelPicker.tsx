@@ -137,6 +137,8 @@ function morphInto(
       zIndex: "2147483647",
     });
     clone.setAttribute("aria-hidden", "true");
+    // Glass under its flight (the list's search field) would keep it in its picture of the page.
+    clone.setAttribute("data-glass-skip", "");
     frame.ownerDocument.body.append(clone);
   }
   const slides: Animation[] = [];
@@ -269,7 +271,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const [showModels, setShowModels] = useState(false);
   const compact = docked && effortFirst && !showModels;
   // Docked in the composer, the trigger is liquid glass that becomes the popup over it.
-  const glass = useGlassPopup({ opening: "morph", live: true });
+  const glass = useGlassPopup({ opening: "morph", live: true, clear: true });
   const glassAnchorRef = useRef<HTMLSpanElement>(null);
   const popupAlign = props.popupAlign ?? "start";
   const modelRowRef = useRef<HTMLButtonElement>(null);
@@ -626,7 +628,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           </span>
         ) : activeEntry && props.triggerLabel === undefined ? (
           // Narrow compacted composers hide the provider icon before truncating the name.
-          <span data-chat-provider-model-picker-icon className="contents">
+          <span data-chat-provider-model-picker-icon data-glass-tint="" className="contents">
             <ProviderInstanceIcon
               driverKind={activeEntry.driverKind}
               displayName={activeEntry.displayName}

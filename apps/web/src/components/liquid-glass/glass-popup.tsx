@@ -76,6 +76,11 @@ const TINT = 0.6
  * as vivid, and a bend that stays close to the edge.
  */
 const CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0] as Rgb, blur: 10.25, frostMix: 0.89, frostEdge: 1.15, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
+/**
+ * (t3code) A clear surface (`useGlassPopup({ clear: true })`): barely frosted, bent from its edge
+ * as deep as a button is, and keeping the button's rim light, so what lies under it shows bent.
+ */
+const CLEAR_CARD = { ...CARD, blur: 2, bendCurve: 1.6, bendDepth: 1 }
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
 /** The surface has no light of its own: this 0.3 px line draws its edge (black at 8% on light glass, white at 79% on dark), a soft CSS shadow lifts it. */
@@ -232,7 +237,9 @@ type Page = {
 const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: null, key: '', at: 0, stale: true, fill: '', size: '', left: 0, top: 0, sx: 0, sy: 0, pinned: [], rigid: false, scrolled: false, timer: 0 })
 
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
-function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom, live = false) {
+function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom, live = false, clear = false) {
+  // The surface's glass: Card's, or a clear one (see CLEAR_CARD).
+  const CARD_ = clear ? CLEAR_CARD : CARD
   /** Its own tempo (the `tempo` prop), if it has one; else the page's (see GlassTempo in engine.ts). */
   let tempo: GlassTempo | undefined
   const quick = () => tempoOf(tempo) === 'quick'
@@ -343,7 +350,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** How much of the tint covers the control: Button's, or all of it on a control painted in its own colour. */
   let cover = TINT
   /** And how much covers the surface: the card's, or nearly all of it under a painted control, so the list keeps its colour. */
-  let cardCover = CARD.tint
+  let cardCover = CARD_.tint
   /** The surface's own tint colour: Card's, or the control's on a control painted in its own colour. */
   let cardTint: Rgb = [1, 1, 1]
   /** The glass reads as light (dark text on it, a black hairline) or dark. */
@@ -524,6 +531,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       if (morphs && MORPH.closeSoft <= 0.5 && glow.x < SETTLE_GLOW) light(undefined, undefined, SETTLE_GLOW - Math.max(glow.x, 0), false, false)
       // A label that comes back letter by letter (GlassPopupText) does so at that moment, at once.
       if (morphs) setLabel('in')
+      // (t3code) The control's picture was taken with its label hidden under the surface: once the
+      // label is back in full, a control with tinting parts takes it again.
+      if (morphs && retint) {
+        clearTimeout(retintTimer)
+        retintTimer = window.setTimeout(() => retint?.(), (LETTER.duration + 0.15) * 1000)
+      }
     }
     if (!shut) setLabel('')
     wasShut = shut
@@ -548,13 +561,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The surface's glass, whichever way it comes out: Card's tint, frost, colour and bend, and the hairline at its edge. */
   const surfaceGlass = () => ({
     frost: cardCover,
-    blur: CARD.blur,
-    bendCurve: CARD.bendCurve,
-    bendDepth: CARD.bendDepth,
+    blur: CARD_.blur,
+    bendCurve: CARD_.bendCurve,
+    bendDepth: CARD_.bendDepth,
     borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
     borderWidth: LINE.width,
     color: cardTint,
-    saturation: CARD.saturation,
+    saturation: CARD_.saturation,
     borderShade: lightTone ? 0 : 1,
   })
 
@@ -867,7 +880,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
 
   /** `card`: 0 draws the control's glass (the surface melted into it wears its own), 1 the surface alone. */
-  const lensFor = (box: Box, s: NonNullable<ReturnType<typeof shape>>, page: Page, repaint: () => void, card = 0): Omit<GlassLens, 'left' | 'top'> => {
+  /** (t3code) Where the control's tinting parts are drawn before they are blurred onto its picture. */
+  let tintCanvas: HTMLCanvasElement | null = null
+  /** (t3code) Takes the control's picture again, for its tinting parts (set while the control is mounted). */
+  let retint: (() => void) | null = null
+  let retintTimer = 0
+  const lensFor = (box: Box, s: NonNullable<ReturnType<typeof shape>>, page: Page, repaint: () => void, card = 0, own = false): Omit<GlassLens, 'left' | 'top'> => {
     // A swollen control's bevel and shadow swell with it, on both canvases alike.
     const unit = (s.a.height * s.sc) / DESIGN_HEIGHT
     return {
@@ -886,9 +904,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       shadow: 0.12 * lerp(0.55, 1, s.t),
       shadowSoftness: 34 * lerp(0.6, 1, s.t),
       shadowOffset: 22 * lerp(0.5, 1, s.t),
-      strength: 1 - card,
+      // (A clear surface keeps the rim light and reflections a button has.)
+      strength: clear ? 1 : 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: lerp(1.6, CARD.bendCurve, card), bendDepth: lerp(1, CARD.bendDepth, card), saturation: lerp(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      tune: { bendCurve: lerp(1.6, CARD_.bendCurve, card), bendDepth: lerp(1, CARD_.bendDepth, card), saturation: lerp(1, CARD_.saturation, card), frostEdge: CARD_.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
       border: card > 0 ? (lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
       borderAlpha: card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
@@ -974,6 +993,39 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             })
             page.pinned = found.pinned
             page.rigid = !found.loose && !found.touched
+            // (t3code) On the control's own picture (`own`), the parts of its label marked
+            // `data-glass-tint` lie under its glass too, so its rim bends their colours. Drawn apart,
+            // then blurred past reading: the rim takes a glow and no ghost of a shape.
+            const tinted = own && host ? host.querySelectorAll<HTMLElement>('[data-glass-tint]') : []
+            if (tinted.length && page.ctx) {
+              tintCanvas ??= document.createElement('canvas')
+              const apart = tintCanvas
+              if (apart.width !== target.width || apart.height !== target.height) {
+                apart.width = target.width
+                apart.height = target.height
+              }
+              const ac = apart.getContext('2d')
+              if (ac) {
+                ac.setTransform(1, 0, 0, 1, 0, 0)
+                ac.clearRect(0, 0, apart.width, apart.height)
+                ac.setTransform(back.getTransform())
+                for (const el of tinted) {
+                  drawDom(ac, el, {
+                    origin: { left: box.L, top: box.T },
+                    region,
+                    onStale: () => {
+                      page.stale = true
+                      repaint()
+                    },
+                  })
+                }
+                page.ctx.save()
+                page.ctx.setTransform(1, 0, 0, 1, 0, 0)
+                page.ctx.filter = 'blur(14px) saturate(2.5)'
+                page.ctx.drawImage(apart, 0, 0)
+                page.ctx.restore()
+              }
+            }
           }
           back.save()
           back.setTransform(1, 0, 0, 1, 0, 0)
@@ -989,8 +1041,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         blurCenter: 0.35,
         blurEdge: 2.2,
         frost: lerp(cover, cardCover, card),
-        blur: CARD.blur * card,
-        blurMix: CARD.frostMix,
+        blur: CARD_.blur * card,
+        blurMix: CARD_.frostMix,
       },
       screenX: s.body.cx,
       screenY: s.body.cy,
@@ -1033,8 +1085,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     tint = light ? [1, 1, 1] : [0, 0, 0]
     // (t3code: GLASS_TINT, the app's one tint, in place of Button's and Card's; a painted control below keeps its own.)
     cover = GLASS_TINT.value ?? TINT
-    cardCover = GLASS_TINT.value ?? (light ? CARD.tint : CARD.darkTint)
-    cardTint = light ? [1, 1, 1] : CARD.dark
+    cardCover = GLASS_TINT.value ?? (light ? CARD_.tint : CARD_.darkTint)
+    cardTint = light ? [1, 1, 1] : CARD_.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted
       // GlassButtonGroup is): the glass takes that colour whole, and the surface follows it.
@@ -1343,7 +1395,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             : '',
         )
         return {
-          ...lensFor(box, s, page, dirty, s.grow ? s.card : 0),
+          ...lensFor(box, s, page, dirty, s.grow ? s.card : 0, true),
           // What the control's rim mirrors while it is clear glass: the page around it. (Painted in its own fill it mirrors nothing, and neither does the surface: it is unlit.)
           reflection: mirrorOf(box, a.height),
           blob: s.parted ? undefined : s.blob,
@@ -1464,6 +1516,20 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     io.observe(el)
     const ro = new ResizeObserver(dirty)
     ro.observe(el)
+    // (t3code) A tinting part that changes colour without changing size (an effort glyph's fill)
+    // is in the control's own picture: that picture is taken again.
+    const inTint = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('[data-glass-tint]')
+    const tints = new MutationObserver((records) => {
+      if (!records.some((r) => inTint(r.target) || [...r.addedNodes].some((n) => n instanceof Element && (n.matches('[data-glass-tint]') || n.querySelector('[data-glass-tint]'))))) return
+      page.stale = true
+      dirty()
+    })
+    tints.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] })
+    retint = () => {
+      if (!el.querySelector('[data-glass-tint]')) return
+      page.stale = true
+      dirty()
+    }
     // A scroll changes what lies behind, never the glass: colours and sizes are not read again.
     // (When it is the page that scrolls, the glass and what is behind it go by together.)
     const onScroll = (ev: Event) => {
@@ -1494,6 +1560,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
       ro.disconnect()
+      tints.disconnect()
+      retint = null
+      clearTimeout(retintTimer)
       removeEventListener('scroll', onScroll, { capture: true })
       for (const p of pages) clearTimeout(p.timer)
       delete el.dataset.glassReady
@@ -1763,8 +1832,8 @@ export function GlassPopupText({ children, delay = 0, className }: { children: s
 export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
 
 /** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
-export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, live = false }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; live?: boolean } = {}): GlassPopup {
-  const popup = useMemo(() => createMorph(matchWidth, opening, from, live), [matchWidth, opening, from, live])
+export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, live = false, clear = false }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; live?: boolean; clear?: boolean } = {}): GlassPopup {
+  const popup = useMemo(() => createMorph(matchWidth, opening, from, live, clear), [matchWidth, opening, from, live, clear])
   // (Read on every frame: a change takes effect at once, with nothing made again.)
   popup.setTempo(tempo)
   return popup
