@@ -153,6 +153,8 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
   /** Pins an Add provider action under the scrolling provider list. */
   onAddProvider?: () => void;
+  /** Part of the popup's one glass surface: no fill or divider of its own. */
+  onGlass?: boolean;
 }) {
   const m = useMessages();
   const showFavorites = props.showFavorites ?? true;
@@ -160,7 +162,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
 
   return (
     <Toolbar.Root
-      className="flex w-11 shrink-0 flex-col overflow-hidden bg-muted/30"
+      className={cn("flex w-11 shrink-0 flex-col overflow-hidden", !props.onGlass && "bg-muted/30")}
       data-model-picker-sidebar="true"
       aria-label={m(msg("Providers"))}
       orientation="vertical"
@@ -209,7 +211,9 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   </TooltipPopup>
                 </Tooltip>
               </div>
-              <div className="border-b border-border/70" aria-hidden="true" />
+              {props.onGlass ? null : (
+                <div className="border-b border-border/70" aria-hidden="true" />
+              )}
             </>
           ) : null}
 

@@ -111,8 +111,28 @@ function ComboboxInput({
   );
 }
 
-function ComboboxSearchInput(props: React.ComponentProps<typeof ComboboxInput>) {
+function ComboboxSearchInput({
+  well = false,
+  ...props
+}: React.ComponentProps<typeof ComboboxInput> & {
+  /** On glass: a flat well instead of a glass pill, for a surface kept to one piece. */
+  well?: boolean;
+}) {
   const glass = React.use(GlassPopupContext);
+  if (glass && well) {
+    return (
+      <label className="mx-1.5 mt-1.5 mb-1 flex h-9 min-w-0 shrink-0 cursor-text items-center gap-2 rounded-full bg-foreground/[0.06] px-3">
+        <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/70" />
+        <ComboboxInput
+          {...props}
+          className="flex w-full min-w-0 [&_input]:h-9 [&_input]:font-sans"
+          showTrigger={false}
+          size="sm"
+          unstyled
+        />
+      </label>
+    );
+  }
   if (glass) {
     const { size: _size, ...rest } = props;
     return (
