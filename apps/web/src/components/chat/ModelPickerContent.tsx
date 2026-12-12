@@ -19,6 +19,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   memo,
+  use,
   useState,
   useEffect,
   useEffectEvent,
@@ -31,6 +32,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { GlideThumb } from "../GlideThumb";
 import { ModelListRow } from "./ModelListRow";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
+import { GlassPopupContext } from "../liquid-glass/glass-popup";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
 import {
@@ -282,6 +284,7 @@ function ModelPickerList({
   extraData,
   renderItem,
   glideKey,
+  onGlass,
 }: {
   listRef: RefObject<LegendListRef | null>;
   itemKeys: ReadonlyArray<string>;
@@ -289,6 +292,7 @@ function ModelPickerList({
   renderItem: (props: { item: string; index: number }) => ReactNode;
   /** The selected model's key when one row is selected; a raised thumb marks it. */
   glideKey: string | null | undefined;
+  onGlass: boolean;
 }) {
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
@@ -327,7 +331,11 @@ function ModelPickerList({
                 <GlideThumb
                   chosenKey={glideKey}
                   observeStyle
-                  className="rounded-sm bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
+                  className={
+                    onGlass
+                      ? "rounded-2xl bg-foreground/[0.08]"
+                      : "rounded-sm bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
+                  }
                 />
               </div>
             )
@@ -662,6 +670,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   );
   const isLocked = lockedProvider !== null;
   const isSearching = searchQuery.trim().length > 0;
+  // On a glass popup the rail, search and list share the card's one surface.
+  const onGlass = use(GlassPopupContext) !== null;
   // Fit the tallest tab so switching tabs never resizes the popup and moves the rail under the cursor.
   const tallestTabUnits = (() => {
     const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
@@ -1008,6 +1018,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             onFocusSearch={focusSearchInput}
             instanceEntries={sidebarInstanceEntries}
             showFavorites
+            onGlass={onGlass}
             {...(props.onAddProvider ? { onAddProvider: props.onAddProvider } : {})}
             {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
             {...(lockedDisabledInstanceIds
@@ -1068,11 +1079,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         >
           <div
             className={cn(
-              "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
-              showSidebar && "border-l border-border/70",
+              "flex min-h-0 flex-1 flex-col overflow-hidden",
+              !onGlass && "bg-muted/40",
+              showSidebar && !onGlass && "border-l border-border/70",
             )}
           >
             <ComboboxSearchInput
+              well
               ref={searchInputRef}
               placeholder={gt`Search models...`}
               value={searchQuery}
@@ -1166,6 +1179,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
             <ModelPickerList
               listRef={modelListRef}
+              onGlass={onGlass}
               glideKey={selectedModelKeys === undefined ? activeModelKey : undefined}
               itemKeys={filteredItemKeys}
               extraData={modelListExtraData}

@@ -802,7 +802,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 )}
                 <div
                   data-model-picker-effort
-                  className={cn("shrink-0 empty:hidden", !compact && "border-t border-border/70")}
+                  className="shrink-0 empty:hidden"
                   onKeyDown={(event) => {
                     if (event.key !== "ArrowUp" || event.altKey || event.ctrlKey || event.metaKey)
                       return;
