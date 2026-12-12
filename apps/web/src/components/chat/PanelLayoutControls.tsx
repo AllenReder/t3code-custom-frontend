@@ -249,6 +249,8 @@ export function ThreadPanelHeaderControl({
   const ref = useRef<HTMLDivElement | null>(null);
   // Where a slide that was cut short had got to (its viewport left): the next one sets off from there.
   const cutAt = useRef<number | null>(null);
+  // How far its glass had melted when that slide was cut short: it comes back from there.
+  const cutGlass = useRef<number | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- slides the toggle between its place in the titlebar group and this header before the commit paints, timed by the panel's own transition; cancelled on change or unmount.
   useLayoutEffect(() => {
     const host = ref.current;
@@ -261,7 +263,10 @@ export function ThreadPanelHeaderControl({
     const toSlot = slot.getBoundingClientRect().right - toggle.getBoundingClientRect().right;
     const easing = getComputedStyle(panel).transitionTimingFunction;
     const from = cutAt.current === null ? null : cutAt.current - host.getBoundingClientRect().left;
+    const glassFrom = cutGlass.current;
     cutAt.current = null;
+    cutGlass.current = null;
+    const glass = host.querySelector("[data-glass-host] > canvas") ?? host;
     const keepCut = (animation: Animation) => {
       if (animation.playState === "running") cutAt.current = host.getBoundingClientRect().left;
     };
@@ -271,10 +276,15 @@ export function ThreadPanelHeaderControl({
         [{ transform: `translateX(${from ?? toSlot}px)` }, { transform: "none" }],
         { ...timing, easing },
       );
+      const unmelt =
+        glassFrom === null || glassFrom >= 1
+          ? null
+          : glass.animate([{ opacity: glassFrom }, { opacity: 1 }], { ...timing, easing });
       followGlass(host);
       return () => {
         keepCut(animation);
         animation.cancel();
+        unmelt?.cancel();
       };
     }
     // Returning, it lets go of the header and lands early: the panel unmounts as its transition
@@ -297,13 +307,15 @@ export function ThreadPanelHeaderControl({
       },
     );
     // Only its glass melts into the group's: the icon lands on the group's own, which takes over unseen.
-    const melt = (host.querySelector("[data-glass-host] > canvas") ?? host).animate(
-      [{ opacity: 1 }, { opacity: 0 }],
-      { delay: (timing.delay ?? 0) + duration / 2, duration: duration / 2, fill: "forwards" },
-    );
+    const melt = glass.animate([{ opacity: 1 }, { opacity: 0 }], {
+      delay: (timing.delay ?? 0) + duration / 2,
+      duration: duration / 2,
+      fill: "forwards",
+    });
     followGlass(host);
     return () => {
       keepCut(slide);
+      if (melt.playState === "running") cutGlass.current = Number(getComputedStyle(glass).opacity);
       slide.cancel();
       melt.cancel();
       for (const property of ["position", "left", "top", "right"])
