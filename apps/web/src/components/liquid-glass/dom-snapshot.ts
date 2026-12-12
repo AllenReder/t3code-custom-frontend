@@ -493,6 +493,9 @@ function paintBackgrounds(ctx: CanvasRenderingContext2D, style: CSSStyleDeclarat
 
 // ── Text and backdrop blur ───────────────────────────────────────────────────
 
+/** (t3code) Each text node's words as filled into its lines, and what they were filled for. */
+const splits = new WeakMap<Text, { key: string; lines: string[] }>()
+
 /** Draws one text node line by line, where the page laid it out and in its own font. */
 function drawText(
   ctx: CanvasRenderingContext2D,
@@ -529,19 +532,30 @@ function drawText(
   const descent = metrics.fontBoundingBoxDescent
   const space = ctx.measureText(' ').width
   // Fill each line with as many words as fit (a single line takes them all).
-  const words = text.split(' ')
-  let next = 0
-  lines.forEach((rect, i) => {
-    let line = ''
-    if (i === lines.length - 1) line = words.slice(next).join(' ')
-    else {
+  // (t3code) Kept per node while its text, font and line widths stay: a scroll moves the lines,
+  // and live glass would otherwise measure a whole paragraph again on every frame.
+  const key = `${ctx.font}|${style.letterSpacing}|${lines.map((rect) => Math.round(rect.width * 2)).join(',')}|${text}`
+  let split = splits.get(node)
+  if (split?.key !== key) {
+    const words = text.split(' ')
+    let next = 0
+    const filled = lines.map((rect, i) => {
+      if (i === lines.length - 1) return words.slice(next).join(' ')
+      let line = ''
       while (next < words.length) {
         const candidate = line ? `${line} ${words[next]}` : words[next]
         if (line && ctx.measureText(candidate).width > rect.width + 1) break
         line = candidate
         next++
       }
-    }
+      return line
+    })
+    split = { key, lines: filled }
+    splits.set(node, split)
+  }
+  const filled = split.lines
+  lines.forEach((rect, i) => {
+    const line = filled[i]
     if (!line || !isVisible(rect)) return
     // A leading space takes room only after an inline neighbour (not at the start of a
     // block): then the line box is wider than its words, and the text starts further in.
@@ -800,9 +814,13 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     if (opacity < 0.01) return
     const position = isDeferred || element === root ? '' : style.position
     if (position === 'fixed' || position === 'sticky') {
-      deferred.push({ element, opacity: parentOpacity })
       found?.pinned.push(element)
-      return
+      // (t3code) Below the content (a negative z-index, a page's wallpaper): painted where the walk
+      // orders it, under the content, not over it with the pinned elements that come last.
+      if (!(Number.parseInt(style.zIndex, 10) < 0)) {
+        deferred.push({ element, opacity: parentOpacity })
+        return
+      }
     }
     const drawChildren = () => {
       const inFlexOrGrid = /flex|grid/.test(display)

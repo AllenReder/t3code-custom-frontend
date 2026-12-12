@@ -140,8 +140,11 @@ function MainSurface({
   );
 }
 
-/** Whether the glass controls of the context row repaint every frame: while the chat scrolls behind the row. */
-export const ContextStripGlassLive = createContext(false);
+/**
+ * Inside the context row: whether its glass controls repaint every frame (while the chat scrolls
+ * behind the row). `null` outside it, where the same controls are not glass.
+ */
+export const ContextStripGlassLive = createContext<boolean | null>(null);
 
 /**
  * A row under the card (environment, worktree, branch) with no surface of its own: its controls

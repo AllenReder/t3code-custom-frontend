@@ -169,6 +169,11 @@ export type GlassLayerProps = {
   /** Clear glass: repaint the backdrop every frame (for animated content behind the glass). */
   live?: boolean
   /**
+   * (t3code) Clear glass beside the content that scrolls, never over it (a card docked in a gutter):
+   * a box scrolling under it is no reason to read the page again.
+   */
+  still?: boolean
+  /**
    * Clear glass that travels or grows over a still page (an accordion's tiles): the picture of
    * the page is taken this many px wider on every side, and the glass keeps reading from it
    * for as long as it stays inside, instead of picturing the page again on every frame it
@@ -298,7 +303,7 @@ ${TEMPO_CSS}
 [data-glass-host],[data-glass-anchor]{-webkit-tap-highlight-color:transparent}
 [data-glass-host][data-glass-ready]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* (t3code) That takes the ring of a button's keyboard focus too (Tailwind's ring is a box-shadow): it comes back as an outline. */
-:is(button,a)[data-glass-host][data-glass-ready]:focus-visible{outline:2px solid #3291FF;outline-offset:2px}
+:is(button,a)[data-glass-host][data-glass-ready]:focus-visible,[data-glass-host][data-glass-ready]:has(>:is(input,textarea):focus-visible){outline:2px solid #3291FF;outline-offset:2px}
 @keyframes glass-marquee{to{transform:translateX(-50%)}}
 [data-glass-marquee]{animation:glass-marquee var(--glass-marquee-duration,5s) linear infinite}
 /* Swapped labels and icons rise from a soft blur; a check draws itself in. */
@@ -517,6 +522,7 @@ export function GlassLayer({
   blur = 0,
   backdrop,
   live = false,
+  still = false,
   slack = 0,
   except,
   trigger,
@@ -543,6 +549,8 @@ export function GlassLayer({
   // scrolls, say) without rebuilding the glass. Turned on, the glass is woken to start reading.
   const liveRef = useRef(live)
   liveRef.current = live
+  const stillRef = useRef(still)
+  stillRef.current = still
   const pokeRef = useRef<(() => void) | null>(null)
   useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight, live])
   // A pulse plays when the value changes, never for the one the glass was mounted with.
@@ -1316,6 +1324,9 @@ export function GlassLayer({
     // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
+      // (t3code) Nothing a scroll does reaches glass hidden under an inert page, glass whose own
+      // content scrolls (it is left out of its picture), or glass that is `still`.
+      if (host.closest('[inert]') || (box && (host.contains(box) || (stillRef.current && !box.contains(host))))) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {
