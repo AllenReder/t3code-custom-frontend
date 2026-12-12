@@ -399,6 +399,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "glass-tempo",
+    title: msg("Liquid glass animations"),
+    to: "/settings/appearance",
+    searchTerms: [msg("motion speed fast quick slow tempo menus popups")],
+  },
+  {
     id: "diff-color-scheme",
     title: msg("Diff colors"),
     to: "/settings/diffs",
