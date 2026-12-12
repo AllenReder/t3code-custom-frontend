@@ -129,7 +129,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 
 下面各阶段里的文件路径都相对 `apps/web/src/`。
 
-每个阶段的"验证"都要三项全勾才算完成：单元或类型检查、实机（`test-t3-app`，Replay (dev) provider，隔离的开发数据）、性能。实机一项还要在同一块背景上，把对照页里的 kit 组件和 t3code 里对应的组件并排截图，差异记在该阶段下面。带 ⏸ 的阶段改变了交互，合并前要用户看过录屏。
+每个阶段的"验证"都要三项全勾才算完成：单元或类型检查、实机（`test-t3-app`，Replay (dev) provider，隔离的开发数据）、性能。实机一项还要在同一块背景上，把对照页里的 kit 组件和 t3code 里对应的组件并排截图，差异记在该阶段下面。带 ⏸ 的阶段改变了交互，合并前要用户看过录屏。给用户看的录屏放在参考目录 `shots/review/`（01 到 06，空闲时间已压掉）。
 
 ---
 
@@ -280,6 +280,8 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 验证
   - [x] 单元：`combobox.test.tsx`、右键菜单键盘测试、`popupGlass.browser.test.tsx` 4 个用例（按住拖选、键盘打开和 typeahead、选择框、弹出窗口里的菜单）通过。rebase 到 LG-3/LG-5 之后 7 个文件 15 个用例通过，typecheck 通过
   - [x] 实机：Git 操作菜单、分支组合框、模型选择、线程操作（右键菜单兜底）已看过并录屏（`shots/LG-4/live/*.mp4`，修后 `shots/LG-4b/live/LG-4b-live.mp4`，LG-4c 修后 `shots/LG-4c/live/after-cold-esc.mp4`）
+    - 2026-12-12 按现在的尺寸重录，带关闭（`shots/review/01-popups.mp4`）。鼠标关闭（点外面、选一项）时玻璃约 0.3 秒缩回按钮，约 0.5 秒卸载（`shots/close-anim/{outside,select}-close-sheet.png`）。Esc 关闭是瞬间的，这是 kit 的设计（`glass-popup.tsx` 的 `byKey`：键盘开关不放动画）。用户反馈"缺少消失动画"，Esc 要不要也放动画等用户定
+  - [ ] 关闭后触发按钮的字隔着玻璃发虚约 0.7 秒，然后一下子变回原样（`shots/close-anim/select-close-long.png`）。打开时开头几帧也一样。怀疑是幽灵宿主盖在按钮上面，按钮自己的字只能透过玻璃看到，待查
   - [x] `ChatView.modelPick.browser.test.tsx`、`ChatView.handoffCompaction.browser.test.tsx` 各有一个用例失败：打开模型选择器后找不到选项和搜索框。不是这个分支的问题，`main` 上一样失败：上游 `4552308736`（"model picker opens on reasoning and grows into the model list"）让模型按钮先打开推理强度卡，但没改这两个测试，它的父提交 `1402f98552` 上两个都通过。fork 只改前端，不修上游的测试
   - [ ] 性能：开发版关闭菜单后静止 1 秒 rAF 0 次，幽灵宿主已卸载。打开菜单的 INP 对比等 `report:client`
 
@@ -306,7 +308,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] 结果：按钮悬停时鼓起，按下时变大，点下后有光（参考目录 `shots/LG-5/` 的 before/after 各 12 张）。开发版聊天页标题栏按钮已是 32，聊天列恢复居中
 - [ ] 验证
   - [x] 单元：`vp run typecheck` 通过；`Button` 的调用方式不变。`apps/web` 浏览器测试 226 个文件只有基线就失败的 2 个没过。新增 `buttonGlass.browser.test.tsx` 三个用例，各自在被保护的行为坏掉时失败
-  - [ ] 实机：侧栏、标题栏、设置页的按钮各录一段，再试一次侧栏拖拽。分体按钮接缝处截图里有一道细线，要在实机里看
+  - [x] 实机：标题栏、Git 分体按钮、侧栏、设置页的按钮录了一段（`shots/review/02-buttons.mp4`），设置里拖动侧栏行的字段换位再换回来（`04-radio-drag.mp4`）。分体按钮中间那道竖线是代码里本来就有的分隔线（`THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS`），悬停时接缝没有别的线
   - [ ] 性能，用来回答 Q1：数出最忙页面上存活的 GlassLayer 个数。挂载开销让切换 p75 超过 noise 下限、GC 后 heap 增加超过 10%，或滚动掉帧比基线多 5% 以上，就让 ghost 和 icon 按钮不挂 WebGL
 
 ## LG-6 分段控件和滑块 ⏸
@@ -345,6 +347,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [x] 验证
   - [x] 单元：7 个 Base UI 控件的现有测试通过。新增 `glassControls.browser.test.tsx` 两个用例（拖动和点按、表单值；`data-glass-disabled` 下没有 canvas），分别破坏对应代码后都会失败
   - [x] 实机：外观页的 Render math 开关来回切 10 次（4 次真实点击加 6 次 450ms 间隔的快速切换），最后回到原状态。逐帧图里每次旋钮都鼓起后回位，没有卡住的帧（`shots/LG-6/live/switch-10x.mp4`、`switch-10x-sheet.png`）
+    - 2026-12-12 补录：单选（外观 → 侧栏线程行 → Row height 来回切，`shots/review/04-radio-drag.mp4`），复选框（共享与访问 → Create link 里勾掉再勾上，`05-checkbox.mp4`），档位滑块（新线程选 Claude Sonnet 5.5，Reasoning 点 Max、Low、XHigh 再回 High，按住时展开成镜头，`06-effort-slider.mp4`）
   - [x] 性能：开发版设置页（8 个开关）静止 2 秒 rAF 0 次。打开设置页的最长 LoAF，玻璃开 60、56ms，关 70、61ms，看不出差别（runtime 已预热）。第一次画时要编译着色器，agent 在无头软件 GL 下测到单帧 127ms，真 GPU 上没单独测。50 个开关的探针：每个开关 3 个 canvas、约 260 KB 画布内存，全部画完 217ms（CSS 版 75ms）。GC 后 heap 的对比等 `report:client` 跑
 
 ## LG-8 对话框 ⏸
@@ -359,6 +362,7 @@ LG-4 到 LG-9 只改 `components/ui/` 下各自的文件，互不重叠，可以
 - [ ] 验证
   - [x] 单元：5 个对话框、命令面板、路由弹窗测试文件 10 个用例通过；新增开着真玻璃的用例（Tab 不出对话框、嵌套警告框、Esc 先关最上层、焦点回到触发按钮）。rebase 到 LG-4/LG-9 之后 17 个文件 52 个用例通过，typecheck 通过
   - [x] 实机：命令面板和设置弹窗已看过，玻璃正常。命令面板页脚的键帽是 LG-9 的问题（见 LG-9）
+    - 2026-12-12 录屏（`shots/review/03-dialogs.mp4`）：命令面板点外面关、Esc 关，删除确认点 Cancel 关，设置弹窗打开；设置弹窗的关闭和嵌套对话框在 `04`、`05` 里
     - 删除确认（右键线程 → Delete）：胶囊按钮并排，取消是深色玻璃，确认是红色玻璃；Esc 关闭后线程还在（`shots/LG-8/live/delete-confirm-dark.png`）。标题右侧能隐约看到背后"Send a message to start the conversation"的字，是 kit 默认色调透出来的，按 D16 留给 LG-12
     - 嵌套对话框（设置 → 外观 → Add theme）：叠在设置弹窗上，按一次 Esc 只关里层（`shots/LG-8/live/nested-add-theme-dark.png`）。它没有投影，就是上面 `overflow-hidden` 那条遗留
   - [ ] 性能：开发版打开命令面板最长 LoAF 63ms（阻塞 9ms），打开设置弹窗 74ms（阻塞 24ms），LG-7 时设置页是 60、56ms。agent 在无头 Chrome（M5 Pro）测到玻璃比关多 5 到 12ms 主线程时间。INP 对比等 `report:client`
