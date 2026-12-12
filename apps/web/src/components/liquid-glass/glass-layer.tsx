@@ -664,6 +664,11 @@ export function GlassLayer({
       style.setProperty('--glass-drop-size', size.toFixed(3))
       style.setProperty('--glass-drop-out', out.toFixed(3))
     }
+    // (t3code) A lone droplet's element rides with it too: the host's scale moves it with the
+    // body's end, while the glass draws the droplet unscaled. `--glass-drop-x` is the difference.
+    let single: HTMLElement | null = null
+    let singleX = 0
+    let singleRode = ''
     let budPull = 0
     /** A droplet above the host (`data-glass-drop="above"`): how far over the host's top the body reaches while they are one. */
     let budRise = 0
@@ -800,6 +805,11 @@ export function GlassLayer({
           budPull = buds.length > 1 ? Math.max(0, w / 2 - (buds[0].x - buds[0].r - Math.max(0, buds[1].x - buds[1].r - buds[0].x - buds[0].r))) : 0
           budRise = lone === 'above' ? Math.max(0, -h / 2 - (buds[0].y - buds[0].r)) : 0
           budSide = lone !== 'beside' ? 0 : buds[0].x < 0 ? -Math.max(0, -w / 2 - (buds[0].x - buds[0].r)) : Math.max(0, buds[0].x + buds[0].r - w / 2)
+          const next = hasDroplet && !buds.length ? marked[0] : null
+          if (single && single !== next) single.style.removeProperty('--glass-drop-x')
+          single = next
+          singleRode = ''
+          singleX = next ? next.offsetLeft + host.clientLeft + next.offsetWidth / 2 - w / 2 : 0
           // Springs step before shapes are read: one more frame lets the droplet start moving.
           if (hasDroplet !== had) engine.wake()
           const s = engine.resolveColor(surfaceColorOf(host.parentElement))
@@ -882,6 +892,10 @@ export function GlassLayer({
         // become one, or the end would jump when the droplet goes (the spring's last
         // ripple brings it back for a moment).
         const dropX = (w / 2 - h / 2) * k + grow * lerp(growX.x - growY.x, growX.x * 0.5, smooth(0, 0.15, t))
+        if (single) {
+          const dx = `${Math.round((dropX - singleX) * 10) / 10}px`
+          if (dx !== singleRode) single.style.setProperty('--glass-drop-x', (singleRode = dx))
+        }
         // The canvas keeps 8px beside the glass and 10px above it, and more whenever the glass
         // swells past that (a push while it is already swollen): its end is never cut off.
         // A row's droplets rest inside the host; the canvas keeps room for the furthest one's swing past its place.
@@ -1361,6 +1375,7 @@ export function GlassLayer({
       delete host.dataset.glassTone
       host.style.removeProperty('--glass-bend')
       for (const b of buds) for (const name of ['--glass-drop-x', '--glass-drop-size', '--glass-drop-out']) b.el.style.removeProperty(name)
+      single?.style.removeProperty('--glass-drop-x')
       canvas.style.scale = ''
       pokeRef.current = null
       pulseRef.current = null

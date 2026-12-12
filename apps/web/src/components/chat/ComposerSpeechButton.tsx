@@ -645,7 +645,12 @@ export function ComposerSpeechDroplet(props: {
           )}
           style={{ ...BEND, translate: idle || listening ? undefined : "-3px" }}
         >
-          <span key={checking ? "checking" : phase} className="flex" data-glass-in="">
+          <span
+            key={checking ? "checking" : phase}
+            className="flex"
+            style={{ translate: "var(--glass-drop-x, 0px)" }}
+            data-glass-in=""
+          >
             {checking ? (
               <svg
                 viewBox="0 0 24 24"
