@@ -15,7 +15,8 @@ import {
   AutocompleteListHeading,
   AutocompleteListVirtualized,
 } from "~/components/ui/autocomplete";
-import { DIALOG_BACKDROP_CLASS, DIALOG_POPUP_CLASS } from "~/components/ui/dialog-styles";
+import { DIALOG_POPUP_BASE_CLASS } from "~/components/ui/dialog-styles";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { Button } from "~/components/ui/button";
 import { closeOpenPopups } from "~/components/ui/open-popups";
 import { Kbd, KbdGroup } from "./kbd";
@@ -33,8 +34,10 @@ function CommandDialogTrigger(props: CommandDialogPrimitive.Trigger.Props) {
 
 function CommandDialogBackdrop({ className, ...props }: CommandDialogPrimitive.Backdrop.Props) {
   return (
+    // Clear: the palette is liquid glass and shows the page behind it. The backdrop stays so a
+    // press outside still closes the palette instead of reaching what is under it.
     <CommandDialogPrimitive.Backdrop
-      className={cn(DIALOG_BACKDROP_CLASS, "data-ending-style:pointer-events-none", className)}
+      className={cn("fixed inset-0 z-50 data-ending-style:pointer-events-none", className)}
       data-slot="command-dialog-backdrop"
       {...props}
     />
@@ -126,14 +129,20 @@ function CommandDialogPopup({
           finalFocus={resolveFinalFocus}
           ref={popupRef}
           className={cn(
-            DIALOG_POPUP_CLASS,
-            "pointer-events-auto max-h-105 max-w-xl text-foreground data-ending-style:pointer-events-none",
+            DIALOG_POPUP_BASE_CLASS,
+            "pointer-events-auto max-h-105 max-w-xl rounded-2xl text-foreground data-ending-style:pointer-events-none",
             className,
           )}
+          // A liquid glass card in place of the dialog's fill, border and shadow. `live`: what
+          // streams or scrolls behind the open palette shows through it at once.
+          render={<GlassCard live />}
           data-slot="command-dialog-popup"
           {...props}
         >
-          {children}
+          {/* The content is clipped here, not on the popup: the glass and its shadow reach past it. */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
+            {children}
+          </div>
         </CommandDialogPrimitive.Popup>
       </CommandDialogViewport>
     </CommandDialogPortal>
