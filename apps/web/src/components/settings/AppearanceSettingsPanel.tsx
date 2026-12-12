@@ -20,6 +20,12 @@ import {
   type SidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import {
+  DEFAULT_GLASS_SPEED,
+  MAX_GLASS_SPEED,
+  MIN_GLASS_SPEED,
+  useGlassSpeedSetting,
+} from "../../glassTempo";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
@@ -111,6 +117,7 @@ export function AppearanceSettingsPanel() {
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const [glassSpeed, setGlassSpeed] = useGlassSpeedSetting();
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
   const environmentIdentificationOptionList =
@@ -139,6 +146,11 @@ export function AppearanceSettingsPanel() {
   const glassOpacitySliderStyle = {
     "--settings-slider-progress": `${glassOpacityRatio * 100}%`,
     "--settings-slider-fill-offset": `${0.5 - glassOpacityRatio}rem`,
+  } as CSSProperties;
+  const glassSpeedRatio = (glassSpeed - MIN_GLASS_SPEED) / (MAX_GLASS_SPEED - MIN_GLASS_SPEED);
+  const glassSpeedSliderStyle = {
+    "--settings-slider-progress": `${glassSpeedRatio * 100}%`,
+    "--settings-slider-fill-offset": `${0.5 - glassSpeedRatio}rem`,
   } as CSSProperties;
   const appearanceContrastRatio =
     (settings.appearanceContrast - MIN_APPEARANCE_CONTRAST) /
@@ -265,6 +277,41 @@ export function AppearanceSettingsPanel() {
                 style={glassOpacitySliderStyle}
                 type="range"
                 value={settings.glassOpacity}
+              />
+            </div>
+          }
+        />
+
+        <SettingsRow
+          {...searchableSetting("glass-tempo")}
+          description={gt`Set how fast liquid glass menus, popups, and labels move.`}
+          resetAction={
+            glassSpeed !== DEFAULT_GLASS_SPEED ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset liquid glass animations to default`}
+                onClick={() => setGlassSpeed(DEFAULT_GLASS_SPEED)}
+              />
+            ) : null
+          }
+          control={
+            <div className="flex w-full items-center gap-3 sm:w-52">
+              <output
+                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                htmlFor="glass-speed"
+              >
+                {glassSpeed.toFixed(1)}×
+              </output>
+              <input
+                aria-label={gt`Liquid glass animation speed`}
+                className="settings-slider min-w-0 flex-1"
+                id="glass-speed"
+                max={MAX_GLASS_SPEED}
+                min={MIN_GLASS_SPEED}
+                onChange={(event) => setGlassSpeed(Number(event.currentTarget.value))}
+                step={0.1}
+                style={glassSpeedSliderStyle}
+                type="range"
+                value={glassSpeed}
               />
             </div>
           }
