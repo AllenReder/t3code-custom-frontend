@@ -368,8 +368,8 @@ export default defineConfig({
       "apps/mobile/android/**",
       "apps/mobile/ios/**",
       "apps/mobile/uniwind-types.d.ts",
-      // Copied from the liquid glass library by scripts/liquid-glass.sh; kept byte-identical.
-      "apps/web/src/vendor/liquid-glass/**",
+      // Liquid glass kit, kept in its upstream style so newer upstream versions diff cleanly.
+      "apps/web/src/components/liquid-glass/**",
       // Vendored and generated C.
       "apps/mobile/modules/t3-highlights/Vendor/**",
       "apps/mobile/modules/t3-highlights/cpp/generated/**",
@@ -407,8 +407,8 @@ export default defineConfig({
       "apps/mobile/uniwind-types.d.ts",
       // These re-export nitrogen output, which exists only after a native prepare.
       "apps/mobile-nitro/Modules/**/*.nitro.ts",
-      // Copied from the liquid glass library by scripts/liquid-glass.sh; kept byte-identical.
-      "apps/web/src/vendor/liquid-glass/**",
+      // Liquid glass kit, kept in its upstream style so newer upstream versions diff cleanly.
+      "apps/web/src/components/liquid-glass/**",
     ],
     plugins: [
       "eslint",

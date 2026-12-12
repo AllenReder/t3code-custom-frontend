@@ -114,8 +114,8 @@
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
-      // Copied from the liquid glass library; only part of it has callers.
-      "ignore": ["src/vendor/liquid-glass/**"],
+      // Liquid glass kit; only part of it has callers.
+      "ignore": ["src/components/liquid-glass/**"],
     },
     "apps/docs": {
       // The blume CLI loads its config and component overrides by file name.
