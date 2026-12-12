@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { GlassCard } from "../liquid-glass/glass-card";
 import { ScrollArea } from "../ui/scroll-area";
 import { cn } from "../../lib/utils";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
@@ -154,9 +155,14 @@ export function ThreadDetailsCard({
     threadId,
   ]);
   const card = (
-    <div
+    <GlassCard
+      // `live` only as a popover, over the chat that may stream beneath it; docked, only the
+      // background lies behind the card, so its glass is read once and kept.
+      live={mode === "popover"}
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl shadow-lift",
+        // About concentric with the capsule rows: their 16px radius plus the 9px they sit in from the
+        // edge. `composer` is the 24px token.
+        "grid max-h-full grid-rows-[minmax(0,1fr)] rounded-composer text-foreground",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
@@ -164,10 +170,13 @@ export function ThreadDetailsCard({
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
-      <ScrollArea scrollFade className="min-h-0">
-        <div ref={setContentElement}>{children(density)}</div>
-      </ScrollArea>
-    </div>
+      {/* The content is clipped here, not on the card: the glass and its shadow reach past it. */}
+      <div className="grid min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[inherit] contain-paint">
+        <ScrollArea scrollFade className="min-h-0">
+          <div ref={setContentElement}>{children(density)}</div>
+        </ScrollArea>
+      </div>
+    </GlassCard>
   );
   return (
     <Popover
