@@ -23301,5 +23301,11 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "697c6c316948a3b8": "Elige entre los menús del sistema y los menús propios de T3 Code al hacer clic derecho.",
+  "415450fdff783d6e": "Restablecer los menús de clic derecho a los valores predeterminados",
+  "daf96139a5fb79e0": "Menús de clic derecho",
+  "8e5defba77a670ac": "Sistema (predeterminado)",
+  "2d063ba73d485448": "T3 Code",
+  "789e4565a30be40f": "menú contextual nativo sistema macos emergente clic derecho"
 }

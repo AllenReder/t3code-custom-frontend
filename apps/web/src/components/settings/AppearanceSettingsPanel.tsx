@@ -25,6 +25,8 @@ import {
   useGlassSpeedSetting,
   useGlassTintSetting,
 } from "../../liquidGlassSettings";
+import { DEFAULT_CONTEXT_MENU_STYLE, useContextMenuStyleSetting } from "../../contextMenuStyle";
+import { isElectron } from "../../env";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
@@ -171,6 +173,7 @@ export function AppearanceSettingsPanel() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const [glassSpeed, setGlassSpeed] = useGlassSpeedSetting();
+  const [contextMenuStyle, setContextMenuStyle] = useContextMenuStyleSetting();
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
   const environmentIdentificationOptionList =
@@ -331,6 +334,45 @@ export function AppearanceSettingsPanel() {
           label={gt`Card glass tint`}
           resetLabel={gt`Reset card glass tint to default`}
         />
+
+        {isElectron ? (
+          <SettingsRow
+            {...searchableSetting("context-menu-style")}
+            description={gt`Choose between system menus and T3 Code's own menus when you right-click.`}
+            resetAction={
+              contextMenuStyle !== DEFAULT_CONTEXT_MENU_STYLE ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset right-click menus to default`}
+                  onClick={() => setContextMenuStyle(DEFAULT_CONTEXT_MENU_STYLE)}
+                />
+              ) : null
+            }
+            control={
+              <div className="w-full sm:w-40">
+                <Select
+                  value={contextMenuStyle}
+                  onValueChange={(value) => {
+                    if (value === "native" || value === "t3code") setContextMenuStyle(value);
+                  }}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full min-w-0"
+                    aria-label={gt`Right-click menus`}
+                  >
+                    <SelectValue>
+                      {contextMenuStyle === "native" ? gt`System (default)` : gt`T3 Code`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup align="end" alignItemWithTrigger={false}>
+                    <SelectItem value="native">{gt`System (default)`}</SelectItem>
+                    <SelectItem value="t3code">{gt`T3 Code`}</SelectItem>
+                  </SelectPopup>
+                </Select>
+              </div>
+            }
+          />
+        ) : null}
 
         <WallpaperSettingsRows />
 

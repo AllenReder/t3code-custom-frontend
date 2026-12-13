@@ -23001,5 +23001,11 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "697c6c316948a3b8": "Choose between system menus and T3 Code's own menus when you right-click.",
+  "415450fdff783d6e": "Reset right-click menus to default",
+  "daf96139a5fb79e0": "Right-click menus",
+  "8e5defba77a670ac": "System (default)",
+  "2d063ba73d485448": "T3 Code",
+  "789e4565a30be40f": "context menu native system macos popup"
 }

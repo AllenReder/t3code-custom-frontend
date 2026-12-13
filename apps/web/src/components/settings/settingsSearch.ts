@@ -396,6 +396,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency clear frost cover opacity")],
   },
   {
+    id: "context-menu-style",
+    title: msg("Right-click menus"),
+    to: "/settings/appearance",
+    searchTerms: [msg("context menu native system macos popup")],
+    desktopOnly: true,
+  },
+  {
     id: "wallpaper",
     title: msg("Wallpaper"),
     to: "/settings/appearance",
