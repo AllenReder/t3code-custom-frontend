@@ -121,7 +121,8 @@ function ComboboxSearchInput({
   const glass = React.use(GlassPopupContext);
   if (glass && well) {
     return (
-      <label className="mx-1.5 mt-1.5 mb-1 flex h-9 min-w-0 shrink-0 cursor-text items-center gap-2 rounded-full bg-foreground/[0.06] px-3">
+      // 3px inside the popover's 4px padding: the 36px capsule sits 7px in, concentric with its corners.
+      <label className="mx-[3px] mt-[3px] mb-1 flex h-9 min-w-0 shrink-0 cursor-text items-center gap-2 rounded-full bg-foreground/[0.06] px-3">
         <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/70" />
         <ComboboxInput
           {...props}

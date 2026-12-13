@@ -2,9 +2,10 @@
    rebase onto a new upstream tag rarely touches it. */
 
 @theme inline {
-  --radius-composer: 1.5rem;
+  /* Looks like a 25px circle (see --eq): concentric with the 32px capsules 9px inside it. */
+  --radius-composer: calc(25 * var(--eq));
   /* Inside the composer card's 1px frame. */
-  --radius-composer-inner: calc(1.5rem - 1px);
+  --radius-composer-inner: calc(24 * var(--eq));
   /* An item inset one spacing step inside a card's 1px frame, so its corner stays concentric. */
   --radius-card-inset: calc(var(--radius-2xl) - 1px - var(--spacing));
   --shadow-lift: var(--lift-shadow);
@@ -162,8 +163,32 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
 }
 
 /* Liquid glass and everything on it has continuous corners, the curve the glass itself draws
-   (engine.ts roundRect); a capsule keeps its semicircles. */
-:where([data-glass-host], [data-glass-popup], [data-glass-host] *, [data-glass-popup] *) {
+   (engine.ts roundRect); a capsule keeps its semicircles. The composer's pane and outline sit
+   around its glass, so they follow it too. */
+:where(
+  [data-glass-host],
+  [data-glass-popup],
+  [data-glass-host] *,
+  [data-glass-popup] *,
+  [data-slot="composer-shell"],
+  [data-slot="composer-host"]
+),
+:where(
+  [data-glass-host],
+  [data-glass-popup],
+  [data-glass-host] *,
+  [data-glass-popup] *,
+  [data-slot="composer-shell"],
+  [data-slot="composer-host"]
+)::before,
+:where(
+  [data-glass-host],
+  [data-glass-popup],
+  [data-glass-host] *,
+  [data-glass-popup] *,
+  [data-slot="composer-shell"],
+  [data-slot="composer-host"]
+)::after {
   corner-shape: squircle;
 }
 :where(
@@ -173,4 +198,17 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
   [data-glass-popup] *
 ).rounded-full {
   corner-shape: round;
+}
+
+/* A continuous corner of radius R looks like a circle of about 0.54 R (the two meet on the
+   diagonal). `--eq` turns the circle a corner should look like into the radius to draw:
+   calc(25 * var(--eq)) looks like a 25px circle, so concentric corners stay addition (a child's
+   look plus its inset). Without corner-shape a corner is a circle, and its look is its radius. */
+:root {
+  --eq: 1px;
+}
+@supports (corner-shape: squircle) {
+  :root {
+    --eq: 1.8406px;
+  }
 }
