@@ -639,6 +639,7 @@ export function GlassLayer({
       d: 1,
       e: 0,
       f: 0,
+      sa: 0, // (t3code) the scale the picture was taken at; 0 until one is
       box: { left: 0, top: 0, right: 0, bottom: 0 },
       /** The size of the glass's canvas and the place the picture was read from, the last time it was. */
       read: '',

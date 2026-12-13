@@ -1135,7 +1135,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       const shown = listOf()
       const style = shown && getComputedStyle(shown)
       listRadius = parseFloat(style?.borderTopLeftRadius) || 0
-      if (SQUIRCLE && style?.cornerTopLeftShape === 'superellipse(2)') listRadius = circularRadius(listRadius, 4)
+      if (SQUIRCLE && style?.getPropertyValue('corner-top-left-shape') === 'superellipse(2)') listRadius = circularRadius(listRadius, 4)
       // The layout width, not --anchor-width: the surface is exactly as wide as its anchor.
       const width = `${host.offsetWidth}px`
       if (matchWidth && content.style.width !== width) content.style.width = width
