@@ -376,7 +376,7 @@ function EffortSlider(props: {
   const levelsKey = choices.map((choice) => choice.id).join(" ");
   return (
     // No title row: the cells name the levels and the trigger names the chosen one.
-    <div className="px-2 py-1">
+    <div className="py-1">
       {locked ? (
         <div className="pb-1 text-muted-foreground/80 text-xs">
           {messages(ULTRATHINK_IN_BODY_NOTE)}
@@ -648,7 +648,7 @@ function EffortBand(props: { traits: TraitsSelectionInput }) {
     // A two-state reasoning switch, such as Thinking, is a two-stop track like any other level set.
     const descriptor = effort.descriptor;
     return (
-      <div className="px-1.5 py-1">
+      <div className="px-2 py-1">
         <EffortSlider
           label={descriptor.label}
           choices={[
@@ -664,7 +664,7 @@ function EffortBand(props: { traits: TraitsSelectionInput }) {
   }
   const descriptor = effort.descriptor;
   return (
-    <div className="px-1.5 py-1">
+    <div className="px-2 py-1">
       <EffortSlider
         label={descriptor.label}
         choices={selectableProviderOptionChoices(descriptor)}
