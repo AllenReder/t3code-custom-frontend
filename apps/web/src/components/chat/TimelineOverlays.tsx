@@ -3,6 +3,7 @@ import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
 import { useRef } from "react";
 
 import { GlassButton } from "../liquid-glass/glass-button";
+import { GLASS_FIELD_FROST } from "../../liquidGlassTheme";
 import { useLiveWhileScrolledBehind } from "./ComposerSurface";
 
 export function WorkspaceFileDropOverlay() {
@@ -42,9 +43,8 @@ export function ScrollToEndButton(props: {
       <GlassButton
         ref={ref}
         live={live}
-        // Frosted as the find bar is, so the reply passing under it never reads through its label.
-        tint={0.74}
-        blur={3.5}
+        // Frosted as a field is, so the reply passing under it never reads through its label.
+        blur={GLASS_FIELD_FROST.blur}
         data-scroll-to-end="true"
         onPointerDown={(event) => event.preventDefault()}
         onClick={props.onScrollToEnd}
