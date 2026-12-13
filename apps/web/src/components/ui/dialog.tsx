@@ -8,9 +8,11 @@ import {
   createContext,
   type ReactNode,
   use,
+  useEffect,
   useRef,
   useState,
 } from "react";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { Button, type ButtonSize, type ButtonVariant } from "~/components/ui/button";
@@ -41,6 +43,32 @@ function renderRetainedPopup(props: ComponentProps<"div">, state: { open: boolea
     <div {...props}>
       <RetainedWhileClosed open={state.open}>{props.children}</RetainedWhileClosed>
     </div>
+  );
+}
+
+/** How long a dialog's glass follows the page behind it after it opens: its backdrop fades in. */
+const DIALOG_GLASS_SETTLE_MS = 300;
+
+/**
+ * A dialog's card, of liquid glass in place of a fill, border and shadow. `live` only while it
+ * opens: still glass would keep the page as it was before the backdrop faded in over it, and the
+ * backdrop hides most of what changes behind an open dialog.
+ */
+function DialogGlassCard({ className = "", ref, ...props }: ComponentProps<"div">) {
+  const [opening, setOpening] = useState(true);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the glass settles once the backdrop has faded in
+  useEffect(() => {
+    const timer = window.setTimeout(() => setOpening(false), DIALOG_GLASS_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return <GlassCard {...props} {...(ref && { ref })} className={className} live={opening} />;
+}
+
+function renderRetainedGlassPopup(props: ComponentProps<"div">, state: { open: boolean }) {
+  return (
+    <DialogGlassCard {...props}>
+      <RetainedWhileClosed open={state.open}>{props.children}</RetainedWhileClosed>
+    </DialogGlassCard>
   );
 }
 
@@ -141,7 +169,7 @@ function DialogPopup({
         )}
         data-slot="dialog-popup"
         initialFocus={initialFocus}
-        render={renderRetainedPopup}
+        render={variant === "media" ? renderRetainedPopup : renderRetainedGlassPopup}
         {...props}
       >
         {children}
@@ -215,7 +243,7 @@ function DialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
+        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(25*var(--eq))]",
         variant === "default" && "border-t bg-muted/72 py-4",
         variant === "bare" && "py-4",
         className,
@@ -268,6 +296,7 @@ function DialogPanel({
 export {
   ControlledOpenContext,
   renderRetainedPopup,
+  renderRetainedGlassPopup,
   Dialog,
   DialogTrigger,
   DialogPortal,
