@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { GLASS_TINT, MENU, QUICK, setGlassTempo } from "./components/liquid-glass/engine";
+import {
+  GLASS_CARD_TINT,
+  GLASS_TINT,
+  MENU,
+  QUICK,
+  setGlassTempo,
+} from "./components/liquid-glass/engine";
 import {
   readLocalStorageValue,
   subscribeLocalStorageKey,
@@ -46,27 +52,42 @@ function applyGlassSpeed(speed: number) {
   setGlassTempo("quick");
 }
 
-const GLASS_TINT_STORAGE_KEY = "t3code:glass-tint";
-/** How much tint covers every clear glass (0–1). The kit's own run from 0.6 to 0.85. */
-export const DEFAULT_GLASS_TINT = 0.2;
+/**
+ * How much tint covers clear glass (0–1), set apart for controls (buttons, fields) and for card
+ * and popup surfaces, whose text is read over the page. The kit's own run from 0.6 to 0.85.
+ */
+const GLASS_TINTS = {
+  control: {
+    key: "t3code:glass-tint",
+    fallback: 0.2,
+    target: GLASS_TINT,
+    variable: "--app-glass-tint",
+  },
+  card: {
+    key: "t3code:glass-card-tint",
+    fallback: 0.6,
+    target: GLASS_CARD_TINT,
+    variable: "--app-glass-card-tint",
+  },
+};
+type GlassTintKind = keyof typeof GLASS_TINTS;
 
-const clampTint = (tint: number) =>
-  Number.isFinite(tint) ? Math.min(1, Math.max(0, tint)) : DEFAULT_GLASS_TINT;
+const clampTint = (kind: GlassTintKind, tint: number) =>
+  Number.isFinite(tint) ? Math.min(1, Math.max(0, tint)) : GLASS_TINTS[kind].fallback;
 
-export function useGlassTintSetting() {
-  const [tint, setTint] = useLocalStorage(
-    GLASS_TINT_STORAGE_KEY,
-    DEFAULT_GLASS_TINT,
-    Schema.Number,
-  );
-  return [clampTint(tint), setTint] as const;
+export function useGlassTintSetting(kind: GlassTintKind) {
+  const { key, fallback } = GLASS_TINTS[kind];
+  const [tint, setTint] = useLocalStorage(key, fallback, Schema.Number);
+  return [clampTint(kind, tint), setTint, fallback] as const;
 }
 
-// GLASS_TINT is read as glass draws; the variable is there because a change to html's style is
+// The tints are read as glass draws; the variable is there because a change to html's style is
 // what makes the engine draw every glass again.
-function applyGlassTint(tint: number) {
-  GLASS_TINT.value = tint;
-  document.documentElement.style.setProperty("--app-glass-tint", String(tint));
+function applyGlassTint(kind: GlassTintKind) {
+  const { key, fallback, target, variable } = GLASS_TINTS[kind];
+  const tint = clampTint(kind, readLocalStorageValue(key, fallback, Schema.Number));
+  target.value = tint;
+  document.documentElement.style.setProperty(variable, String(tint));
 }
 
 /** Plays every liquid glass motion at the stored speed and tint, from now on and as they change. */
@@ -77,15 +98,14 @@ export function startGlassTempo() {
         readLocalStorageValue(GLASS_SPEED_STORAGE_KEY, DEFAULT_GLASS_SPEED, GlassSpeedSchema),
       ),
     );
-  const applyTint = () =>
-    applyGlassTint(
-      clampTint(readLocalStorageValue(GLASS_TINT_STORAGE_KEY, DEFAULT_GLASS_TINT, Schema.Number)),
-    );
   apply();
-  applyTint();
+  const kinds = Object.keys(GLASS_TINTS) as GlassTintKind[];
+  for (const kind of kinds) applyGlassTint(kind);
   const stops = [
     subscribeLocalStorageKey(GLASS_SPEED_STORAGE_KEY, apply),
-    subscribeLocalStorageKey(GLASS_TINT_STORAGE_KEY, applyTint),
+    ...kinds.map((kind) =>
+      subscribeLocalStorageKey(GLASS_TINTS[kind].key, () => applyGlassTint(kind)),
+    ),
   ];
   return () => {
     for (const stop of stops) stop();

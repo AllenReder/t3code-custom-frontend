@@ -63,7 +63,7 @@ import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties
 
 import { drawAround, drawDom, isGlassAbove } from './dom-snapshot' // (t3code) isGlassAbove
 import { GLASS_CARD_FROST, GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
-import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
+import { GLASS_CARD_TINT, GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 import { hexToRgb } from './controls/glass/tokens'
 
@@ -1103,9 +1103,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     surface = [s[0], s[1], s[2]]
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
     tint = light ? [1, 1, 1] : [0, 0, 0]
-    // (t3code: GLASS_TINT, the app's one tint, in place of Button's and Card's; a painted control below keeps its own.)
+    // (t3code: GLASS_TINT and GLASS_CARD_TINT, the app's tints, in place of Button's and Card's; a painted control below keeps its own.)
     cover = GLASS_TINT.value ?? TINT
-    cardCover = GLASS_TINT.value ?? (light ? CARD_.tint : CARD_.darkTint)
+    cardCover = GLASS_CARD_TINT.value ?? (light ? CARD_.tint : CARD_.darkTint) // (t3code) the card tint setting, as GlassCard
     cardTint = light ? [1, 1, 1] : CARD_.dark
     if ('glassFill' in host.dataset) {
       // A control painted in its own CSS background (`data-glass-fill`, as a tinted

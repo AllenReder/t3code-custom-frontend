@@ -58,6 +58,7 @@ const CARD_OPTICS: GlassOptics = {
   frostMix: GLASS_CARD_FROST.frostMix,
   frostEdge: GLASS_CARD_FROST.frostEdge,
   saturation: GLASS_CARD_FROST.saturation,
+  card: true, // (t3code) the card tint setting covers it
   refraction: 1,
   bendDepth: 0.7,
   bendCurve: 12,

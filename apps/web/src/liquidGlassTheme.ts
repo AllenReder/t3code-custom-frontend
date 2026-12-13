@@ -51,7 +51,7 @@ export const GLASS_CARD_FROST = {
 export const GLASS_FIELD_FROST = { blur: 3.5 };
 
 /**
- * A card attached to the composer (its banners and drawers): how much more tint covers it than the
- * Glass tint setting gives every glass, so it reads as part of the composer over the chat behind.
+ * A card attached to the composer (its banners and drawers): how much more tint covers it than
+ * other cards, so it reads as part of the composer over the chat behind.
  */
-export const GLASS_ATTACHED_TINT_ADD = 0.3;
+export const GLASS_ATTACHED_TINT_ADD = 0.1;

@@ -62,6 +62,7 @@ import {
   smooth,
   stepSpring,
   surfaceColorOf,
+  GLASS_CARD_TINT,
   GLASS_TINT,
   onGlassTempo,
   tempoOf,
@@ -83,6 +84,8 @@ export type GlassOptics = {
   tintColor?: string
   /** (t3code) Clear glass: this much more tint (0–1) over what it would cover, the Glass tint setting's included. */
   tintAdd?: number
+  /** (t3code) A card or popup surface: covered by GLASS_CARD_TINT, the card tint setting, in place of GLASS_TINT. */
+  card?: boolean
   /** A line just inside the rim: its colour, opacity (0–1, default 0: none) and width in px (default 1). */
   borderColor?: string
   borderAlpha?: number
@@ -1208,7 +1211,7 @@ export function GlassLayer({
                 dispersion: Math.max(0, o?.dispersion ?? 0.12),
                 blurCenter: Math.max(0, o?.clearBlur ?? 0.35),
                 blurEdge: Math.max(0, o?.clearBlurEdge ?? 2.2),
-                frost: clamp((GLASS_TINT.value ?? (darkGlass ? (o?.dark?.tint ?? tint) : tint)) + (o?.tintAdd ?? 0)), // (t3code: GLASS_TINT, tintAdd)
+                frost: clamp(((o?.card ? GLASS_CARD_TINT : GLASS_TINT).value ?? (darkGlass ? (o?.dark?.tint ?? tint) : tint)) + (o?.tintAdd ?? 0)), // (t3code: GLASS_TINT, GLASS_CARD_TINT, tintAdd)
                 blur,
                 blurMix: o?.frostMix,
                 radial: o?.bendMode === 'radial' ? 0.065 * Math.max(0, o?.refraction ?? 1) : undefined,
