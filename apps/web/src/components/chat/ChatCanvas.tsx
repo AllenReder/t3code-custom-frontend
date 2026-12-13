@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type CSSProperties,
 } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { ChatCanvasContext, ChatCanvasTimelineContext } from "./ChatCanvasContext";
@@ -82,6 +83,11 @@ export function ChatCanvas({
   const htmlPreviewWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const detailsCardWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
+  const [chatColumn, setChatColumn] = useState<HTMLElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the chat column in the DOM, which the wallpaper backdrop is portaled into
+  useLayoutEffect(() => {
+    setChatColumn(elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null);
+  }, []);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
@@ -239,10 +245,27 @@ export function ChatCanvas({
           } as CSSProperties
         }
       >
-        <div aria-hidden data-chat-backdrop>
-          <div />
-          <div />
-        </div>
+        {chatColumn
+          ? createPortal(
+              // In the column, ahead of the header: liquid glass orders its picture per parent,
+              // and would otherwise paint this over the header or leave it out above the canvas.
+              <div
+                aria-hidden
+                data-chat-backdrop
+                data-lane-sliding={laneSlide.sliding || undefined}
+                style={
+                  {
+                    "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
+                    "--chat-lane-inset-end": `${layout.chat.insetEnd}px`,
+                  } as CSSProperties
+                }
+              >
+                <div />
+                <div />
+              </div>,
+              chatColumn,
+            )
+          : null}
         <div
           ref={widthProbeRef}
           aria-hidden
