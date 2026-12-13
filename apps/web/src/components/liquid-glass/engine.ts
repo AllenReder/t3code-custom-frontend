@@ -967,6 +967,31 @@ void main() {
 }
 `
 
+// (t3code) One way of a separable gaussian (SEPARABLE_FROST): uDir across or down, uSigma in
+// texels, read only within the first uArea texels (the picture only grows; the rest is stale).
+const BLUR = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uDir, uArea;
+uniform float uSigma;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  ivec2 hi = ivec2(uArea) - 1;
+  ivec2 dir = ivec2(uDir);
+  int r = int(ceil(3.0 * uSigma));
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -48; i <= 48; i++) {
+    if (i < -r || i > r) continue;
+    float w = exp(-0.5 * float(i * i) / (uSigma * uSigma));
+    sum += texelFetch(uSrc, clamp(p + i * dir, ivec2(0), hi), 0) * w;
+    total += w;
+  }
+  o = sum / total;
+}
+`
+
 const FRAGMENT = `#version 300 es
 precision highp float;
 #define SQUIRCLE ${SQUIRCLE}
@@ -1007,6 +1032,9 @@ uniform vec4 uBlobLook;
 // engine). uFrostPass.x: 0 = no such picture, the frost is worked out here as ever; 1 = this draw
 // is that picture; 2 = this draw reads it. Then how many pixels one of its texels covers each
 // way, and 1 / (that x the picture's size), to find a pixel in it.
+// (t3code) 3 = this draw is the bent page of a radial frost (SEPARABLE_FROST); 4 = this draw reads
+// that page under its gaussian, colour × coverage over coverage; 5 = this draw reads the page under
+// its gaussian, unbent (the edge bend moves all of a frost's readings alike: it can come after).
 uniform sampler2D uFrostPic;
 uniform vec4 uFrostPass;
 // How many halvings smaller the picture of the page was painted (BACK_SKIP in the engine): its
@@ -1216,7 +1244,7 @@ vec3 frostedRadial(vec2 q, float dq, float sigma) {
 // Within four of the picture's texels of the rim it is worked out in full: it changes too fast
 // there for a smaller picture. The picture fades in over the inner half of that band.
 float frostDeep(float d) {
-  if (uFrostPass.x < 1.5) return 0.0;
+  if (uFrostPass.x < 1.5 || uFrostPass.x > 2.5) return 0.0; // (t3code: not for SEPARABLE_FROST)
   float band = 4.0 * uFrostPass.y * uDevicePx;
   return 1.0 - smoothstep(-band, -0.5 * band, d);
 }
@@ -1228,11 +1256,28 @@ void main() {
   // The frost's own pass draws one texel for every uFrostPass.y pixels each way, and a little
   // past the rim, so that a pixel on the rim finds its neighbours in the picture.
   bool pre = uFrostPass.x > 0.5 && uFrostPass.x < 1.5;
-  vec2 fc = pre ? gl_FragCoord.xy * uFrostPass.y : gl_FragCoord.xy;
+  bool bendPass = uFrostPass.x > 2.5 && uFrostPass.x < 3.5; // (t3code)
+  vec2 fc = pre || bendPass ? gl_FragCoord.xy * uFrostPass.y : gl_FragCoord.xy;
   float frostReach = pre ? 1.0 + 2.0 * uFrostPass.y * uDevicePx : 1.0;
   vec2 px = vec2(fc.x, uSize.y - fc.y);
   vec2 local = px / uUnit - uCenter;
   float dist = shape(local);
+  // (t3code) The page as the radial bend shows it, for the gaussian the engine runs over it
+  // (SEPARABLE_FROST): four readings a texel, each bent on its own, at the mip their spread needs.
+  // Outside the glass counts for nothing (alpha 0), as frostedRadial leaves those taps out.
+  if (bendPass) {
+    vec2 st = toUv(uCenter + local + radialBend(local, dist)) * vec2(textureSize(uBack, 0));
+    float lod = 0.5 * log2(max(max(dot(dFdx(st), dFdx(st)), dot(dFdy(st), dFdy(st))), 1.0)) - 1.0 + uBackSkip;
+    float o = 0.25 * uFrostPass.y / uUnit;
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 q = local + vec2((i & 1) == 0 ? -o : o, i < 2 ? -o : o);
+      float d = shape(q);
+      if (d <= 0.0) sum += vec4(backdrop(toUv(uCenter + q + radialBend(q, d)), lod), 1.0);
+    }
+    outColor = sum * 0.25;
+    return;
+  }
 
   // Melted into other glass (COHESION), both canvases draw one body: each its own side of the line
   // where the two glasses are as near (side: how much nearer the nearest neighbour is here). What
@@ -1501,7 +1546,11 @@ void main() {
     if (uFrostBlur > 0.0 && dist < frostReach) {
       float deep = frostDeep(dist);
       vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
-      if (deep < 1.0) frost = mix(frostedRadial(local, dist, uFrostBlur * mix(1.0, uFrostEdge, pow(ratio, 1.3))), frost, deep);
+      if (uFrostPass.x > 3.5) {
+        // (t3code) SEPARABLE_FROST: the bent page under its gaussian, back to full colour.
+        vec4 b = textureLod(uFrostPic, gl_FragCoord.xy * uFrostPass.zw, 0.0);
+        frost = b.a > 0.002 ? b.rgb / b.a : backdrop(toUv(uCenter + local + radialBend(local, dist)), 0.0);
+      } else if (deep < 1.0) frost = mix(frostedRadial(local, dist, uFrostBlur * mix(1.0, uFrostEdge, pow(ratio, 1.3))), frost, deep);
       if (pre) {
         outColor = vec4(frost, 1.0);
         return;
@@ -1533,7 +1582,13 @@ void main() {
       // colour split, so one bent point is enough; uFrostMix lets the sharp bend show through.
       float deep = frostDeep(dist);
       vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
-      if (deep < 1.0) frost = mix(frosted(at + bend, frostBlur * mix(1.0, uFrostEdge, pow(bendEdge, 1.3))), frost, deep);
+      if (uFrostPass.x > 4.5) {
+        // (t3code) SEPARABLE_FROST: the page under its gaussian, read where the bend points.
+        // (Within the picture: the texture only grows, and past it lies what other glass left.)
+        vec2 half_ = 0.5 / vec2(textureSize(uFrostPic, 0));
+        vec4 c = textureLod(uFrostPic, clamp(toUv(at + bend) * uFrostPass.zw, half_, uFrostPass.zw - half_), 0.0);
+        frost = c.rgb + (1.0 - c.a) * uSurface;
+      } else if (deep < 1.0) frost = mix(frosted(at + bend, frostBlur * mix(1.0, uFrostEdge, pow(bendEdge, 1.3))), frost, deep);
       if (pre) {
         outColor = vec4(frost, 1.0);
         return;
@@ -1870,13 +1925,17 @@ function createEngine(): GlassEngine | null {
    * (uBackSkip): a quarter or a sixteenth of the pixels to paint, upload and build mipmaps from,
    * on every frame of live glass. Glass that shows the page sharp anywhere (no frost, a frost
    * mixed with the sharp bend, a blob with a glass of its own) keeps the full picture.
+   * (t3code) Never coarser than one texel a CSS px: text drawn smaller than its own size comes out
+   * heavier (a quarter-size picture made a menu's text rows 24% brighter behind the frost).
+   * Painting the page costs the same at any of these sizes; walking the DOM is most of it.
    */
   const BACK_SKIP = { most: 2 }
   const backSkipOf = (m: GlassLens, dpr: number) => {
     const r = m.refraction
     if (!r || m.blob?.material || clamp(r.blurMix ?? 1) < 1) return 0
     const soft = Math.max(0, r.blur ?? 0) * Math.min(1, Math.max(0.05, m.tune?.frostEdge ?? 1)) * dpr
-    return soft > 0 ? clamp(Math.floor(Math.log2(soft * 0.8) - 0.5), 0, BACK_SKIP.most) : 0
+    // (t3code: no coarser than one texel a CSS px; see BACK_SKIP)
+    return soft > 0 ? clamp(Math.floor(Math.log2(soft * 0.8) - 0.5), 0, Math.min(BACK_SKIP.most, Math.floor(Math.log2(Math.max(dpr, 1))))) : 0
   }
   /** `held`: what of the page's picture its texture holds (refraction.part), null = all of it. */
   type Painted = { back: Picture; front: Picture; w: number; h: number; skip: number; at: number; held: Part | null; near: number }
@@ -2083,6 +2142,104 @@ function createEngine(): GlassEngine | null {
     frostPic.w = tw
     frostPic.h = th
     return !frostPic.broken
+  }
+  /**
+   * (t3code) Frost worked out properly: a true gaussian, across and down (BLUR), instead of 32
+   * readings a pixel all on one spiral, which left a grain in the frost and, each bent on its own
+   * by a radial bend, its ripples. Radial: the page is first drawn as the bend shows it (bendPass
+   * in FRAGMENT), colour × coverage and coverage alike, so the rim keeps its colour; one texel for
+   * every `texel` device px of softness, `most` at most. Edge bend: the page's own picture is
+   * blurred and read where the bend points. Glass whose frost changes across it (frostEdge, a blob
+   * frosted unlike its body while a surface opens) keeps the 32 readings.
+   */
+  const SEPARABLE_FROST = { texel: 6, most: 4, reach: 48 }
+  const halfFloat = !!gl.getExtension('EXT_color_buffer_float')
+  const sepPic = { a: null as WebGLTexture | null, b: null as WebGLTexture | null, fa: null as WebGLFramebuffer | null, fb: null as WebGLFramebuffer | null, w: 0, h: 0, broken: false }
+  const sepRoom = (w: number, h: number) => {
+    if (sepPic.broken) return false
+    if (sepPic.a && sepPic.w >= w && sepPic.h >= h) return true
+    const tw = Math.max(sepPic.w, w)
+    const th = Math.max(sepPic.h, h)
+    gl.activeTexture(gl.TEXTURE6)
+    for (const k of ['a', 'b'] as const) {
+      if (sepPic[k]) gl.deleteTexture(sepPic[k])
+      const tex = (sepPic[k] = gl.createTexture())
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      filters(false)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, halfFloat ? gl.RGBA16F : gl.RGBA8, tw, th)
+      const fbo = k === 'a' ? (sepPic.fa ??= gl.createFramebuffer()) : (sepPic.fb ??= gl.createFramebuffer())
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) sepPic.broken = true
+    }
+    gl.bindTexture(gl.TEXTURE_2D, blank.front)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.activeTexture(gl.TEXTURE0)
+    sepPic.w = tw
+    sepPic.h = th
+    return !sepPic.broken
+  }
+  let blurrer: { program: WebGLProgram; dir: WebGLUniformLocation | null; area: WebGLUniformLocation | null; sigma: WebGLUniformLocation | null } | null | undefined
+  const blurrerOf = () => {
+    if (blurrer !== undefined) return blurrer
+    blurrer = null
+    const shader = compile(gl.FRAGMENT_SHADER, BLUR)
+    const blurring = gl.createProgram()
+    if (!shader || !blurring) return null
+    gl.attachShader(blurring, vs)
+    gl.attachShader(blurring, shader)
+    gl.bindAttribLocation(blurring, attr, 'a')
+    gl.linkProgram(blurring)
+    if (!gl.getProgramParameter(blurring, gl.LINK_STATUS)) return null
+    gl.useProgram(blurring)
+    gl.uniform1i(gl.getUniformLocation(blurring, 'uSrc'), 6)
+    gl.useProgram(program)
+    return (blurrer = { program: blurring, dir: gl.getUniformLocation(blurring, 'uDir'), area: gl.getUniformLocation(blurring, 'uArea'), sigma: gl.getUniformLocation(blurring, 'uSigma') })
+  }
+  /**
+   * Draws a frost's picture (SEPARABLE_FROST) and leaves it bound for the glass. `back` given: the
+   * page's own picture (back.w × back.h texels over the canvas), blurred as it is, for the edge bend
+   * to read where it points; none: the page as the radial bend shows it. False where this GPU cannot.
+   */
+  const separableFrost = (sigma: number, devW: number, devH: number, back?: Picture) => {
+    const texel = back ? devW / back.w : clamp(Math.floor(sigma / SEPARABLE_FROST.texel), 1, SEPARABLE_FROST.most)
+    // (The page's picture is rounded up each way on its own: its texels need not be square.)
+    const reachX = sigma / texel
+    const reachY = back ? (sigma * back.h) / devH : reachX
+    const fw = back ? back.w : Math.ceil(devW / texel) + 1
+    const fh = back ? back.h : Math.ceil(devH / texel) + 1
+    const b = Math.max(reachX, reachY) * 3 <= SEPARABLE_FROST.reach && (!back || back.tex) ? blurrerOf() : null
+    if (!b || !sepRoom(fw, fh)) return false
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, blank.front)
+    gl.viewport(0, 0, fw, fh)
+    if (!back) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sepPic.fa)
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0])
+      gl.uniform4f(frostPassAt, 3, texel, 1 / (texel * sepPic.w), 1 / (texel * sepPic.h))
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+    gl.useProgram(b.program)
+    gl.uniform2f(b.area, fw, fh)
+    gl.activeTexture(gl.TEXTURE6)
+    for (const [from, into, dx, dy, reach] of [[back ? back.tex : sepPic.a, sepPic.fb, 1, 0, reachX], [sepPic.b, sepPic.fa, 0, 1, reachY]] as const) {
+      gl.uniform1f(b.sigma, reach)
+      gl.bindTexture(gl.TEXTURE_2D, from)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, into)
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0])
+      gl.uniform2f(b.dir, dx, dy)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+    gl.bindTexture(gl.TEXTURE_2D, blank.front)
+    gl.useProgram(program)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, devW, devH)
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_2D, sepPic.a)
+    if (back) gl.uniform4f(frostPassAt, 5, texel, fw / sepPic.w, fh / sepPic.h)
+    else gl.uniform4f(frostPassAt, 4, texel, 1 / (texel * sepPic.w), 1 / (texel * sepPic.h))
+    frostPassHeld = 4
+    return true
   }
   const locations = new Map<string, WebGLUniformLocation | null>()
   const u = (name: string) => {
@@ -3078,7 +3235,14 @@ function createEngine(): GlassEngine | null {
     const texel = sigma >= FROST_PASS.sigma && 4 * m.hx * m.hy * dpr * dpr >= FROST_PASS.area ? Math.min(FROST_PASS.most, Math.floor(sigma / FROST_PASS.texel)) : 0
     const fw = texel >= 2 ? Math.ceil(devW / texel) + 1 : 0
     const fh = texel >= 2 ? Math.ceil(devH / texel) + 1 : 0
-    if (texel >= 2 && frostRoom(fw, fh)) {
+    // (t3code) A frost as soft all over is worked out properly instead (SEPARABLE_FROST): radial, or
+    // an edge bend whose blob (a surface that opens) is frosted as much as its body.
+    const even = !!r && (r.blur ?? 0) > 0 && !(r.bezel && r.bezel.depth > 0) && Math.abs((k.frostEdge ?? 1) - 1) < 1e-3
+    const bentFrost = even && (r.radial ?? 0) > 0 && !blob?.material
+    const edged = even && !(r.radial ?? 0) && (!blob?.material || Math.abs((blob.material.blur ?? 0) - (r.blur ?? 0)) < 1e-3)
+    if ((bentFrost || edged) && separableFrost((r.blur ?? 0) * dpr, devW, devH, edged ? p?.back : undefined)) {
+      // (Drawn and bound.)
+    } else if (texel >= 2 && frostRoom(fw, fh)) {
       const sx = 1 / (texel * frostPic.w)
       const sy = 1 / (texel * frostPic.h)
       // The picture is not bound while it is drawn into.
