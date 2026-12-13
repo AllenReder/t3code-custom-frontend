@@ -16,10 +16,9 @@ export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "
 const ATTACHED_OPTICS = { tintAdd: GLASS_ATTACHED_TINT_ADD };
 
 /**
- * A liquid glass card: an attached one tucks its bottom under the composer's card below it, a
- * detached one is a whole card of its own, for a notice that sits apart from the composer. A
- * popover's corner (--eq), an attached one a tab's. The chat scrolls behind it as behind the
- * composer, so it is live only while it does.
+ * A liquid glass card. An attached one tucks under the composer with a tab's corner and is live, as
+ * a popup is; a detached one, a notice apart, has a popover's corner and is live only while the
+ * chat scrolls behind it.
  */
 function Surface({
   variant = "default",
@@ -42,7 +41,7 @@ function Surface({
     <GlassCard
       {...props}
       ref={setRef}
-      live={live}
+      live={!detached || live}
       {...(!detached && { optics: ATTACHED_OPTICS })}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
