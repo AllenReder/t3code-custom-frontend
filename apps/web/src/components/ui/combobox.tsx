@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { GlassInput } from "~/components/liquid-glass/glass-input";
 import { GlassPopupContext, GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -201,6 +202,44 @@ function ComboboxPopup({
   const anchor = anchorProp ?? (multiple ? chipsRef : undefined);
   // Inside a liquid glass menu the trigger's glass grows into this popup and is its surface.
   const glass = React.use(GlassPopupContext);
+  const surfaceClassName = cn(
+    "relative flex max-h-full min-w-(--anchor-width) max-w-(--available-width)",
+    // A liquid glass card, as menus are: capsule rows 4px in, the corner concentric with them.
+    !glass &&
+      "origin-(--transform-origin) rounded-[calc(19*var(--eq))] transition-[scale,opacity] sm:rounded-[calc(17*var(--eq))]",
+    className,
+  );
+  const popup = (
+    <ComboboxPrimitive.Popup
+      // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
+      className={cn(
+        "flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col text-foreground [-webkit-app-region:no-drag]",
+        // The corner looks like the 34px circle of the trigger it grows from; the 28px search
+        // field 3px in shares that circle's centre. (The trigger and field are px: --eq-px.)
+        glass
+          ? "rounded-[calc(17*var(--eq-px))] p-[3px] outline-none"
+          : "overflow-hidden rounded-[inherit]",
+      )}
+      data-slot="combobox-popup"
+      {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
+      {...props}
+    >
+      {glass ? (
+        <>
+          <GlassPopupSurface popup={glass} />
+          {/* Concentric with the surface (17 − its 3px padding), so the kit needn't shrink it to fit. */}
+          <div
+            data-glass-list=""
+            className="flex min-h-0 flex-1 flex-col rounded-[calc(14*var(--eq-px))]"
+          >
+            {children}
+          </div>
+        </>
+      ) : (
+        children
+      )}
+    </ComboboxPrimitive.Popup>
+  );
 
   return (
     <ComboboxPrimitive.Portal container={usePortalContainer()}>
@@ -215,42 +254,13 @@ function ComboboxPopup({
         side={side}
         sideOffset={sideOffset}
       >
-        <span
-          className={cn(
-            "relative flex max-h-full min-w-(--anchor-width) max-w-(--available-width)",
-            !glass &&
-              "dropdown-glass origin-(--transform-origin) rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] transition-[scale,opacity] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
-            className,
-          )}
-        >
-          <ComboboxPrimitive.Popup
-            // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
-            className={cn(
-              "flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col text-foreground [-webkit-app-region:no-drag]",
-              // The corner looks like the 34px circle of the trigger it grows from; the 28px search
-              // field 3px in shares that circle's centre. (The trigger and field are px: --eq-px.)
-              glass ? "rounded-[calc(17*var(--eq-px))] p-[3px] outline-none" : "overflow-hidden",
-            )}
-            data-slot="combobox-popup"
-            {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
-            {...props}
-          >
-            {glass ? (
-              <>
-                <GlassPopupSurface popup={glass} />
-                {/* Concentric with the surface (17 − its 3px padding), so the kit needn't shrink it to fit. */}
-                <div
-                  data-glass-list=""
-                  className="flex min-h-0 flex-1 flex-col rounded-[calc(14*var(--eq-px))]"
-                >
-                  {children}
-                </div>
-              </>
-            ) : (
-              children
-            )}
-          </ComboboxPrimitive.Popup>
-        </span>
+        {glass ? (
+          <span className={surfaceClassName}>{popup}</span>
+        ) : (
+          <GlassCard live className={surfaceClassName}>
+            {popup}
+          </GlassCard>
+        )}
       </ComboboxPrimitive.Positioner>
     </ComboboxPrimitive.Portal>
   );
@@ -274,7 +284,7 @@ function ComboboxItem({
         glass
           ? // The liquid glass menu's row.
             "relative flex h-10 cursor-pointer items-center rounded-full px-3.5 text-[15px] font-medium whitespace-nowrap outline-none select-none data-disabled:cursor-not-allowed data-disabled:opacity-64 data-highlighted:bg-current/10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
-          : "flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base outline-none not-data-disabled:hover:bg-foreground/[0.09] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-selected:text-foreground data-highlighted:bg-foreground/[0.09] data-highlighted:text-accent-foreground [&[data-highlighted][data-selected]]:bg-foreground/[0.09] [&[data-highlighted][data-selected]]:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+          : "flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-full px-2 py-1 text-base outline-none not-data-disabled:hover:bg-foreground/[0.09] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-selected:text-foreground data-highlighted:bg-foreground/[0.09] data-highlighted:text-accent-foreground [&[data-highlighted][data-selected]]:bg-foreground/[0.09] [&[data-highlighted][data-selected]]:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         selectedFill && "data-selected:bg-foreground/[0.06]",
         className,
       )}
