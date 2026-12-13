@@ -100,6 +100,11 @@ const glassFill: Partial<Record<ButtonVariant, string>> = {
   destructive: "bg-destructive text-white",
 };
 
+/** Clear glass keeps a variant's warning colour on its label, over the glass's own tone. */
+const glassInk: Partial<Record<ButtonVariant, string>> = {
+  "destructive-outline": "text-destructive-foreground!",
+};
+
 /** The plain button's size on a glass one: square for an icon, wrapping for a long label. */
 const glassSize: Partial<Record<ButtonSize, string>> = {
   icon: "size-9! px-0! sm:size-8!",
@@ -129,7 +134,7 @@ function LiquidGlassButton({
       {...props}
       material={fill ? "tinted" : "clear"}
       size="sm"
-      className={cn("font-medium", fill, size && glassSize[size], className)}
+      className={cn("font-medium", fill, glassInk[variant], size && glassSize[size], className)}
     />
   );
 }

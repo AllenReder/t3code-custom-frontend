@@ -22,7 +22,7 @@ import {
 import { textDirection } from "~/textDirection";
 
 import { ComposerContextActionsContext } from "../composerContextActions";
-import { Button } from "../ui/button";
+import { Button, GlassButtons } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
 import { ComposerDictationLevel } from "./ComposerSpeechButton";
@@ -161,6 +161,7 @@ export function AssistantCitationCommentEditor({
   return (
     <div
       data-citation-comment-editor="true"
+      className="p-2"
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -220,7 +221,8 @@ export function AssistantCitationCommentEditor({
           </T>
         </p>
       ) : null}
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+      {/* Glass buttons paint their shadow past themselves; cut it at the padding so the popover does not scroll. */}
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-2 overflow-clip [overflow-clip-margin:0.5rem]">
         {confirmingDiscard ? (
           <p role="status" className="me-auto text-xs text-muted-foreground">
             <T>Discard your comment?</T>
@@ -236,76 +238,78 @@ export function AssistantCitationCommentEditor({
         ) : null}
         <TextFieldSpeechControls speech={speech} />
         {/* Wrap as a pair so the recording pill never pushes Save alone onto a new row under Cancel. */}
-        {confirmingDiscard ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="destructive-outline" size="xs" onClick={discard}>
-              <T>Discard</T>
-            </Button>
-            <Button ref={keepEditingRef} size="xs" onClick={keepEditing}>
-              <T>Keep editing</T>
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              // Escape cancels; keep Tab from the comment on Save so Enter cannot discard a new citation.
-              tabIndex={-1}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={cancel}
-            >
-              <T>Cancel</T>
-            </Button>
-            <SharedTooltipTrigger
-              disabled={commentTooLong}
-              label={gt`Save to composer (${{ shortcut: saveShortcut }})`}
-              render={
-                <Button
-                  size="xs"
-                  disabled={submitDisabled}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={submit}
-                />
-              }
-            >
-              {commentTooLong ? (
-                gt`Shorten comment`
-              ) : (
-                <>
-                  {gt({ context: "verb, saves the comment" })`Save`}
-                  {canSend ? (
-                    <span
-                      aria-hidden="true"
-                      className="hidden text-primary-foreground/70 sm:inline"
-                    >
-                      {saveShortcut}
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </SharedTooltipTrigger>
-            {canSend ? (
+        <GlassButtons value>
+          {confirmingDiscard ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="destructive-outline" size="xs" onClick={discard}>
+                <T>Discard</T>
+              </Button>
+              <Button ref={keepEditingRef} size="xs" onClick={keepEditing}>
+                <T>Keep editing</T>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost-muted"
+                size="xs"
+                // Escape cancels; keep Tab from the comment on Save so Enter cannot discard a new citation.
+                tabIndex={-1}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={cancel}
+              >
+                <T>Cancel</T>
+              </Button>
               <SharedTooltipTrigger
-                label={gt`Save and send (${{ shortcut: sendShortcut }})`}
+                disabled={commentTooLong}
+                label={gt`Save to composer (${{ shortcut: saveShortcut }})`}
                 render={
                   <Button
-                    variant="outline"
                     size="xs"
                     disabled={submitDisabled}
                     onPointerDown={(event) => event.preventDefault()}
-                    onClick={submitAndSend}
+                    onClick={submit}
                   />
                 }
               >
-                {gt({ context: "verb, saves the citation comment and sends the message" })`Send`}
-                <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">
-                  {sendShortcut}
-                </span>
+                {commentTooLong ? (
+                  gt`Shorten comment`
+                ) : (
+                  <>
+                    {gt({ context: "verb, saves the comment" })`Save`}
+                    {canSend ? (
+                      <span
+                        aria-hidden="true"
+                        className="hidden text-primary-foreground/70 sm:inline"
+                      >
+                        {saveShortcut}
+                      </span>
+                    ) : null}
+                  </>
+                )}
               </SharedTooltipTrigger>
-            ) : null}
-          </div>
-        )}
+              {canSend ? (
+                <SharedTooltipTrigger
+                  label={gt`Save and send (${{ shortcut: sendShortcut }})`}
+                  render={
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={submitDisabled}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={submitAndSend}
+                    />
+                  }
+                >
+                  {gt({ context: "verb, saves the citation comment and sends the message" })`Send`}
+                  <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">
+                    {sendShortcut}
+                  </span>
+                </SharedTooltipTrigger>
+              ) : null}
+            </div>
+          )}
+        </GlassButtons>
       </div>
     </div>
   );

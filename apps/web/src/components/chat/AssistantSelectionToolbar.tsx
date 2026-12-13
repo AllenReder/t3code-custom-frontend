@@ -22,8 +22,10 @@ import {
   resolveSelectionToolbarPosition,
 } from "~/lib/selectionActions";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
-import { Button } from "../ui/button";
+import { GLASS_FIELD_FROST } from "~/liquidGlassTheme";
+import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 
@@ -55,6 +57,8 @@ export function AssistantSelectionToolbar({
     >;
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
+  const [stacked, setStacked] = useState(false);
+  const rowWidthRef = useRef(0);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -102,15 +106,22 @@ export function AssistantSelectionToolbar({
     action.focus({ preventScroll: true });
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the toolbar DOM node and places it beside the selection before paint; its size follows the actions shown
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the toolbar DOM node, stacks it when its row does not fit, and places it beside the selection before paint
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar || !selection) return;
     const viewport = { width: view.innerWidth, height: view.innerHeight };
-    // Set before measuring: a narrow timeline wraps the actions, which changes the height, and
-    // an earlier position near the right edge would wrap them sooner.
+    // Measured at the left edge, where nothing squeezes it.
     toolbar.style.left = "0px";
-    toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
+    // A row too wide for the timeline stands as a stack; the row's last width says when it fits again.
+    if (!stacked) rowWidthRef.current = toolbar.offsetWidth;
+    const fits =
+      rowWidthRef.current <=
+      resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport });
+    if (fits === stacked) {
+      setStacked(!fits);
+      return;
+    }
     const position = resolveSelectionToolbarPosition({
       ...selection.placement,
       size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
@@ -247,11 +258,17 @@ export function AssistantSelectionToolbar({
   };
   if (!onCite && !onAskInSideChat && !readable) return null;
   return createPortal(
-    <div
+    <GlassButtonGroup
       ref={toolbarRef}
-      role="toolbar"
       aria-label={gt`Selection actions`}
-      className="fixed z-50 flex flex-wrap gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+      size="sm"
+      material="clear"
+      orientation={stacked ? "vertical" : "horizontal"}
+      // It comes and goes over the reply, which reads through it unless frosted as a field is.
+      live
+      blur={GLASS_FIELD_FROST.blur}
+      // Stacked, the actions line up at their icons, as a menu's do.
+      className={cn("fixed z-50", stacked && "[&>button]:justify-start")}
       onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -262,12 +279,10 @@ export function AssistantSelectionToolbar({
       }}
     >
       {onCite ? (
-        <Button
+        <GlassButtonGroupItem
           ref={citeButtonRef}
-          type="button"
-          size="sm"
-          variant="ghost"
           disabled={tooLong}
+          focusableWhenDisabled={false}
           data-assistant-cite-action={hiddenThread ? undefined : tooLong ? "disabled" : "enabled"}
           aria-label={tooLong ? gt`Selection is too long to cite` : gt`Cite selection in composer`}
           onClick={cite}
@@ -276,21 +291,25 @@ export function AssistantSelectionToolbar({
           {tooLong
             ? gt`Shorten selection`
             : gt({ context: "verb, button that quotes the selected text" })`Cite`}
-        </Button>
+        </GlassButtonGroupItem>
       ) : null}
       {onAskInSideChat ? (
-        <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
+        <GlassButtonGroupItem
+          disabled={tooLong}
+          focusableWhenDisabled={false}
+          onClick={askInSideChat}
+        >
           <MessagesSquareIcon aria-hidden="true" />
           {gt`Ask in side chat`}
-        </Button>
+        </GlassButtonGroupItem>
       ) : null}
       {readable ? (
-        <Button type="button" size="sm" variant="ghost" onClick={read}>
+        <GlassButtonGroupItem onClick={read}>
           <Volume2Icon aria-hidden="true" />
           {gt`Read from here`}
-        </Button>
+        </GlassButtonGroupItem>
       ) : null}
-    </div>,
+    </GlassButtonGroup>,
     portalContainer ?? document.body,
   );
 }
