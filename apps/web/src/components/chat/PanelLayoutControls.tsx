@@ -1,10 +1,4 @@
-import {
-  PanelBottomIcon,
-  PanelRightIcon,
-  SquareMenuIcon,
-  Maximize2Icon,
-  Minimize2Icon,
-} from "lucide-react";
+import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
@@ -20,9 +14,13 @@ import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
+import { BottomPanelIcon, RightPanelIcon, ThreadDetailsPanelIcon } from "./PanelToggleIcons";
 
-/** Marks an open panel; the group's glass draws everything else about the button. */
-const PANEL_TOGGLE_OPEN = "data-pressed:bg-(--contrast-accent)";
+/**
+ * Marks an open panel with a tinted glyph, as glass toolbars mark an independent toggle that is
+ * on: a fill behind it would read as the one selection of a segmented control.
+ */
+const PANEL_TOGGLE_OPEN = "data-pressed:text-primary";
 
 /** How far into a close (0–1) the returning toggle has landed in the group and melted into it. */
 const RETURN_LANDS_AT = 0.8;
@@ -84,7 +82,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
         onPressedChange={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
         aria-label={gt`Toggle thread details panel`}
       >
-        <SquareMenuIcon />
+        <ThreadDetailsPanelIcon open={threadPanelOpen} />
       </TogglePrimitive>
     </GlassButtonGroupItem>
   );
@@ -156,7 +154,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
                 aria-label={gt`Toggle terminal drawer`}
                 disabled={!terminalAvailable}
               >
-                <PanelBottomIcon />
+                <BottomPanelIcon open={terminalOpen} />
               </TogglePrimitive>
             </GlassButtonGroupItem>
           </SharedTooltipTrigger>
@@ -194,7 +192,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
                 data-right-panel-toggle
                 disabled={!rightPanelAvailable}
               >
-                <PanelRightIcon />
+                <RightPanelIcon open={rightPanelOpen} />
               </TogglePrimitive>
             </GlassButtonGroupItem>
           </SharedTooltipTrigger>
