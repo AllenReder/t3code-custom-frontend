@@ -8,6 +8,13 @@
   --radius-composer-inner: calc(24 * var(--eq));
   /* An item inset one spacing step inside a card's 1px frame, so its corner stays concentric. */
   --radius-card-inset: calc(var(--radius-2xl) - 1px - var(--spacing));
+  /* A glass popup surface (popover, select, toast, banner, link preview) looks like a 17px circle:
+     under half the height of two lines of text, so only a one-line one is drawn as a capsule. */
+  --radius-glass-popup: calc(17 * var(--eq));
+  /* A corner control 4px inside a popup surface, concentric with it. */
+  --radius-glass-popup-inset: calc(13 * var(--eq));
+  /* A whole surface, glass or solid: a dialog, a card popover. */
+  --radius-glass-card: calc(25 * var(--eq));
   --shadow-lift: var(--lift-shadow);
   --shadow-lift-row: var(--lift-row-shadow);
 }
