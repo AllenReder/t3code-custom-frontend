@@ -1,4 +1,4 @@
-import { createElement, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { type Edges, edgesAt, FRAME_MS, trajectory } from "~/lib/edgeSpring";
 import { observeResize } from "~/lib/observeResize";
@@ -222,7 +222,7 @@ export function GlideThumb(props: {
   as?: "span" | "li" | "div";
   className?: string;
 }) {
-  const thumbRef = useRef<HTMLElement>(null);
+  const thumbRef = useRef<HTMLSpanElement & HTMLLIElement & HTMLDivElement>(null);
   const glideRef = useRef<ReturnType<typeof createGlide> | null>(null);
   const observeStyle = props.observeStyle ?? false;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the observers and animations that keep the thumb on its scope's chosen item while mounted.
@@ -240,14 +240,16 @@ export function GlideThumb(props: {
   useLayoutEffect(() => {
     glideRef.current?.choose(props.chosenKey, props.disabled ?? false);
   }, [props.chosenKey, props.disabled, glideRef]);
-  // oxlint-disable-next-line react/refs -- Hands the ref object to createElement; render never reads it.
-  return createElement(props.as ?? "span", {
-    ref: thumbRef,
-    "aria-hidden": true,
-    "data-hidden": "",
-    className: cn(
-      "pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 data-instant:transition-none motion-reduce:transition-none",
-      props.className,
-    ),
-  });
+  const Tag = props.as ?? "span";
+  return (
+    <Tag
+      ref={thumbRef}
+      aria-hidden
+      data-hidden=""
+      className={cn(
+        "pointer-events-none absolute top-0 left-0 origin-top transition-opacity duration-150 data-hidden:opacity-0 data-instant:transition-none motion-reduce:transition-none",
+        props.className,
+      )}
+    />
+  );
 }
