@@ -37,7 +37,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { GlassButtonGroup } from "../liquid-glass/glass-button-group";
-import { GlassPopupContext, useGlassPopup } from "../liquid-glass/glass-popup";
+import { GlassPopupContext, GlassPopupText, useGlassPopup } from "../liquid-glass/glass-popup";
 
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
@@ -498,6 +498,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     .join(" · ");
 
   const triggerText = props.triggerLabel ?? multipleLabel ?? triggerTitle;
+  const triggerTextContent = docked ? <GlassPopupText>{triggerText}</GlassPopupText> : triggerText;
   const triggerTextProps = {
     className: cn(
       "min-w-0 flex-1 overflow-hidden truncate",
@@ -647,13 +648,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           </span>
         ) : null}
         {props.isComposerOwned ? (
-          <span {...triggerTextProps}>{triggerText}</span>
+          <span {...triggerTextProps}>{triggerTextContent}</span>
         ) : (
           <SharedTooltipTrigger
             render={<span {...triggerTextProps} />}
             label={triggerTooltipContent}
           >
-            {triggerText}
+            {triggerTextContent}
           </SharedTooltipTrigger>
         )}
         {props.triggerSuffix}
