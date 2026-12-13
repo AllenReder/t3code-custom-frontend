@@ -893,7 +893,8 @@ export function GlassLayer({
         // ripple brings it back for a moment).
         const dropX = (w / 2 - h / 2) * k + grow * lerp(growX.x - growY.x, growX.x * 0.5, smooth(0, 0.15, t))
         if (single) {
-          const dx = `${Math.round((dropX - singleX) * 10) / 10}px`
+          // Only a droplet that is out: merged, or a whole body at rest, its content stays put.
+          const dx = `${Math.round((dropX - singleX) * Math.min(1, t) * 10) / 10}px`
           if (dx !== singleRode) single.style.setProperty('--glass-drop-x', (singleRode = dx))
         }
         // The canvas keeps 8px beside the glass and 10px above it, and more whenever the glass
@@ -1220,6 +1221,8 @@ export function GlassLayer({
       lost: () => {
         delete host.dataset.glassReady
         view.grow = 1
+        single?.style.removeProperty('--glass-drop-x')
+        singleRode = ''
       },
     }
 
