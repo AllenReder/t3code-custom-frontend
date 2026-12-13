@@ -732,9 +732,9 @@ export type DomSnapshotOptions = {
   /** Return true to leave an element and everything inside it out. */
   skip?: (element: Element) => boolean
   /**
-   * (t3code) The glass the picture is for. What lies over it is left out: what comes after it in the
-   * document as a positioned or stacking box (a dialog, a popup, a toast), and glass. Such a layer
-   * covers the glass while it is open and must not stay in the picture once it has gone.
+   * (t3code) The glass the picture is for. What lies over it is left out, so it cannot stay in the
+   * picture once it has gone: glass later in the document, and of the page's other top-level layers
+   * (a dialog's, a popup's or the toasts' portal) what CSS stacks over the glass's own.
    */
   under?: Element
   /** Called when an image or an SVG that was not ready has loaded: draw again. */
@@ -786,6 +786,14 @@ const past = (p: Point, q: Point): Point => [2 * p[0] - q[0], 2 * p[1] - q[1]]
 
 /** Screen-reader-only text (a 1 px square) and empty boxes: never painted. */
 const isEmpty = (rect: DOMRect) => rect.width <= 0 || rect.height <= 0 || (rect.width <= 1 && rect.height <= 1)
+/** (t3code) The z-index a box stacks what it holds at, or null when it starts no stacking layer (a pinned box always does). */
+const stackZ = (style: CSSStyleDeclaration, inFlexOrGrid: boolean) =>
+  style.zIndex !== 'auto' && (style.position !== 'static' || inFlexOrGrid)
+    ? parseInt(style.zIndex, 10) || 0
+    : style.position === 'fixed' || style.position === 'sticky'
+      ? 0
+      : null
+
 /** (t3code) A box whose content shows outside it: nothing clips it, nor hides it from view. */
 const spills = (style: CSSStyleDeclaration) => style.overflowX === 'visible' && style.overflowY === 'visible' && style.clipPath === 'none'
 
@@ -809,6 +817,15 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   const originX = origin.left
   const originY = origin.top
   const deferred: { element: Element; opacity: number }[] = []
+  // (t3code) `under`'s top-level layer (its ancestor among `root`'s children) and the z-index of the
+  // outermost stacking box on its way there. `settled`: boxes lying under it with all they hold.
+  const settled = new Set<Element>()
+  let underZ = 0
+  for (let el = under; el && el !== root; el = el.parentElement) {
+    const z = stackZ(getComputedStyle(el), !!el.parentElement && /flex|grid/.test(getComputedStyle(el.parentElement).display))
+    if (z !== null) underZ = z
+    if (el.parentElement === root) settled.add(el)
+  }
   const intersects = (rect: DOMRect) =>
     !region || (rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom)
   const lang = localeOf(document.documentElement.lang)
@@ -862,9 +879,21 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
-        // (t3code) Over `under`: CSS stacks boxes of one z-index, and portals, in document order. Later glass
-        // goes wherever it paints: two live glasses that saw each other would feed back until both were one colour.
-        if (under && (layer >= 2 || node.hasAttribute('data-glass-host')) && under.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) continue
+        if (under) {
+          const follows = !!(under.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+          // (t3code) Later glass is left out wherever it paints: two live glasses that saw each other
+          // would feed back until both were one colour.
+          if (follows && node.hasAttribute('data-glass-host')) continue
+          if (settled.has(element) || settled.has(node)) settled.add(node)
+          else {
+            // (t3code) Another top-level layer: CSS stacks it against `under` by z-index, then document order.
+            const own = stackZ(childStyle, inFlexOrGrid)
+            if (own !== null || position !== 'static') {
+              if ((own ?? 0) > underZ || ((own ?? 0) === underZ && follows)) continue
+              if (own !== null) settled.add(node)
+            }
+          }
+        }
         children.push({ node, childStyle, layer, z, rect })
       }
       // The sort is stable: within a layer, document order.
