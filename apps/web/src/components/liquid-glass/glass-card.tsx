@@ -17,6 +17,7 @@
 import { useMemo, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
+import { GLASS_CARD_LINE } from '../../liquidGlassTheme' // (t3code) the app's one card line
 
 export type GlassCardProps = {
   children?: ReactNode
@@ -40,24 +41,17 @@ export type GlassCardProps = {
 // The card's own glass: the rim pulls the backdrop towards the centre by 6.5% of the viewport,
 // fading as (1 − d / (0.7 × half))^12, so the bend stays close to the edge; then a 3 px frost over
 // the bent picture, 1.5 times as saturated, under an 85% white tint (62% of rgb(40 40 40) on a dark
-// page). Light glass draws no line at its edge. Dark glass has a white line (DARK_LINE) just inside its
+// page). (t3code) Light and dark glass draw the app's one card line (GLASS_CARD_LINE) just inside its
 // rim, 0.95 px wide, and a 0.1 px black outline at 17% on its very edge (DARK, below). The dark
 // tint, the frost and the saturation are those of Glisse's glass (github.com/0kzh/glisse, MIT);
 // the white tint is heavier than its 60%, so what is on a light card reads over any colour. No
 // colour split, no light. The drop shadow is CSS (SHADOW, below), two soft layers under the card,
 // so it reads the same at every card size.
-/**
- * (t3code) Dark glass's line, for every card and surface (glass-popup.tsx): white at 15%, 0.95 px
- * wide. The kit's 45% reads as a hard edge on t3code's dark surfaces.
- */
-export const DARK_LINE = { alpha: 0.15, width: 0.95 }
 const CARD_OPTICS: GlassOptics = {
   bendMode: 'radial',
-  // Light glass has neither line: their colours and widths stay, so a `borderAlpha` or an
-  // `outlineAlpha` of yours is all it takes to draw one.
   borderColor: '#000000',
-  borderAlpha: 0,
-  borderWidth: DARK_LINE.width,
+  borderAlpha: GLASS_CARD_LINE.lightAlpha,
+  borderWidth: GLASS_CARD_LINE.width,
   outlineColor: '#000000',
   outlineAlpha: 0,
   outlineWidth: 0.1,
@@ -77,7 +71,7 @@ const CARD_OPTICS: GlassOptics = {
 const SHADOW = 'var(--lift-shadow, 0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08))'
 const TINT = 0.85
 /** Dark glass: its own tint colour and cover, a white line just inside the rim and a faint black outline on the very edge. */
-const DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffffff', borderAlpha: DARK_LINE.alpha, outlineColor: '#000000', outlineAlpha: 0.17 }
+const DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffffff', borderAlpha: GLASS_CARD_LINE.darkAlpha, outlineColor: '#000000', outlineAlpha: 0 }
 const BLUR = 3
 
 // The look before the glass draws (first paint, and the permanent look without WebGL2):
