@@ -1,5 +1,6 @@
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
 import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
+import { useGT } from "gt-react";
 import { SearchIcon } from "lucide-react";
 import { createContext, use, useEffect, useLayoutEffect, useRef } from "react";
 import type * as React from "react";
@@ -178,6 +179,7 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
   const glass = use(CommandGlassContext);
+  const gt = useGT();
   if (glass) {
     const { startAddon, size: _size, showTrigger: _trigger, showClear, ...rest } = props;
     return (
@@ -195,6 +197,7 @@ function CommandInput({
               className="w-full -outline-offset-2!"
               start={startAddon ?? <SearchIcon />}
               clearable={showClear ?? false}
+              clearLabel={gt`Clear search`}
             />
           }
           {...rest}

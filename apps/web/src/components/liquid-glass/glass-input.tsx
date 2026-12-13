@@ -194,8 +194,10 @@ export function GlassInput({
     // The change says why, as UI SDK's clear part did, and the caret goes back to the field.
     const input = host.current?.querySelector('input')
     setTyped(false)
-    if (onValueChange) onValueChange('', { reason: 'clear-press', event: event.nativeEvent })
-    else if (input) {
+    if (onValueChange) {
+      if (input && value === undefined) input.value = ''
+      onValueChange('', { reason: 'clear-press', event: event.nativeEvent })
+    } else if (input) {
       // (t3code) Rendered by a Base UI Autocomplete or Combobox, the value is the parent's and only
       // the input's own change event reaches it, so clear through the DOM as typing would.
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '')
@@ -250,8 +252,10 @@ export function GlassInput({
       data-glass-host=""
       // (t3code) A press on the glass around the text (its padding, an icon, the melted droplet's
       // spot) keeps the caret in the field instead of handing focus to whatever holds the field.
+      // A portaled popup opened from `end` (a menu) bubbles its presses here through React.
       onMouseDown={(event) => {
-        if (event.target instanceof Element && event.target.closest('input,button,a,[role="button"]')) return
+        if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
+        if (event.target.closest('input,button,a,[role="button"]')) return
         event.preventDefault()
         host.current?.querySelector('input')?.focus()
       }}
