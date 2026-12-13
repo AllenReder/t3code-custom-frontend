@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+import { GlassLayer } from "~/components/liquid-glass/glass-layer";
 import { cn } from "~/lib/utils";
 import { Input, type InputProps } from "~/components/ui/input";
 
@@ -20,7 +21,9 @@ const inputGroupVariants = cva(
         default:
           "border-input bg-background not-dark:bg-clip-padding shadow-xs/5 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--control-radius)-1px)] not-has-[input:disabled,textarea:disabled]:not-has-[input:focus-visible,textarea:focus-visible]:not-has-[input[aria-invalid=true],textarea[aria-invalid=true]]:before:shadow-[0_1px_--theme(--color-black/4%)] dark:bg-input/32 dark:not-has-[input:disabled,textarea:disabled]:not-has-[input:focus-visible,textarea:focus-visible]:not-has-[input[aria-invalid=true],textarea[aria-invalid=true]]:before:shadow-[0_-1px_--theme(--color-white/6%)]",
         popover:
-          "dropdown-glass rounded-2xl **:[input]:ps-[calc(var(--radius-2xl)-1px)] has-[input:focus-visible,textarea:focus-visible]:ring-0 has-[input:focus-visible,textarea:focus-visible]:border-[color-mix(in_srgb,var(--contrast-foreground)_18%,transparent)]",
+          // A liquid glass field (InputGroup draws the glass), a capsule as every glass field is,
+          // frosted until the glass draws.
+          "rounded-full border-border bg-background/70 backdrop-blur-md **:[input]:ps-4 has-[input:focus-visible,textarea:focus-visible]:ring-0",
         ghost:
           "border-transparent bg-transparent shadow-none hover:bg-muted/40 has-[input:focus-visible,textarea:focus-visible]:bg-background",
       },
@@ -28,19 +31,31 @@ const inputGroupVariants = cva(
   },
 );
 
+// GlassInput's glass, so a find bar and the sidebar's search are one material.
+const FIELD_OPTICS = { dark: {} };
+
 function InputGroup({
   className,
   variant,
   size,
+  children,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupVariants>) {
+  const glass = variant === "popover";
   return (
     <div
       className={cn(inputGroupVariants({ variant, size }), className)}
       data-slot="input-group"
       role="group"
+      {...(glass && { "data-glass-host": "" })}
       {...props}
-    />
+    >
+      {/* The glass layer must be the host's first child. */}
+      {glass ? (
+        <GlassLayer tint={0.74} blur={3.5} swell={false} droplet="none" optics={FIELD_OPTICS} />
+      ) : null}
+      {children}
+    </div>
   );
 }
 
