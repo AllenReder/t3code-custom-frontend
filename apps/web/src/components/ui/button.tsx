@@ -91,7 +91,7 @@ interface ButtonProps extends useRender.ComponentProps<"button"> {
   size?: ButtonSize;
 }
 
-/** Inside it, a button is a liquid glass button: a dialog's footer, a solid card's actions. */
+/** Inside it, a button is a liquid glass button, as the `glass` variant is: a dialog's footer. */
 const GlassButtons = createContext(false);
 
 /** Glass tinted with the button's own colour; any other variant is clear glass. */
@@ -100,19 +100,23 @@ const glassFill: Partial<Record<ButtonVariant, string>> = {
   destructive: "bg-destructive text-white",
 };
 
+/** A square glass button of the same size as the plain icon button it stands in for. */
+const glassIconSize: Partial<Record<ButtonSize, string>> = {
+  icon: "size-9! px-0! sm:size-8!",
+  "icon-sm": "size-8! px-0! sm:size-7!",
+  "icon-xs": "size-7! px-0! sm:size-6!",
+};
+
 function Button(props: ButtonProps) {
   // A button rendered as another element (a link) keeps its own look.
-  return use(GlassButtons) && !props.render ? (
-    <FooterGlassButton {...props} />
-  ) : (
-    <PlainButton {...props} />
-  );
+  const glass = (use(GlassButtons) || props.variant === "glass") && !props.render;
+  return glass ? <LiquidGlassButton {...props} /> : <PlainButton {...props} />;
 }
 
-function FooterGlassButton({
+function LiquidGlassButton({
   className,
   variant = "default",
-  size: _size,
+  size,
   render: _render,
   ...props
 }: ButtonProps) {
@@ -122,7 +126,7 @@ function FooterGlassButton({
       {...props}
       material={fill ? "tinted" : "clear"}
       size="sm"
-      className={cn("font-medium", fill, className)}
+      className={cn("font-medium", fill, size && glassIconSize[size], className)}
     />
   );
 }
