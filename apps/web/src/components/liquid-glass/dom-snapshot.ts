@@ -830,6 +830,8 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   const path = new Map<Element, number>()
   const branch = new Map<Element, number>()
   const follows = (el: Element) => !!under && !!(under.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const underRect = under?.getBoundingClientRect()
+  const overlaps = (a: DOMRect, b: DOMRect) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom
   for (let el = under, z = 0; el && el !== root; el = el.parentElement) {
     const own = el.parentElement && stackZ(getComputedStyle(el), /flex|grid/.test(getComputedStyle(el.parentElement).display))
     if (own != null) z = own
@@ -888,7 +890,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
-        if (under) {
+        // (t3code) Tinted glass reads nothing of the page, so clear glass beside it (not under it) can
+        // show it on both sides without the two feeding back.
+        if (under && !(node.hasAttribute('data-glass-tinted') && rect && underRect && !overlaps(rect, underRect))) {
           // (t3code) Later glass is left out wherever it paints: two live glasses that saw each other
           // would feed back until both were one colour.
           if (node.hasAttribute('data-glass-host') && follows(node)) continue

@@ -584,6 +584,7 @@ export function GlassLayer({
     if (!canvas || !host || !ctx || !engine) return
 
     const clear = material === 'clear'
+    if (!clear) host.dataset.glassTinted = ''
     let w = 0
     let h = 0
     let hasDroplet = false
@@ -1400,6 +1401,7 @@ export function GlassLayer({
       target.removeEventListener('pointerleave', onLeave)
       delete host.dataset.glassReady
       delete host.dataset.glassTone
+      delete host.dataset.glassTinted
       host.style.removeProperty('--glass-bend')
       for (const b of buds) for (const name of ['--glass-drop-x', '--glass-drop-size', '--glass-drop-out']) b.el.style.removeProperty(name)
       single?.style.removeProperty('--glass-drop-x')
