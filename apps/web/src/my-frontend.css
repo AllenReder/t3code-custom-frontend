@@ -208,7 +208,8 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
 [data-glass-pill] > [aria-hidden],
 [data-slot="composer-shell"]:has([data-composer-card][data-glass-pill])::before,
 [data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::before,
-[data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::after {
+[data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::after,
+[data-composer-card][data-glass-pill] > [data-chat-composer-surface] {
   corner-shape: round;
 }
 
@@ -217,14 +218,15 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
    calc(25 * var(--eq)) looks like a 25px circle, so concentric corners stay addition (a child's
    look plus its inset). Without corner-shape a corner is a circle, and its look is its radius.
    `--eq` is in rem, to scale with the interface size as the spacing inside a card does; `--eq-px`
-   stays put, for cards whose contents are the liquid glass kit's fixed px sizes. */
+   stays put, for cards whose contents are the liquid glass kit's fixed px sizes, and `--eq-k`
+   scales a look that mixes the two. */
 :root {
-  --eq: 0.0625rem;
-  --eq-px: 1px;
+  --eq-k: 1;
+  --eq: calc(var(--eq-k) * 0.0625rem);
+  --eq-px: calc(var(--eq-k) * 1px);
 }
 @supports (corner-shape: squircle) {
   :root {
-    --eq: 0.115rem;
-    --eq-px: 1.8406px;
+    --eq-k: 1.8406;
   }
 }
