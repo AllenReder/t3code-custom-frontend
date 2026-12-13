@@ -68,6 +68,8 @@ export function CommandPaletteContent({
         <div className="relative">
           <CommandInput
             autoFocus={false}
+            // The clear droplet takes the field's end, where an accessory already sits.
+            showClear={!inputAccessory}
             {...inputProps}
             ref={(input) => {
               if (!input) return;

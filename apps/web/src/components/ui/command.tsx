@@ -1,5 +1,6 @@
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
 import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";
+import { useGT } from "gt-react";
 import { SearchIcon } from "lucide-react";
 import { createContext, use, useEffect, useLayoutEffect, useRef } from "react";
 import type * as React from "react";
@@ -178,8 +179,9 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
   const glass = use(CommandGlassContext);
+  const gt = useGT();
   if (glass) {
-    const { startAddon, size: _size, showTrigger: _trigger, showClear: _clear, ...rest } = props;
+    const { startAddon, size: _size, showTrigger: _trigger, showClear, ...rest } = props;
     return (
       // With the card's 1px frame the 40px field sits 5px in, concentric with the corners. Its
       // focus ring is drawn inside it, where it doesn't fill those 5px.
@@ -194,7 +196,8 @@ function CommandInput({
               size="md"
               className="w-full -outline-offset-2!"
               start={startAddon ?? <SearchIcon />}
-              clearable={false}
+              clearable={showClear ?? false}
+              clearLabel={gt`Clear search`}
             />
           }
           {...rest}
