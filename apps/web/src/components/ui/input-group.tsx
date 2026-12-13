@@ -3,6 +3,7 @@ import type * as React from "react";
 
 import { GlassLayer } from "~/components/liquid-glass/glass-layer";
 import { cn } from "~/lib/utils";
+import { GLASS_FIELD_FROST } from "~/liquidGlassTheme";
 import { Input, type InputProps } from "~/components/ui/input";
 
 const inputGroupVariants = cva(
@@ -52,7 +53,12 @@ function InputGroup({
     >
       {/* The glass layer must be the host's first child. */}
       {glass ? (
-        <GlassLayer tint={0.74} blur={3.5} swell={false} droplet="none" optics={FIELD_OPTICS} />
+        <GlassLayer
+          blur={GLASS_FIELD_FROST.blur}
+          swell={false}
+          droplet="none"
+          optics={FIELD_OPTICS}
+        />
       ) : null}
       {children}
     </div>

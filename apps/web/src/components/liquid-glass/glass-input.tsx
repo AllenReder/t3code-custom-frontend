@@ -46,6 +46,7 @@ import { Input } from '@base-ui/react/input'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
+import { GLASS_FIELD_FROST } from '../../liquidGlassTheme' // (t3code) the app's one field frost
 
 export type GlassInputSize = 'xs' | 'sm' | 'md' | 'lg'
 
@@ -66,7 +67,7 @@ export type GlassInputProps = {
   material?: GlassMaterial
   /** Clear glass: how much tint covers the backdrop (0–1, default 0.74, as Search's). */
   tint?: number
-  /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3.5, as Search's). */
+  /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default: the app's field frost, GLASS_FIELD_FROST). */
   blur?: number
   /** Fine-tuning of the glass (see GlassOptics). */
   optics?: GlassOptics
@@ -170,7 +171,7 @@ export function GlassInput({
   shake = true,
   material = 'clear',
   tint = 0.74,
-  blur = 3.5,
+  blur = GLASS_FIELD_FROST.blur,
   optics,
   className = '',
   inputClassName = '',
