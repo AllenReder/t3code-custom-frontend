@@ -134,7 +134,7 @@ function CommandDialogPopup({
           ref={popupRef}
           className={cn(
             DIALOG_POPUP_BASE_CLASS,
-            "pointer-events-auto max-h-105 max-w-xl rounded-2xl text-foreground data-ending-style:pointer-events-none",
+            "pointer-events-auto max-h-105 max-w-xl rounded-[calc(25*var(--eq))] text-foreground data-ending-style:pointer-events-none",
             className,
           )}
           // A liquid glass card in place of the dialog's fill, border and shadow. `live`: what
@@ -178,7 +178,9 @@ function CommandInput({
   if (glass) {
     const { startAddon, size: _size, showTrigger: _trigger, showClear: _clear, ...rest } = props;
     return (
-      <div className="px-2.5 pt-2.5 pb-1">
+      // With the card's 1px frame the 40px field sits 5px in, concentric with the corners. Focus
+      // stays in it while the palette is open, and its ring would fill those 5px.
+      <div className="px-1 pt-1 pb-1">
         <AutocompletePrimitive.Input
           autoFocus
           className={className}
@@ -187,7 +189,7 @@ function CommandInput({
           render={
             <GlassInput
               size="md"
-              className="w-full"
+              className="w-full outline-none!"
               start={startAddon ?? <SearchIcon />}
               clearable={false}
             />
@@ -281,10 +283,13 @@ function CommandItem({
   active,
   ...props
 }: React.ComponentProps<typeof AutocompleteItem> & { active?: boolean }) {
+  const glass = use(CommandGlassContext);
   return (
     <AutocompleteItem
       className={cn(
-        "rounded-lg py-1.5 data-selected:bg-(--contrast-command-selected) data-highlighted:bg-(--contrast-command-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--contrast-command-highlight) [&[data-highlighted][data-selected]]:text-foreground",
+        // On glass a row is a capsule: 16px ends 9px inside the card match its 25px corners.
+        glass ? "rounded-full" : "rounded-lg",
+        "py-1.5 data-selected:bg-(--contrast-command-selected) data-highlighted:bg-(--contrast-command-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--contrast-command-highlight) [&[data-highlighted][data-selected]]:text-foreground",
         active !== undefined &&
           "cursor-pointer hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit data-selected:bg-transparent data-selected:text-inherit [&[data-highlighted][data-selected]]:bg-transparent [&[data-highlighted][data-selected]]:text-inherit",
         active && "bg-accent! text-accent-foreground!",
@@ -314,7 +319,7 @@ function CommandFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative flex items-center justify-between gap-2 rounded-b-[calc(var(--radius-2xl)-1px)] border-t border-foreground/[0.07] bg-foreground/[0.025] px-[var(--command-content-inset)] py-2.5 font-medium text-sm text-muted-foreground [&_[data-slot=kbd-group]]:font-sans [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0",
+        "relative flex items-center justify-between gap-2 rounded-b-[calc(24*var(--eq))] border-t border-foreground/[0.07] bg-foreground/[0.025] px-[var(--command-content-inset)] py-2.5 font-medium text-sm text-muted-foreground [&_[data-slot=kbd-group]]:font-sans [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0",
         className,
       )}
       data-slot="command-footer"
