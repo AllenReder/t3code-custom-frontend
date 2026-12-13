@@ -368,7 +368,9 @@ export function AssistantCitationChip({
               ref={commentPopupRef}
               aria-label={gt`Edit citation comment`}
               width="md"
-              padding="compact"
+              // A glass card's corner, concentric with its glass buttons 8px in (the editor's padding).
+              variant="card"
+              padding="none"
               onPointerDown={(event) => event.stopPropagation()}
             >
               <AssistantCitationCommentEditor

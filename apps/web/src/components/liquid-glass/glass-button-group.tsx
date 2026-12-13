@@ -48,6 +48,7 @@ import {
   type HTMLAttributes,
   type ReactElement,
   type ReactNode,
+  type Ref, // (t3code)
 } from 'react'
 
 import type { GlassTempo } from './engine'
@@ -67,6 +68,10 @@ export type GlassButtonGroupProps = {
   material?: GlassMaterial
   /** Clear glass: how much tint covers the backdrop (0–1). */
   tint?: number
+  /** (t3code) Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 0, sharp). */
+  blur?: number
+  /** (t3code) Repaint the backdrop every frame, for a group that comes and goes over the page (GlassLayer's `live`). */
+  live?: boolean
   /** Stops every item from being used. They stay reachable with the arrow keys, so the group keeps its tab stop. */
   disabled?: boolean
   /** Whether the arrow keys wrap from the last item to the first (default true). Set on the outermost group. */
@@ -74,6 +79,8 @@ export type GlassButtonGroupProps = {
   /** `quick`: a label or an icon that changes comes in over 250 ms instead of about 400 (Emil Kowalski's timings). Default: the page's tempo (`setGlassTempo`), else `default`. Set on the outermost group. */
   tempo?: GlassTempo
   className?: string
+  /** (t3code) The toolbar element, for a group placed by hand. */
+  ref?: Ref<HTMLDivElement>
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>
 
 export type GlassButtonGroupItemProps = {
@@ -91,6 +98,8 @@ export type GlassButtonGroupItemProps = {
   className?: string
   /** (t3code) Base UI's: `false` with `disabled` takes the item out of the toolbar's tab stop and arrow keys. */
   focusableWhenDisabled?: boolean
+  /** (t3code) The item's button. */
+  ref?: Ref<HTMLButtonElement>
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'>
 
 type Group = { size: GlassButtonGroupSize; vertical: boolean }
@@ -164,6 +173,8 @@ export function GlassButtonGroup({
   size = 'md',
   material = 'tinted',
   tint,
+  blur,
+  live,
   disabled,
   loop,
   tempo,
@@ -197,7 +208,7 @@ export function GlassButtonGroup({
       {...rest}
     >
       {/* The glass layer must be the host's first child. */}
-      {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} optics={vertical ? STACKED : undefined} />}
+      {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} blur={blur} live={live} optics={vertical ? STACKED : undefined} />}
       <GroupContext.Provider value={{ size, vertical }}>{children}</GroupContext.Provider>
     </Frame>
   )
