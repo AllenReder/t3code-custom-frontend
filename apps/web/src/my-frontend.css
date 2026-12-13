@@ -11,6 +11,9 @@
   /* A glass popup surface (popover, select, toast, banner, link preview) looks like a 17px circle:
      under half the height of two lines of text, so only a one-line one is drawn as a capsule. */
   --radius-glass-popup: calc(17 * var(--eq));
+  /* A menu, select or combobox under a coarse pointer (sm and up it is a popup surface's): its
+     rows are taller. */
+  --radius-glass-menu: calc(19 * var(--eq));
   /* A corner control 4px inside a popup surface, concentric with it. */
   --radius-glass-popup-inset: calc(13 * var(--eq));
   /* A whole surface, glass or solid: a dialog, a card popover. */

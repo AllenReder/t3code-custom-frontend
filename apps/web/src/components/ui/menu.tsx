@@ -69,7 +69,7 @@ function MenuPopup({
           className={cn(
             // Rows are capsules 4px in; the corner looks like their half height plus the inset (--eq),
             // a pixel less, so a two-row menu stays under half its height and is not drawn as a capsule.
-            "relative flex origin-(--transform-origin) rounded-[calc(19*var(--eq))] outline-none focus:outline-none sm:rounded-[calc(17*var(--eq))]",
+            "relative flex origin-(--transform-origin) rounded-glass-menu outline-none focus:outline-none sm:rounded-glass-popup",
             // Electron drag hit-testing ignores z-index; opt portaled menus out to keep overlapping rows
             // hoverable.
             "[-webkit-app-region:no-drag]",

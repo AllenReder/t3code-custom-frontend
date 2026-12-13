@@ -37,7 +37,7 @@ function PreviewCardPopup({
           className={cn(
             "relative origin-(--transform-origin) text-popover-foreground outline-none transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
             // A popover's corner (--eq), or the one every liquid glass card shares.
-            variant === "card" ? "rounded-[calc(25*var(--eq))]" : "rounded-[calc(17*var(--eq))]",
+            variant === "card" ? "rounded-glass-card" : "rounded-glass-popup",
             className,
           )}
           data-slot="preview-card-popup"
