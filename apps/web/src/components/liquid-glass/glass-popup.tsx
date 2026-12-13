@@ -62,6 +62,7 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
+import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control look
 import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { DARK_LINE } from './glass-card'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
@@ -918,13 +919,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       blob: s.blob,
       bevel: DESIGN_HEIGHT * 0.42,
       // The engine scales the shadow with `strength`, so both leave together as the card arrives.
-      shadow: 0.12 * lerp(0.55, 1, s.t),
-      shadowSoftness: 34 * lerp(0.6, 1, s.t),
-      shadowOffset: 22 * lerp(0.5, 1, s.t),
+      shadow: GLASS_CONTROL_SHADOW.strength * lerp(0.55, 1, s.t),
+      shadowSoftness: GLASS_CONTROL_SHADOW.softness * lerp(0.6, 1, s.t),
+      shadowOffset: GLASS_CONTROL_SHADOW.offset * lerp(0.5, 1, s.t),
       // (A clear surface keeps the rim light and reflections a button has.)
       strength: clear ? 1 : 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: lerp(1.6, CARD_.bendCurve, card), bendDepth: lerp(1, CARD_.bendDepth, card), saturation: lerp(1, CARD_.saturation, card), frostEdge: CARD_.frostEdge, fresnel: 1 - card },
+      tune: { ...GLASS_CONTROL_LIGHT, bendCurve: lerp(1.6, CARD_.bendCurve, card), bendDepth: lerp(1, CARD_.bendDepth, card), saturation: lerp(1, CARD_.saturation, card), frostEdge: CARD_.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
       border: card > 0 ? (lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
       borderAlpha: card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
