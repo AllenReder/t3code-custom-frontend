@@ -5,16 +5,12 @@ import { use, useRef, type ComponentProps } from "react";
 
 import { useLiveWhileScrolledBehind } from "~/hooks/useLiveWhileScrolledBehind";
 import { cn } from "~/lib/utils";
-import { GLASS_ATTACHED_TINT_ADD } from "~/liquidGlassTheme";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { HiddenThreadContext } from "./backgroundThread";
 
 export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "warning";
-
-/** Tinted more than other glass, as part of the composer. */
-const ATTACHED_OPTICS = { tintAdd: GLASS_ATTACHED_TINT_ADD };
 
 /**
  * A liquid glass card. An attached one tucks under the composer with a tab's corner and is live, as
@@ -45,7 +41,6 @@ function Surface({
       {...props}
       ref={setRef}
       live={!hidden && (!detached || live)}
-      {...(!detached && { optics: ATTACHED_OPTICS })}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
       className={cn(
