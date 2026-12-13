@@ -2,6 +2,7 @@ import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   type ReactNode,
   type RefObject,
+  use,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,6 +11,7 @@ import {
 
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { GlassPopupContext } from "~/components/liquid-glass/glass-popup";
 import { cn } from "~/lib/utils";
 import { ComboboxListVirtualized } from "./ui/combobox";
 import { getVirtualizedScrollFadeClassName } from "./ui/scroll-area";
@@ -22,6 +24,7 @@ const LIST_STYLE = {
   paddingTop: LIST_VERTICAL_PADDING,
   paddingBottom: LIST_VERTICAL_PADDING,
 } as const;
+const GLASS_LIST_STYLE = { paddingTop: 0, paddingBottom: 0 } as const;
 const VIRTUALIZED_COMBOBOX_SCROLL_MARGIN = { start: 24, end: 24 } as const;
 
 interface HighlightSnapshot {
@@ -167,8 +170,11 @@ function VirtualizedComboboxListInner({
     controller.getHighlightSnapshot,
   );
   const pinnedIndex = resolvePinnedIndex(items, highlight);
+  // On a glass menu the rows run edge to edge, lined up with the search field above them.
+  const glass = use(GlassPopupContext) !== null;
+  const verticalPadding = glass ? 0 : LIST_VERTICAL_PADDING;
 
-  const estimatedContentHeight = items.length * estimatedItemSize + LIST_VERTICAL_PADDING * 2;
+  const estimatedContentHeight = items.length * estimatedItemSize + verticalPadding * 2;
   const estimatedHeight = Math.min(estimatedContentHeight, MAX_LIST_HEIGHT);
   const [initialScrollIndex] = useState(() =>
     initialSelectedIndex !== undefined && initialSelectedIndex > 0 && items.length > 5
@@ -258,11 +264,12 @@ function VirtualizedComboboxListInner({
           onScroll={updateMetrics}
           onLayout={updateMetrics}
           onReady={updateMetrics}
-          style={LIST_STYLE}
-          contentContainerClassName={layoutState.overflows ? "ps-1 pe-0" : "px-1"}
+          style={glass ? GLASS_LIST_STYLE : LIST_STYLE}
+          contentContainerClassName={glass ? "" : layoutState.overflows ? "ps-1 pe-0" : "px-1"}
           className={cn(
             "min-h-0 h-full overflow-x-hidden overscroll-y-contain [&::-webkit-scrollbar-track]:my-1",
-            layoutState.overflows && "scrollbar-gutter-stable",
+            // A scrollbar would push the rows in from the right; the scroll fades still show overflow.
+            glass ? "[scrollbar-width:none]" : layoutState.overflows && "scrollbar-gutter-stable",
             getVirtualizedScrollFadeClassName({
               top: layoutState.topFade,
               bottom: layoutState.bottomFade,

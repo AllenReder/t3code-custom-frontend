@@ -160,3 +160,17 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
     isolation: isolate;
   }
 }
+
+/* Liquid glass and everything on it has continuous corners, the curve the glass itself draws
+   (engine.ts roundRect); a capsule keeps its semicircles. */
+:where([data-glass-host], [data-glass-popup], [data-glass-host] *, [data-glass-popup] *) {
+  corner-shape: squircle;
+}
+:where(
+  [data-glass-host],
+  [data-glass-popup],
+  [data-glass-host] *,
+  [data-glass-popup] *
+).rounded-full {
+  corner-shape: round;
+}

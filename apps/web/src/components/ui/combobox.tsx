@@ -139,7 +139,13 @@ function ComboboxSearchInput({
       <ComboboxPrimitive.Input
         data-slot="combobox-input"
         render={
-          <GlassInput size="md" className="mb-1 w-full" start={<SearchIcon />} clearable={false} />
+          // Focus never leaves it while the menu is open, and its ring would fill the 3px to the rim.
+          <GlassInput
+            size="xs"
+            className="mb-1 w-full outline-none!"
+            start={<SearchIcon />}
+            clearable={false}
+          />
         }
         {...rest}
       />
@@ -220,7 +226,9 @@ function ComboboxPopup({
             // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
             className={cn(
               "flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col text-foreground [-webkit-app-region:no-drag]",
-              glass ? "rounded-3xl p-1.5 outline-none" : "overflow-hidden",
+              // The corner traces the 34px circle of the trigger it grows from (a 30px continuous
+              // corner is within 0.4px of it); the 28px search field 3px in shares that circle's centre.
+              glass ? "rounded-[30px] p-[3px] outline-none" : "overflow-hidden",
             )}
             data-slot="combobox-popup"
             {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
@@ -229,7 +237,8 @@ function ComboboxPopup({
             {glass ? (
               <>
                 <GlassPopupSurface popup={glass} />
-                <div data-glass-list="" className="flex min-h-0 flex-1 flex-col">
+                {/* Concentric with the surface (30px − its 3px padding), so the kit needn't shrink it to fit. */}
+                <div data-glass-list="" className="flex min-h-0 flex-1 flex-col rounded-[27px]">
                   {children}
                 </div>
               </>
@@ -260,7 +269,7 @@ function ComboboxItem({
       className={cn(
         glass
           ? // The liquid glass menu's row.
-            "relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 text-[15px] font-medium whitespace-nowrap outline-none select-none data-disabled:cursor-not-allowed data-disabled:opacity-64 data-highlighted:bg-current/10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+            "relative flex h-10 cursor-pointer items-center rounded-full px-3.5 text-[15px] font-medium whitespace-nowrap outline-none select-none data-disabled:cursor-not-allowed data-disabled:opacity-64 data-highlighted:bg-current/10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
           : "flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base outline-none not-data-disabled:hover:bg-foreground/[0.09] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-selected:text-foreground data-highlighted:bg-foreground/[0.09] data-highlighted:text-accent-foreground [&[data-highlighted][data-selected]]:bg-foreground/[0.09] [&[data-highlighted][data-selected]]:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         selectedFill && "data-selected:bg-foreground/[0.06]",
         className,
