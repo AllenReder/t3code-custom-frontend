@@ -15,14 +15,14 @@ function PreviewCardPopup({
   align = "start",
   side = "top",
   sideOffset = 6,
-  glass = false,
+  variant = "default",
   ...props
 }: PreviewCardPrimitive.Popup.Props & {
   align?: PreviewCardPrimitive.Positioner.Props["align"];
   side?: PreviewCardPrimitive.Positioner.Props["side"];
   sideOffset?: PreviewCardPrimitive.Positioner.Props["sideOffset"];
-  /** A liquid glass card: the glass takes the place of the frosted panel, its corners and shadow. */
-  glass?: boolean;
+  /** `card`: a whole surface, with a glass card's corner; otherwise a popover's. */
+  variant?: "default" | "card";
 }) {
   return (
     <PreviewCardPrimitive.Portal container={usePortalContainer()}>
@@ -36,16 +36,14 @@ function PreviewCardPopup({
         <PreviewCardPrimitive.Popup
           className={cn(
             "relative origin-(--transform-origin) text-popover-foreground outline-none transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
-            // The corner every liquid glass card shares (see the composer's).
-            glass && "rounded-[calc(25*var(--eq))]",
-            !glass &&
-              "dropdown-glass rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+            // A popover's corner (--eq), or the one every liquid glass card shares.
+            variant === "card" ? "rounded-[calc(25*var(--eq))]" : "rounded-[calc(17*var(--eq))]",
             className,
           )}
           data-slot="preview-card-popup"
           // `live`: the card follows its trigger, which may swell under the pointer, so the glass
           // reads the page behind it on every frame while it is open.
-          render={glass ? <GlassCard live /> : undefined}
+          render={<GlassCard live />}
           {...props}
         />
       </PreviewCardPrimitive.Positioner>
