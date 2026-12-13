@@ -57,10 +57,15 @@ function alertChildSlot(child: React.ReactElement): string | undefined {
 }
 
 /** The chat scrolls behind a banner as behind the composer: live only while it does. */
-function GlassAlertSurface({ className = "", ...props }: React.ComponentProps<"div">) {
-  const ref = useRef<HTMLDivElement>(null);
-  const live = useLiveWhileScrolledBehind(ref);
-  return <GlassCard {...props} ref={ref} live={live} className={className} />;
+function GlassAlertSurface({ className = "", ref, ...props }: React.ComponentProps<"div">) {
+  const own = useRef<HTMLDivElement | null>(null);
+  const live = useLiveWhileScrolledBehind(own);
+  const setRef = (node: HTMLDivElement | null) => {
+    own.current = node;
+    if (typeof ref === "function") return ref(node);
+    if (ref) ref.current = node;
+  };
+  return <GlassCard {...props} ref={setRef} live={live} className={className} />;
 }
 
 function Alert({

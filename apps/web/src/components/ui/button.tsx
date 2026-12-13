@@ -100,11 +100,14 @@ const glassFill: Partial<Record<ButtonVariant, string>> = {
   destructive: "bg-destructive text-white",
 };
 
-/** A square glass button of the same size as the plain icon button it stands in for. */
-const glassIconSize: Partial<Record<ButtonSize, string>> = {
+/** The plain button's size on a glass one: square for an icon, wrapping for a long label. */
+const glassSize: Partial<Record<ButtonSize, string>> = {
   icon: "size-9! px-0! sm:size-8!",
   "icon-sm": "size-8! px-0! sm:size-7!",
   "icon-xs": "size-7! px-0! sm:size-6!",
+  multiline: "h-auto! min-h-9 py-1.5 whitespace-normal! sm:min-h-8",
+  "sm-multiline": "h-auto! min-h-8 py-1 whitespace-normal! sm:min-h-7",
+  "xs-multiline": "h-auto! min-h-7 py-1 whitespace-normal! sm:min-h-6",
 };
 
 function Button(props: ButtonProps) {
@@ -126,7 +129,7 @@ function LiquidGlassButton({
       {...props}
       material={fill ? "tinted" : "clear"}
       size="sm"
-      className={cn("font-medium", fill, size && glassIconSize[size], className)}
+      className={cn("font-medium", fill, size && glassSize[size], className)}
     />
   );
 }

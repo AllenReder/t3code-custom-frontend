@@ -267,3 +267,21 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
 :where([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
   corner-shape: squircle;
 }
+
+/* An attached composer card's tucked-in bottom is masked away: the composer's glass shows the chat
+   there, not the card under it. One gradient, so glass behind it reads the mask too (dom-snapshot);
+   the overlap bleeds 1px past the seam for Chromium's fractional-pixel backdrop loss. */
+[data-composer-banner-surface="attached"] {
+  mask-image: linear-gradient(
+    to top,
+    transparent var(--chat-composer-attachment-overlap),
+    black var(--chat-composer-attachment-overlap)
+  );
+}
+
+/* A glass find bar's input sits in a wrapper, out of reach of the kit's focus ring for a field
+   (glass-layer.tsx), so the bar draws the same ring. */
+[data-slot="input-group"][data-glass-ready]:has(input:focus-visible) {
+  outline: 2px solid #3291ff;
+  outline-offset: 2px;
+}
