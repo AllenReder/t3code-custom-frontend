@@ -2,7 +2,7 @@ import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import { mountContextMenuGlass } from "./contextMenuGlass";
-import { growMenu, hideMenuUntilGrown, shrinkMenu } from "./contextMenuMotion";
+import { growMenu, hideMenuUntilGrown, settledRect, shrinkMenu } from "./contextMenuMotion";
 import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 
@@ -605,7 +605,8 @@ export function showContextMenuFallback<T extends string>(
           };
           const openSubmenu = (focusFirstItem = false) => {
             if (submenuTriggerStack[level + 1] !== button || !menuStack[level + 1]) {
-              const rect = button.getBoundingClientRect();
+              // Placed against the parent as it will be, not as it is part way through growing.
+              const rect = settledRect(menu, button.getBoundingClientRect());
               const nextLeft = rect.right + 4;
               const nextTop = rect.top;
               openMenu(item.children!, nextLeft, nextTop, level + 1, button);
@@ -775,7 +776,10 @@ export function showContextMenuFallback<T extends string>(
         menu.style.width = "max-content";
         menu.style.maxWidth = "min(24rem, calc(100vw - 0.5rem))";
         const { width } = menu.getBoundingClientRect();
-        const triggerRect = parentTrigger.getBoundingClientRect();
+        const triggerRect = settledRect(
+          menuStack[level - 1],
+          parentTrigger.getBoundingClientRect(),
+        );
         const roomLeft = triggerRect.left - 4;
         const roomRight = window.innerWidth - preferredLeft;
         const flipLeft = width > roomRight && roomLeft > roomRight;

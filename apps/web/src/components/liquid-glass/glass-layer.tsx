@@ -1069,7 +1069,7 @@ export function GlassLayer({
                   const lx = r.left + (r.width - w * sa) / 2
                   const ly = r.top + (r.height - h * sa) / 2
                   const target = back.canvas
-                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}`
+                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}:${sa.toFixed(3)}` // (t3code) sa
                   const now = performance.now()
                   if (!page.ctx) page.ctx = page.canvas.getContext('2d')
                   const region = { left: lx - padX * sa, top: ly - padTop * sa, right: lx + (w + padX) * sa, bottom: ly + (h + padBottom) * sa }
@@ -1091,7 +1091,8 @@ export function GlassLayer({
                     scrollX === page.sx && scrollY === page.sy
                       ? touching.every((el) => page.painted.includes(el))
                       : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom)
-                  const rides = !liveRef.current && still && page.size === `${target.width}:${target.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05
+                  // (t3code) Only a picture taken at the same scale (page.sa) rides along.
+                  const rides = !liveRef.current && page.sa === sa && still && page.size === `${target.width}:${target.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05
                   // A picture taken with room to spare (`slack`) still holds the page behind glass that
                   // has moved or grown since, as long as all the glass reads lies inside it: the same
                   // picture is read from where the glass now is. Under the same terms as a scroll.
@@ -1102,7 +1103,7 @@ export function GlassLayer({
                   // (A twentieth of a px either way, as a scroll is given: glass with no room one way has not moved that way.)
                   const holds =
                     !liveRef.current &&
-                    sa === 1 && // (t3code)
+                    sa === 1 && page.sa === 1 && // (t3code)
                     page.ex + page.ey > 0 &&
                     still &&
                     at.a === page.a &&
@@ -1137,6 +1138,7 @@ export function GlassLayer({
                     page.size = `${target.width}:${target.height}`
                     page.lx = lx
                     page.ly = ly
+                    page.sa = sa // (t3code) the scale the picture was taken at
                     page.sx = scrollX
                     page.sy = scrollY
                     const rx = liveRef.current ? 0 : roomX

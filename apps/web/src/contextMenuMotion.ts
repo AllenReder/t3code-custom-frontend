@@ -15,8 +15,12 @@ function springEasing(period: number, bounce: number) {
   return { easing: `linear(${points.join(",")})`, duration: seconds * 1000 };
 }
 
-const GROW = springEasing(0.4, 0.25);
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+// `linear()` is newer than the browsers the app targets, and WAAPI throws on an easing it can't parse.
+const GROW =
+  typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)")
+    ? springEasing(0.4, 0.25)
+    : { easing: EASE_OUT, duration: 300 };
 
 const openAnimations = new WeakMap<HTMLElement, Animation[]>();
 const closing = new WeakSet<HTMLElement>();
@@ -43,9 +47,10 @@ export function growMenu(
   origin: { x: number; y: number },
   fromScale: number,
 ): void {
-  if (closing.has(menu) || !moves(menu)) return;
-  menu.style.transformOrigin = `${origin.x}px ${origin.y}px`;
+  if (closing.has(menu)) return;
   menu.style.opacity = "";
+  if (!moves(menu)) return;
+  menu.style.transformOrigin = `${origin.x}px ${origin.y}px`;
   // Liquid glass reads the page it covers on screen while this is set, not its unscaled box.
   menu.dataset.glassScaled = "";
   const grow = menu.animate([{ transform: `scale(${fromScale})` }, { transform: "none" }], GROW);
@@ -78,11 +83,13 @@ export function shrinkMenu(menu: HTMLElement, content: HTMLElement | null, remov
   menu.dataset.glassScaled = "";
   menu.setAttribute("aria-hidden", "true");
   menu.style.pointerEvents = "none";
-  // Shut half way through growing, it shrinks from the size it had reached.
+  // Shut half way through growing, it shrinks from the size it had reached, its rows as they were.
   const { transform, opacity } = getComputedStyle(menu);
+  const rows = content ? getComputedStyle(content) : null;
+  const rowsFrom = { opacity: rows?.opacity ?? "1", filter: rows?.filter ?? "none" };
   for (const animation of openAnimations.get(menu) ?? []) animation.cancel();
   openAnimations.delete(menu);
-  content?.animate([{ opacity: 1 }, { opacity: 0 }], {
+  content?.animate([rowsFrom, { opacity: 0, filter: rowsFrom.filter }], {
     duration: 100,
     easing: "ease-out",
     fill: "forwards",
@@ -97,4 +104,20 @@ export function shrinkMenu(menu: HTMLElement, content: HTMLElement | null, remov
       { duration: 220, easing: EASE_OUT, fill: "forwards" },
     )
     .finished.then(remove, remove);
+}
+
+/** Where `rect`, measured inside `menu`, lies once the menu has finished growing. */
+export function settledRect(menu: HTMLElement | undefined, rect: DOMRect): DOMRect {
+  if (!menu || !openAnimations.has(menu) || typeof getComputedStyle !== "function") return rect;
+  const scale = Number(/^matrix\(([^,]+)/.exec(getComputedStyle(menu).transform)?.[1]);
+  if (!(scale > 0) || scale === 1) return rect;
+  const [originX = 0, originY = 0] = menu.style.transformOrigin.split(" ").map(Number.parseFloat);
+  const x = Number.parseFloat(menu.style.left) + originX;
+  const y = Number.parseFloat(menu.style.top) + originY;
+  return new DOMRect(
+    x + (rect.left - x) / scale,
+    y + (rect.top - y) / scale,
+    rect.width / scale,
+    rect.height / scale,
+  );
 }
