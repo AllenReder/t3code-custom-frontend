@@ -10,7 +10,7 @@ import {
 import {
   ControlledOpenContext,
   DialogAction,
-  renderRetainedGlassPopup,
+  renderRetainedPopup,
   useDialogActionInitialFocus,
 } from "~/components/ui/dialog";
 import { usePortalContainer } from "./portal-container";
@@ -72,7 +72,7 @@ function AlertDialogPopup({
         )}
         data-slot="alert-dialog-popup"
         initialFocus={initialFocus}
-        render={renderRetainedGlassPopup}
+        render={renderRetainedPopup}
         {...props}
       />
     ),
@@ -112,7 +112,7 @@ function AlertDialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(25*var(--eq))]",
+        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
         variant === "default" && "border-t bg-muted/72 py-4",
         variant === "bare" && "pb-6",
         className,
