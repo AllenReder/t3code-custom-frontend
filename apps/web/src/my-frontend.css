@@ -201,17 +201,21 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
   corner-shape: round;
 }
 /* Glass whose corners reach half its height is drawn as a capsule (glass-layer marks it
-   data-glass-pill), whatever curve its radius asks for: its shadow, and the composer's pane and
-   outline around its card, round off the same way. */
+   data-glass-pill), whatever curve its radius asks for: its shadow rounds off the same way. */
 [data-glass-pill],
 [data-glass-pill]::before,
 [data-glass-pill]::after,
 [data-glass-pill] > [aria-hidden],
-[data-slot="composer-shell"]:has([data-composer-card][data-glass-pill])::before,
-[data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::before,
-[data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::after,
 [data-composer-card][data-glass-pill] > [data-chat-composer-surface] {
   corner-shape: round;
+}
+
+/* The composer's CSS pane and outline lie under its glass card and are only its look until the
+   glass draws: once it has, they are hidden, so no backdrop blur is computed beneath it. */
+[data-slot="composer-shell"]:has([data-composer-card][data-glass-ready])::before,
+[data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::before,
+[data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::after {
+  display: none;
 }
 
 /* A continuous corner of radius R looks like a circle of about 0.54 R (the two meet on the
