@@ -33,10 +33,11 @@ export const GLASS_CARD_LINE = { width: 0.95, lightAlpha: 0.08, darkAlpha: 0.15 
 /**
  * The frost of every card and popup surface: what shows through is blurred this many px, wholly
  * (frostMix 1, as heavy at the rim as in the middle) and 1.5 times as vivid; dark glass is tinted
- * this grey. 12 px is what text behind the composer needed to stop reading through it.
+ * this grey. The kit frosts from ever smaller copies of the page as the blur grows: past about
+ * 6 px dark text behind turns into blocky smudges.
  */
 export const GLASS_CARD_FROST = {
-  blur: 12,
+  blur: 6,
   frostMix: 1,
   frostEdge: 1,
   saturation: 1.5,
