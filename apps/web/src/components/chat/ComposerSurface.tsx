@@ -73,8 +73,6 @@ function composerMainSurfaceClassName(className?: string) {
   );
 }
 
-/** Matches the composer's CSS glass (`--glass-blur`): text behind the card must not read through it. */
-const MAIN_SURFACE_BLUR = 12;
 /** How long after the last scroll the glass stops repainting every frame. */
 const SCROLL_SETTLE_MS = 150;
 /** A list this close to its end shows only the room it keeps clear for the composer. */
@@ -135,7 +133,6 @@ function MainSurface({
       data-composer-card=""
       ref={ref}
       live={live}
-      blur={MAIN_SURFACE_BLUR}
       className={composerMainSurfaceClassName(className)}
     />
   );

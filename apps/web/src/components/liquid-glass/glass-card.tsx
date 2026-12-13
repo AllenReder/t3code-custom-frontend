@@ -17,7 +17,7 @@
 import { useMemo, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
-import { GLASS_CARD_LINE } from '../../liquidGlassTheme' // (t3code) the app's one card line
+import { GLASS_CARD_FROST, GLASS_CARD_LINE } from '../../liquidGlassTheme' // (t3code) the app's one card look
 
 export type GlassCardProps = {
   children?: ReactNode
@@ -55,9 +55,9 @@ const CARD_OPTICS: GlassOptics = {
   outlineColor: '#000000',
   outlineAlpha: 0,
   outlineWidth: 0.1,
-  frostMix: 1,
-  frostEdge: 1,
-  saturation: 1.5,
+  frostMix: GLASS_CARD_FROST.frostMix,
+  frostEdge: GLASS_CARD_FROST.frostEdge,
+  saturation: GLASS_CARD_FROST.saturation,
   refraction: 1,
   bendDepth: 0.7,
   bendCurve: 12,
@@ -71,8 +71,8 @@ const CARD_OPTICS: GlassOptics = {
 const SHADOW = 'var(--lift-shadow, 0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08))'
 const TINT = 0.85
 /** Dark glass: its own tint colour and cover, a white line just inside the rim and a faint black outline on the very edge. */
-const DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffffff', borderAlpha: GLASS_CARD_LINE.darkAlpha, outlineColor: '#000000', outlineAlpha: 0 }
-const BLUR = 3
+const DARK = { tintColor: GLASS_CARD_FROST.darkTint, tint: 0.62, borderColor: '#ffffff', borderAlpha: GLASS_CARD_LINE.darkAlpha, outlineColor: '#000000', outlineAlpha: 0 }
+const BLUR = GLASS_CARD_FROST.blur
 
 // The look before the glass draws (first paint, and the permanent look without WebGL2):
 // the same tint, frost and line in CSS, through --glass-card-tint (-dark) and --glass-card-blur.
