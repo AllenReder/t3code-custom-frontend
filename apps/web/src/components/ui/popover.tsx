@@ -118,7 +118,7 @@ function PopoverPopup({
           className={cn(
             glass
               ? // Looks like a 25px circle (--eq), like every glass card; the content sits 4px in.
-                "relative flex h-(--popup-height,auto) w-(--popup-width,auto) rounded-[calc(25*var(--eq))] p-1 text-popover-foreground outline-none [-webkit-app-region:no-drag]"
+                "relative flex h-(--popup-height,auto) w-(--popup-width,auto) rounded-glass-card p-1 text-popover-foreground outline-none [-webkit-app-region:no-drag]"
               : "relative flex h-(--popup-height,auto) w-(--popup-width,auto) origin-(--transform-origin) text-popover-foreground outline-none transition-[width,height,scale,opacity] data-ending-style:opacity-0 data-starting-style:opacity-0",
             !glass && [
               // A slide replaces the scale-in, so the two never stack on the same popup.
@@ -135,8 +135,8 @@ function PopoverPopup({
                 (tooltipStyle
                   ? "w-fit rounded-2xl text-xs"
                   : variant === "card"
-                    ? "rounded-[calc(25*var(--eq))]"
-                    : "rounded-[calc(17*var(--eq))]"),
+                    ? "rounded-glass-card"
+                    : "rounded-glass-popup"),
               width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
               isPanel && "w-full overflow-visible rounded-none",
               variant === "panel-slide" &&

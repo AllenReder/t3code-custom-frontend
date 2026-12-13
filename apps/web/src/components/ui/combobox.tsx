@@ -206,7 +206,7 @@ function ComboboxPopup({
     "relative flex max-h-full min-w-(--anchor-width) max-w-(--available-width)",
     // A liquid glass card, as menus are: capsule rows 4px in, the corner concentric with them.
     !glass &&
-      "origin-(--transform-origin) rounded-[calc(19*var(--eq))] transition-[scale,opacity] sm:rounded-[calc(17*var(--eq))]",
+      "origin-(--transform-origin) rounded-glass-menu transition-[scale,opacity] sm:rounded-glass-popup",
     className,
   );
   const popup = (

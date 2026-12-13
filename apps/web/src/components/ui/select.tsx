@@ -156,7 +156,7 @@ function SelectPopup({
           <GlassCard
             live
             className={cn(
-              "relative h-full rounded-[calc(19*var(--eq))] sm:rounded-[calc(17*var(--eq))]",
+              "relative h-full rounded-glass-menu sm:rounded-glass-popup",
               matchTriggerWidth && "min-w-(--anchor-width)",
             )}
           >
