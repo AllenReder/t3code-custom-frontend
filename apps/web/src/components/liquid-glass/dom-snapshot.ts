@@ -780,6 +780,17 @@ const past = (p: Point, q: Point): Point => [2 * p[0] - q[0], 2 * p[1] - q[1]]
 
 /** Screen-reader-only text (a 1 px square) and empty boxes: never painted. */
 const isEmpty = (rect: DOMRect) => rect.width <= 0 || rect.height <= 0 || (rect.width <= 1 && rect.height <= 1)
+/**
+ * (t3code) Glass that comes after `host` in the document is over it (a popup, in its portal, opened
+ * later): left out of its picture. Two live glasses that saw each other would feed their pictures
+ * back and forth, more saturated each frame, until both were one colour.
+ */
+export const isGlassAbove = (host: Element, el: Element) =>
+  el !== host && el.hasAttribute('data-glass-host') && !!(host.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+/** (t3code) A box whose content shows outside it: nothing clips it, nor hides it from view. */
+const spills = (style: CSSStyleDeclaration) => style.overflowX === 'visible' && style.overflowY === 'visible' && style.clipPath === 'none'
+
 
 let locale: { of: string; is: string | undefined } | undefined
 /** The page's language as a locale, worked out once for each value of `lang`. */
@@ -845,7 +856,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         const position = childStyle.position
         if (position !== 'fixed' && position !== 'sticky' && childStyle.display !== 'contents') {
           rect = node.getBoundingClientRect()
-          if (isEmpty(rect) || !intersects(rect)) continue
+          // (t3code) An empty box that lets its content spill out is kept: a portal's container
+          // (Base UI's, empty) holds every menu, popover and dialog, all pinned or positioned.
+          if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
         children.push({ node, childStyle, layer, z, rect })
@@ -867,8 +880,12 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     // (Nothing on the page moves during a walk: a box measured among its siblings is still right.)
     const rect = measured ?? element.getBoundingClientRect()
     // Screen-reader-only text (a 1 px square) and empty boxes are not painted, a hairline is;
-    // nothing outside the region is visited.
-    if (isEmpty(rect) || !intersects(rect)) return
+    // nothing outside the region is visited. (t3code) What spills out of an empty box is.
+    if (isEmpty(rect)) {
+      if (spills(style)) drawChildren()
+      return
+    }
+    if (!intersects(rect)) return
     if (found) {
       if (isDeferred) found.touched = true
       else if (!found.loose) {
