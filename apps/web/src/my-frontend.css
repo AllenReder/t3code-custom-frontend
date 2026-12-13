@@ -241,3 +241,11 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
     --eq-k: 1.8406;
   }
 }
+
+/* A dialog is liquid glass: a light veil, unblurred, so the page behind it shows through the glass
+   and bends at its rim, rather than an even wash the glass would only frost. */
+:is([data-slot="dialog-backdrop"], [data-slot="alert-dialog-backdrop"]).dialog-backdrop {
+  background: color-mix(in srgb, var(--background) 25%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
