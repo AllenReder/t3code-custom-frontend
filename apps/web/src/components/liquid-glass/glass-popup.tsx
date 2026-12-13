@@ -62,9 +62,8 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control look
+import { GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control look
 import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
-import { DARK_LINE } from './glass-card'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 
 const DESIGN_HEIGHT = 120
@@ -85,8 +84,8 @@ const CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0] as Rgb, blur: 10.25, fr
 const CLEAR_CARD = { ...CARD, blur: 2, bendCurve: 1.6, bendDepth: 1 }
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
-/** The surface has no light of its own: a line draws its edge (0.3 px of black at 8% on light glass; on dark, a card's line, DARK_LINE), a soft CSS shadow lifts it. */
-const LINE = { alpha: 0.08, width: 0.3, darkAlpha: DARK_LINE.alpha, darkWidth: DARK_LINE.width }
+/** The surface has no light of its own: a line draws its edge (t3code: a card's, GLASS_CARD_LINE), a soft CSS shadow lifts it. */
+const LINE = { alpha: GLASS_CARD_LINE.lightAlpha, width: GLASS_CARD_LINE.width, darkAlpha: GLASS_CARD_LINE.darkAlpha, darkWidth: GLASS_CARD_LINE.width }
 /**
  * The same glass as a GlassCard's props, for a card that belongs to a surface and lies beside it
  * (a menu's submenu): `<GlassCard {...SURFACE_CARD} />`.

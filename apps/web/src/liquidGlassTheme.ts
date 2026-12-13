@@ -23,3 +23,9 @@ export const GLASS_CONTROL_LIGHT = {
   caustic: 0.25,
   mirror: 0.25,
 };
+
+/**
+ * The line just inside the rim of every card and popup surface: black on light glass, white on
+ * dark, both as wide. Controls draw none; their rim light is their edge.
+ */
+export const GLASS_CARD_LINE = { width: 0.95, lightAlpha: 0.08, darkAlpha: 0.15 };
