@@ -363,7 +363,7 @@ export function SidebarProjectScopeMenu({
           <VirtualizedComboboxList
             items={filteredKeys}
             controller={combobox}
-            estimatedItemSize={40}
+            estimatedItemSize={36}
             extraData={listExtraData}
             initialSelectedIndex={initialSelectedIndex}
             searchQuery={menuState.query}
@@ -379,6 +379,7 @@ export function SidebarProjectScopeMenu({
                     aria-setsize={filteredKeys.length}
                     hideIndicator
                     value={key}
+                    className="h-9"
                   >
                     <FolderPlusIcon className="size-4 shrink-0" />
                     <span className="min-w-0 truncate">{label}</span>
@@ -399,6 +400,7 @@ export function SidebarProjectScopeMenu({
                   aria-setsize={filteredKeys.length}
                   hideIndicator
                   value={key}
+                  className="h-9"
                   aria-selected={isSelected}
                   // The icon badge marks selection; Base UI's single value would shade one row.
                   data-selected={undefined}

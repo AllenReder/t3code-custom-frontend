@@ -939,6 +939,9 @@ export const DESIGN_HEIGHT = 120
 /** The shader's uniforms for a row of droplets (GlassLens.droplets): four at most. */
 const DROP_NAMES = ['uDrops[0]', 'uDrops[1]', 'uDrops[2]', 'uDrops[3]']
 
+// (t3code) Glass corners follow the page's: continuous where CSS can draw them (see roundRect).
+export const SQUIRCLE = typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 1 : 0
+
 const VERTEX = `#version 300 es
 in vec2 a;
 void main() { gl_Position = vec4(a, 0.0, 1.0); }
@@ -959,6 +962,7 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
+#define SQUIRCLE ${SQUIRCLE}
 uniform vec2 uSize, uCenter, uHalf, uLightDir;
 uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
 // The body's four corners, where they differ (GlassLens.corners): top left, top right, bottom
@@ -1066,9 +1070,18 @@ vec3 bent(vec2 p, vec2 bend, float split, float lod) {
     backdrop(toUv(p + bend), lod).g,
     backdrop(toUv(p + bend * (1.0 - split)), lod).b);
 }
+// (t3code) Continuous corners, as CSS corner-shape: squircle draws them (a superellipse of
+// exponent 4 inside each corner's radius), where the browser has it. A corner nearly as round as
+// the shape is short eases to a circle's exponent 2, so a capsule keeps its semicircles and a pill
+// growing into a card never jumps from one curve to the other.
 float roundRect(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  if (SQUIRCLE == 0 || r <= 0.0 || min(q.x, q.y) <= 0.0) return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float n = mix(4.0, 2.0, smoothstep(0.75, 0.97, r / max(min(b.x, b.y), 1e-3)));
+  vec2 u = q / r;
+  float m = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+  vec2 g = pow(u / max(m, 1e-4), vec2(n - 1.0));
+  return (m - 1.0) * r / max(length(g), 1e-3);
 }
 // The body: a rounded box with a radius of its own in each corner. (The four distances agree
 // where the quadrants meet: away from a corner, a rounded box does not depend on its radius.)

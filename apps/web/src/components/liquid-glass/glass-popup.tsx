@@ -62,7 +62,7 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
+import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { DARK_LINE } from './glass-card'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 
@@ -154,19 +154,25 @@ const SOFT_MIN = 2
 /** The content's blur (`soft`, CSS px) as a filter, or none once it is under SOFT_MIN. */
 const softBlur = (soft: number, digits: number) => (soft * (window.devicePixelRatio || 1) >= SOFT_MIN ? `blur(${soft.toFixed(digits)}px)` : '')
 
+// (t3code) inset(round …) only draws circular corners. Match roundRect's superellipse
+// on the diagonal, including its return to a circle as the glass becomes a capsule.
+const circularRadius = (r: number, n: number) => r * (1 - 2 ** (-1 / n)) / (1 - Math.SQRT1_2)
+
 /**
  * How much (0–1) a box `ox, oy` off the glass's middle, `w × h` half its size, must shrink to lie
  * inside the rounded glass `g` (half sizes `hx, hy`, corner radius `r`).
+ * (t3code) `lr`: the box's own corner radius, so content set in concentric corners fits as it is.
  */
-function fitIn(g: { hx: number; hy: number; r: number }, ox: number, oy: number, w: number, h: number) {
+function fitIn(g: { hx: number; hy: number; r: number }, ox: number, oy: number, w: number, h: number, lr = 0) {
   const r = Math.min(g.r, g.hx, g.hy)
   const inside = (k: number) => {
     const dx = Math.abs(ox * k) + w * k
     const dy = Math.abs(oy * k) + h * k
     if (dx > g.hx + 0.5 || dy > g.hy + 0.5) return false
-    const qx = dx - (g.hx - r)
-    const qy = dy - (g.hy - r)
-    return qx <= 0 || qy <= 0 || qx * qx + qy * qy <= (r + 0.5) * (r + 0.5)
+    const own = Math.min(lr * k, w * k, h * k)
+    const qx = dx - own - (g.hx - r)
+    const qy = dy - own - (g.hy - r)
+    return qx <= 0 || qy <= 0 || Math.hypot(qx, qy) + own <= r + (SQUIRCLE ? -0.5 : 0.5)
   }
   if (inside(1)) return 1
   let lo = 0.2
@@ -357,6 +363,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The glass reads as light (dark text on it, a black hairline) or dark. */
   let lightTone = true
   let panelRadius = 24
+  /** (t3code) The content list's own corner radius (fitIn). */
+  let listRadius = 0
 
   const isOpen = () => !!content && content.hasAttribute('data-open') && !content.hasAttribute('data-ending-style')
   // The closing popup leaves the moment the glass is back inside the trigger. (t3code: Base UI
@@ -863,7 +871,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     // While the glass is still round, the list's corners would stick out of it and be cut: the
     // list shrinks a little more, as much as its box needs to lie inside the rounded glass.
-    const fit = fitIn(m, (l.L + l.W / 2 - (s.c.left + s.c.width / 2)) * m.zoomX, (l.T + l.H / 2 - (s.c.top + s.c.height / 2)) * m.zoomY, (l.W / 2) * m.zoomX, (l.H / 2) * m.zoomY)
+    // (t3code) Fit and clip against the same arc. Leave half a pixel inside the
+    // approximated corner for rounding and the difference between the two curves.
+    const r = SQUIRCLE ? circularRadius(m.r, lerp(4, 2, smooth(0.75, 0.97, m.r / Math.min(m.hx, m.hy)))) : m.r
+    const fit = fitIn({ hx: m.hx, hy: m.hy, r }, (l.L + l.W / 2 - (s.c.left + s.c.width / 2)) * m.zoomX, (l.T + l.H / 2 - (s.c.top + s.c.height / 2)) * m.zoomY, (l.W / 2) * m.zoomX, (l.H / 2) * m.zoomY, listRadius * Math.min(m.zoomX, m.zoomY))
     const kx = m.zoomX * fit
     const ky = m.zoomY * fit
     const lx = l.L + l.W / 2
@@ -876,7 +887,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     set(list, '--glass-ride-x', `${(x - lx).toFixed(2)}px`, '')
     set(list, '--glass-ride-y', `${(y - ly).toFixed(2)}px`, '')
     set(list, '--glass-zoom', `${kx.toFixed(4)} ${ky.toFixed(4)}`, '')
-    set(list, '--glass-clip', `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${(m.r / kx).toFixed(1)}px / ${(m.r / ky).toFixed(1)}px)`, '')
+    set(list, '--glass-clip', `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${(r / kx).toFixed(1)}px / ${(r / ky).toFixed(1)}px)`, '')
     set(list, '--glass-soft', softBlur(soft, 2), '')
   }
 
@@ -1111,6 +1122,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (content) {
       if (content.dataset.glassTone !== tone) content.dataset.glassTone = tone
       panelRadius = parseFloat(getComputedStyle(content).borderTopLeftRadius) || 24
+      const shown = listOf()
+      const style = shown && getComputedStyle(shown)
+      listRadius = parseFloat(style?.borderTopLeftRadius) || 0
+      if (SQUIRCLE && style?.cornerTopLeftShape === 'superellipse(2)') listRadius = circularRadius(listRadius, 4)
       // The layout width, not --anchor-width: the surface is exactly as wide as its anchor.
       const width = `${host.offsetWidth}px`
       if (matchWidth && content.style.width !== width) content.style.width = width
