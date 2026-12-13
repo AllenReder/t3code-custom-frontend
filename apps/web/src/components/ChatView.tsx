@@ -4004,7 +4004,7 @@ export default function ChatView(props: ChatViewProps) {
         className={cn(
           // Clip, not hidden: hidden makes the column a scroller, and the glass under the composer
           // reaches past its bottom for its shadow.
-          "flex min-h-0 min-w-0 flex-col overflow-x-clip",
+          "relative flex min-h-0 min-w-0 flex-col overflow-x-clip",
           rightPanelMaximized ? "w-0 flex-none" : "flex-1",
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
