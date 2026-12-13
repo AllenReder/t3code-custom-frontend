@@ -76,8 +76,15 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   const closeFromPanelByPointer = useRef(false);
   // Away in the header, its place in the group must not hold the group's one tab stop.
   const threadPanelAway = threadPanelPlace === "header" || threadPanelPlace === "returning";
+  // Alone in its group (the chat header's copy), a square item makes the glass a circle.
+  const threadPanelAlone = !showTerminalControl && !showRightPanelControl;
   const threadPanelToggle = (
-    <GlassButtonGroupItem asChild disabled={threadPanelAway} focusableWhenDisabled={false}>
+    <GlassButtonGroupItem
+      asChild
+      className={threadPanelAlone ? "px-0!" : ""}
+      disabled={threadPanelAway}
+      focusableWhenDisabled={false}
+    >
       <TogglePrimitive
         className={PANEL_TOGGLE_OPEN}
         pressed={threadPanelOpen}
@@ -258,11 +265,17 @@ export function ThreadPanelHeaderControl({
     const host = ref.current;
     const toggle = host?.querySelector("[data-thread-panel-toggle]");
     const slot = host?.ownerDocument.querySelector("[data-thread-panel-slot]");
+    const slotToggle = slot?.querySelector("[data-thread-panel-toggle]");
     const panel = host?.ownerDocument.querySelector("[data-preview-panel-mode='inline']");
     const timing = panel?.getAnimations()[0]?.effect?.getTiming();
-    if (!host || !toggle || !slot || !panel || !timing) return;
-    // The slot's right edge holds still while it opens or closes.
-    const toSlot = slot.getBoundingClientRect().right - toggle.getBoundingClientRect().right;
+    if (!host || !toggle || !slot || !slotToggle || !panel || !timing) return;
+    // The slot's right edge holds still while it opens or closes, and its wider toggle stays
+    // flush with it: the icons line up at their centres.
+    const center = (rect: DOMRect) => rect.left + rect.width / 2;
+    const toSlot =
+      slot.getBoundingClientRect().right -
+      slotToggle.getBoundingClientRect().width / 2 -
+      center(toggle.getBoundingClientRect());
     const easing = getComputedStyle(panel).transitionTimingFunction;
     const from = cutAt.current === null ? null : cutAt.current - host.getBoundingClientRect().left;
     const glassFrom = cutGlass.current;
