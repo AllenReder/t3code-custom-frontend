@@ -190,8 +190,10 @@ function TooltipPopup({
         instantPosition={instantPosition}
       >
         <TooltipPrimitive.Popup
+          // rounded-2xl is over half a one-line tip's height, so the glass draws it as a
+          // capsule; a tip that wraps keeps 16px continuous corners.
           className={cn(
-            "relative flex origin-(--transform-origin) rounded-xl text-popover-foreground text-xs transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0",
+            "relative flex origin-(--transform-origin) rounded-2xl text-popover-foreground text-xs transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0",
             variant === "code" || variant === "path"
               ? "wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
               : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
