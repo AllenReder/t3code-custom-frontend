@@ -5,17 +5,21 @@ import { useRef, type ComponentProps } from "react";
 
 import { useLiveWhileScrolledBehind } from "~/hooks/useLiveWhileScrolledBehind";
 import { cn } from "~/lib/utils";
+import { GLASS_ATTACHED_TINT_ADD } from "~/liquidGlassTheme";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 
 export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "warning";
 
+/** Tinted more than other glass, as part of the composer. */
+const ATTACHED_OPTICS = { tintAdd: GLASS_ATTACHED_TINT_ADD };
+
 /**
  * A liquid glass card: an attached one tucks its bottom under the composer's card below it, a
  * detached one is a whole card of its own, for a notice that sits apart from the composer. A
- * popover's corner (--eq), so a one-row banner is a capsule. The chat scrolls behind it as behind
- * the composer, so it is live only while it does.
+ * popover's corner (--eq), an attached one a tab's. The chat scrolls behind it as behind the
+ * composer, so it is live only while it does.
  */
 function Surface({
   variant = "default",
@@ -39,16 +43,17 @@ function Surface({
       {...props}
       ref={setRef}
       live={live}
+      {...(!detached && { optics: ATTACHED_OPTICS })}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
       className={cn(
-        "relative isolate rounded-glass-popup",
+        "relative isolate",
         detached
-          ? "[--chat-composer-attachment-overlap:0px]"
+          ? "rounded-glass-popup [--chat-composer-attachment-overlap:0px]"
           : // Its tucked-in bottom is masked away, as the composer's glass shows the chat there,
             // not the card under it. The mask bleeds 1px past the seam for Chromium's
             // fractional-pixel backdrop loss.
-            "[--chat-composer-attachment-overlap:calc(1rem+1px)] mask-t-from-transparent mask-t-from-4 mask-t-to-black mask-t-to-4",
+            "rounded-glass-tab [--chat-composer-attachment-overlap:calc(1rem+1px)] mask-t-from-transparent mask-t-from-4 mask-t-to-black mask-t-to-4",
         className,
       )}
     />
@@ -107,12 +112,12 @@ function Root({
   return (
     <Surface
       className={cn(
-        "min-w-0 px-1 py-(--composer-banner-padding-block) after:block after:h-(--chat-composer-attachment-overlap) text-xs/4 [--composer-banner-corner-top:var(--radius-glass-popup-inset)] [--composer-banner-icon-column:--spacing(7)] [--composer-banner-padding-block:--spacing(1)] sm:[--composer-banner-icon-column:--spacing(6)]",
+        "min-w-0 px-1 py-(--composer-banner-padding-block) after:block after:h-(--chat-composer-attachment-overlap) text-xs/4 [--composer-banner-corner-top:var(--radius-glass-tab-inset)] data-[composer-banner-surface=detached]:[--composer-banner-corner-top:var(--radius-glass-popup-inset)] [--composer-banner-icon-column:--spacing(7)] [--composer-banner-padding-block:--spacing(1)] sm:[--composer-banner-icon-column:--spacing(6)]",
         density === "comfortable" && "[--composer-banner-padding-block:--spacing(1.25)]",
         density === "spacious" && "px-3 [--composer-banner-padding-block:--spacing(3)]",
         width === "content" ? "w-fit max-w-full flex-none" : "@container",
         // A corner button nests inside the banner's radius only when the padding is tight
-        // (concentric: 17 − its 4px inset); spacious padding already leaves its own radius.
+        // (concentric: the corner less its 4px inset); spacious padding leaves its own radius.
         // Joined cards have a square top, and only detached cards round the bottom.
         density !== "spacious" && [
           "[&>[data-composer-banner-row]:first-child>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-se-(--composer-banner-corner-top)",
