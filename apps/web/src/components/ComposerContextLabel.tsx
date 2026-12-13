@@ -17,7 +17,9 @@ export function ComposerContextLabel({
         "min-w-0",
         displayMode === "panel"
           ? "flex-1 overflow-x-clip overflow-y-visible text-left"
-          : "max-w-[240px] group-data-[compact]/composer-context:max-w-0",
+          : // Compact, the label also pulls in its control's gap (ComposerControl's xs gap-1.5), so
+            // an icon-only capsule keeps its icon centred.
+            "max-w-[240px] transition-[margin] duration-180 ease-drawer group-data-[compact]/composer-context:-ms-1.5 group-data-[compact]/composer-context:max-w-0 motion-reduce:transition-none",
       )}
     >
       <span

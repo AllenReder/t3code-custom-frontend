@@ -631,6 +631,11 @@ function useLabelsOverflow(): readonly [
       const range = document.createRange();
       for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
         needed += Math.max(0, labelTextWidth(label, range) - label.getBoundingClientRect().width);
+        // A compact label pulls its control's gap in (ComposerContextLabel); expanded, it comes back.
+        const control = label.parentElement;
+        if (compact && control && control.offsetWidth > 0) {
+          needed += Number.parseFloat(getComputedStyle(control).columnGap) || 0;
+        }
       }
       const nextOverflows = resolveContextStripLabelsCompact({
         compact,
