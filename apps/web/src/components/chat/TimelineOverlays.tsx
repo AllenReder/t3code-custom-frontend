@@ -42,6 +42,9 @@ export function ScrollToEndButton(props: {
       <GlassButton
         ref={ref}
         live={live}
+        // Frosted as the find bar is, so the reply passing under it never reads through its label.
+        tint={0.74}
+        blur={3.5}
         data-scroll-to-end="true"
         onPointerDown={(event) => event.preventDefault()}
         onClick={props.onScrollToEnd}
