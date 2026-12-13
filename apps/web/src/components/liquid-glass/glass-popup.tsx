@@ -662,7 +662,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // `opening: 'morph'`: the same two glasses, the surface coming out over the control itself. It
     // grows from the control's box to its own, in the card's glass from the first frame, while the
     // control under it keeps Button's glass until it gives way (`card`, below).
-    let morph: { cx: number; cy: number; hx: number; hy: number; r: number; zoomX: number; zoomY: number; list: Box | null } | undefined
+    let morph: { cx: number; cy: number; hx: number; hy: number; r: number; n: number; zoomX: number; zoomY: number; list: Box | null } | undefined
     if (c && morphs && content) {
       // The side that has further to go leads, on `open`; the other follows on `cross`.
       const tall = Math.abs(c.height - a.height) >= Math.abs(c.width - a.width)
@@ -678,7 +678,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // As it grows it is carried MORPH.drop px above its place (below it, coming from below), and comes into it on a soft spring of its own.
       const cy = lerp(body.cy, c.top + c.height / 2, tall ? lead : follow) - way * MORPH.drop * (clamp(lead) - Math.min(drop.x, clamp(lead)))
       // Round all the way while it grows; the surface's own corners as it settles.
-      const r = Math.min(lerp(Math.min(hx, hy), panelRadius, smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))), hx, hy)
+      const cornered = smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))
+      const r = Math.min(lerp(Math.min(hx, hy), panelRadius, cornered), hx, hy)
+      // (t3code) The corner curve goes the same way, from a circle's to the CSS's continuous one,
+      // whatever the surface's size: a short one settles with the corners its CSS draws.
+      const n = lerp(2, 4, cornered)
       const list = listOf()
       // How far the surface sticks out of the control, as the stretch counts it: its shadow comes with it.
       out = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy))
@@ -693,6 +697,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         hx,
         hy,
         r,
+        n,
         // The content is as large as the glass is far along (MORPH.zoom of that: 0 keeps it full size),
         // side by side: it takes the swing of each, as far as its text can stretch without showing it.
         zoomX: lerp(1, clamp(even * clamp(fx / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
@@ -873,7 +878,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // list shrinks a little more, as much as its box needs to lie inside the rounded glass.
     // (t3code) Fit and clip against the same arc. Leave half a pixel inside the
     // approximated corner for rounding and the difference between the two curves.
-    const r = SQUIRCLE ? circularRadius(m.r, lerp(4, 2, smooth(0.75, 0.97, m.r / Math.min(m.hx, m.hy)))) : m.r
+    const r = SQUIRCLE ? circularRadius(m.r, m.n) : m.r
     const fit = fitIn({ hx: m.hx, hy: m.hy, r }, (l.L + l.W / 2 - (s.c.left + s.c.width / 2)) * m.zoomX, (l.T + l.H / 2 - (s.c.top + s.c.height / 2)) * m.zoomY, (l.W / 2) * m.zoomX, (l.H / 2) * m.zoomY, listRadius * Math.min(m.zoomX, m.zoomY))
     const kx = m.zoomX * fit
     const ky = m.zoomY * fit
@@ -1659,6 +1664,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
                 hx: s.blob.hx,
                 hy: s.blob.hy,
                 radius: s.blob.r,
+                exponent: s.morph?.n, // (t3code)
                 blob: undefined,
                 // The same light, seen from the surface's own centre.
                 // (A light kept to the control never reaches it.)
