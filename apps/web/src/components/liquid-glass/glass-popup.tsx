@@ -1526,7 +1526,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       page.stale = true
       dirty()
     })
-    tints.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'] })
+    tints.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'fill', 'opacity'] })
     retint = () => {
       if (!el.querySelector('[data-glass-tint]')) return
       page.stale = true
