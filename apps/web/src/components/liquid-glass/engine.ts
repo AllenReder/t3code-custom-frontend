@@ -2430,6 +2430,8 @@ function createEngine(): GlassEngine | null {
     v: GlassView
     m: GlassLens
     host: Element
+    /** (t3code) The page or the portal it is in (see `layerOf`). */
+    layer: Element
     /** Screen px per canvas px, and the lens centre on screen (the canvas's own (cx, cy)). */
     g: number
     sx: number
@@ -2460,6 +2462,16 @@ function createEngine(): GlassEngine | null {
     const deep = Math.max(0.01, MIRROR.depth) * Math.max(1, Math.min(m.hx, m.hy, reached || Infinity))
     return { deep, reach: mirrorOf(m) > 0 && m.reflection ? reached : 0, soft: Math.max(0, MIRROR.soft) * reached }
   }
+  /**
+   * (t3code) The page or the portal (a dialog, a menu, a toast) a host is in: its ancestor that is a child
+   * of <body>. Buttons in different ones never melt: a dialog's button would reach for the page's
+   * buttons it covers.
+   */
+  const layerOf = (host: Element) => {
+    let el = host
+    while (el.parentElement && el.parentElement !== el.ownerDocument.body) el = el.parentElement
+    return el
+  }
   const nears = new Map<GlassView, number[]>()
   /** The buttons that were on screen when they were last measured: one that comes or goes changes its neighbours. */
   let shownButtons = new Set<GlassView>()
@@ -2474,6 +2486,7 @@ function createEngine(): GlassEngine | null {
       v,
       m,
       host,
+      layer: layerOf(host),
       g,
       sx: m.screenX,
       sy: m.screenY,
@@ -2543,7 +2556,7 @@ function createEngine(): GlassEngine | null {
     for (const a of pool) {
       const found: { b: Melt; gap: number; k: number; join: number }[] = []
       for (const b of pool) {
-        if (b === a || a.host.contains(b.host) || b.host.contains(a.host)) continue
+        if (b === a || a.host.contains(b.host) || b.host.contains(a.host) || a.layer !== b.layer) continue
         const soft = cohesionSoftness(Math.min(a.rest, b.rest))
         if (soft <= 0) continue
         const gap = Math.max(Math.abs(b.x - a.x) - a.hx - b.hx, Math.abs(b.y - a.y) - a.hy - b.hy)
