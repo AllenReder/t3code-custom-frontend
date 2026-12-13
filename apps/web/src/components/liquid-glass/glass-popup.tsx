@@ -61,7 +61,7 @@
 
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
-import { drawAround, drawDom, isGlassAbove } from './dom-snapshot' // (t3code) isGlassAbove
+import { drawAround, drawDom } from './dom-snapshot'
 import { GLASS_CARD_FROST, GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import { GLASS_CARD_TINT, GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
@@ -1004,7 +1004,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             drawDom(page.ctx, document.body, {
               origin: { left: box.L, top: box.T },
               region,
-              skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip') || (!!host && isGlassAbove(host, el)),
+              skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
+              // (t3code) The control sees what is under it, the surface what is under the surface.
+              under: (own ? host : content ?? host) ?? undefined,
               onStale: () => {
                 page.stale = true
                 repaint()
@@ -1070,11 +1072,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   }
 
   /** What a rim mirrors of the page around its canvas (`height`: the control's own). */
-  const mirrorOf = (box: Box, height: number): NonNullable<GlassLens['reflection']> => ({
+  const mirrorOf = (box: Box, height: number, own = false): NonNullable<GlassLens['reflection']> => ({ // (t3code) own: as `lensFor`'s
     height,
     paint: (around, reach) => {
       drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
-        skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip') || (!!host && isGlassAbove(host, el)),
+        skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
+        under: (own ? host : content ?? host) ?? undefined, // (t3code)
         onStale: dirty,
       })
     },
@@ -1421,7 +1424,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         return {
           ...lensFor(box, s, page, dirty, s.grow ? s.card : 0, true),
           // What the control's rim mirrors while it is clear glass: the page around it. (Painted in its own fill it mirrors nothing, and neither does the surface: it is unlit.)
-          reflection: mirrorOf(box, a.height),
+          reflection: mirrorOf(box, a.height, true),
           blob: s.parted ? undefined : s.blob,
           ...single(s, box),
           left: box.L - a.left - s.edge.hostLeft,

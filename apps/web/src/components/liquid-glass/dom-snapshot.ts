@@ -731,6 +731,12 @@ export type DomSnapshotOptions = {
   pinnedIn?: { left: number; top: number; right: number; bottom: number }
   /** Return true to leave an element and everything inside it out. */
   skip?: (element: Element) => boolean
+  /**
+   * (t3code) The glass the picture is for. What lies over it is left out: what comes after it in the
+   * document as a positioned or stacking box (a dialog, a popup, a toast), and glass. Such a layer
+   * covers the glass while it is open and must not stay in the picture once it has gone.
+   */
+  under?: Element
   /** Called when an image or an SVG that was not ready has loaded: draw again. */
   onStale?: () => void
   /** Any string that changes when icon colours may have changed, such as the theme name. */
@@ -780,14 +786,6 @@ const past = (p: Point, q: Point): Point => [2 * p[0] - q[0], 2 * p[1] - q[1]]
 
 /** Screen-reader-only text (a 1 px square) and empty boxes: never painted. */
 const isEmpty = (rect: DOMRect) => rect.width <= 0 || rect.height <= 0 || (rect.width <= 1 && rect.height <= 1)
-/**
- * (t3code) Glass that comes after `host` in the document is over it (a popup, in its portal, opened
- * later): left out of its picture. Two live glasses that saw each other would feed their pictures
- * back and forth, more saturated each frame, until both were one colour.
- */
-export const isGlassAbove = (host: Element, el: Element) =>
-  el !== host && el.hasAttribute('data-glass-host') && !!(host.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
-
 /** (t3code) A box whose content shows outside it: nothing clips it, nor hides it from view. */
 const spills = (style: CSSStyleDeclaration) => style.overflowX === 'visible' && style.overflowY === 'visible' && style.clipPath === 'none'
 
@@ -807,7 +805,7 @@ function localeOf(lang: string) {
 }
 
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
-  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options
+  const { origin, region, pinnedIn, skip, under, onStale, cacheKey = document.documentElement.className, found } = options
   const originX = origin.left
   const originY = origin.top
   const deferred: { element: Element; opacity: number }[] = []
@@ -864,6 +862,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
+        // (t3code) Over `under`: CSS stacks boxes of one z-index, and portals, in document order. Later glass
+        // goes wherever it paints: two live glasses that saw each other would feed back until both were one colour.
+        if (under && (layer >= 2 || node.hasAttribute('data-glass-host')) && under.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) continue
         children.push({ node, childStyle, layer, z, rect })
       }
       // The sort is stable: within a layer, document order.
@@ -1044,7 +1045,7 @@ export function drawAround(
   root: Element,
   box: { left: number; top: number; width: number; height: number },
   reach: number,
-  options: Pick<DomSnapshotOptions, 'skip' | 'onStale'>,
+  options: Pick<DomSnapshotOptions, 'skip' | 'under' | 'onStale'>, // (t3code) under
 ) {
   drawDom(ctx, root, {
     ...options,
