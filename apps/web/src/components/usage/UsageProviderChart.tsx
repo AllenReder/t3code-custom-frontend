@@ -11,6 +11,7 @@ import {
   formatUsd,
 } from "@t3tools/shared/usageFormat";
 import { formatRelativeHourShort } from "@t3tools/shared/usageFormatCopy";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { cn } from "~/lib/utils";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 import { observeResize } from "~/lib/observeResize";
@@ -248,9 +249,11 @@ function UsageChartTooltip({
 }) {
   const partial = providers.some((provider) => loadingProviders.has(provider));
   return (
-    <div
+    // A liquid glass card with a tooltip's corner; `live`: it follows the pointer.
+    <GlassCard
+      live
       ref={tooltipRef}
-      className="surface-glass pointer-events-none absolute z-10 min-w-36 max-w-full rounded-xl border border-border/50 px-2.5 py-2 text-xs shadow-lg"
+      className="pointer-events-none absolute z-10 min-w-36 max-w-full rounded-2xl px-2.5 py-2 text-xs"
       style={{
         left: "var(--usage-tooltip-left, 0px)",
         top: "var(--usage-tooltip-top, 0px)",
@@ -288,7 +291,7 @@ function UsageChartTooltip({
           {format(column?.total ?? 0)}
         </span>
       </div>
-    </div>
+    </GlassCard>
   );
 }
 
