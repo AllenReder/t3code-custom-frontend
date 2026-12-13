@@ -23,7 +23,7 @@ const GROW =
     : { easing: EASE_OUT, duration: 300 };
 
 const openAnimations = new WeakMap<HTMLElement, Animation[]>();
-const closing = new WeakSet<HTMLElement>();
+const closing = new WeakMap<HTMLElement, Animation[]>();
 
 function moves(menu: HTMLElement): boolean {
   return (
@@ -37,20 +37,25 @@ export function hideMenuUntilGrown(menu: HTMLElement): void {
   if (moves(menu)) menu.style.opacity = "0";
 }
 
+function currentScale(menu: HTMLElement): number {
+  return Number(/^matrix\(([^,]+)/.exec(getComputedStyle(menu).transform)?.[1] ?? 1);
+}
+
 /**
- * The menu grows out of `origin` (px from its own top left: the pointer, or a submenu's trigger)
- * on a spring that lands a little past full size, and its rows come into focus as it does.
+ * The menu grows out of `origin` (px from its own top left: the pointer, or a submenu's trigger;
+ * null keeps its CSS transform-origin) on a spring that lands a little past full size, and its
+ * rows come into focus as it does.
  */
 export function growMenu(
   menu: HTMLElement,
   content: HTMLElement,
-  origin: { x: number; y: number },
+  origin: { x: number; y: number } | null,
   fromScale: number,
 ): void {
   if (closing.has(menu)) return;
   menu.style.opacity = "";
   if (!moves(menu)) return;
-  menu.style.transformOrigin = `${origin.x}px ${origin.y}px`;
+  if (origin) menu.style.transformOrigin = `${origin.x}px ${origin.y}px`;
   // Liquid glass reads the page it covers on screen while this is set, not its unscaled box.
   menu.dataset.glassScaled = "";
   const grow = menu.animate([{ transform: `scale(${fromScale})` }, { transform: "none" }], GROW);
@@ -74,7 +79,7 @@ export function growMenu(
  */
 export function shrinkMenu(menu: HTMLElement, content: HTMLElement | null, remove: () => void) {
   if (closing.has(menu)) return;
-  closing.add(menu);
+  closing.set(menu, []);
   if (!moves(menu) || menu.style.opacity === "0") {
     remove();
     return;
@@ -89,27 +94,44 @@ export function shrinkMenu(menu: HTMLElement, content: HTMLElement | null, remov
   const rowsFrom = { opacity: rows?.opacity ?? "1", filter: rows?.filter ?? "none" };
   for (const animation of openAnimations.get(menu) ?? []) animation.cancel();
   openAnimations.delete(menu);
-  content?.animate([rowsFrom, { opacity: 0, filter: rowsFrom.filter }], {
+  const shrink = menu.animate(
+    [
+      { transform, opacity },
+      { opacity, offset: 0.3 },
+      { transform: "scale(0.3)", opacity: 0 },
+    ],
+    { duration: 220, easing: EASE_OUT, fill: "forwards" },
+  );
+  const fade = content?.animate([rowsFrom, { opacity: 0, filter: rowsFrom.filter }], {
     duration: 100,
     easing: "ease-out",
     fill: "forwards",
   });
-  menu
-    .animate(
-      [
-        { transform, opacity },
-        { opacity, offset: 0.3 },
-        { transform: "scale(0.3)", opacity: 0 },
-      ],
-      { duration: 220, easing: EASE_OUT, fill: "forwards" },
-    )
-    .finished.then(remove, remove);
+  closing.set(menu, fade ? [shrink, fade] : [shrink]);
+  shrink.finished.then(remove, remove);
+}
+
+/**
+ * Opened again while it shrinks (a menu that stays mounted, as a React one does), the menu takes
+ * the pointer and focus back and grows from the size it had shrunk to.
+ */
+export function regrowMenu(menu: HTMLElement, content: HTMLElement, fromScale: number): void {
+  const leaving = closing.get(menu);
+  if (leaving) {
+    if (leaving.length > 0) fromScale = currentScale(menu);
+    for (const animation of leaving) animation.cancel();
+    closing.delete(menu);
+    menu.inert = false;
+    menu.removeAttribute("aria-hidden");
+    menu.style.pointerEvents = "";
+  }
+  growMenu(menu, content, null, fromScale);
 }
 
 /** Where `rect`, measured inside `menu`, lies once the menu has finished growing. */
 export function settledRect(menu: HTMLElement | undefined, rect: DOMRect): DOMRect {
   if (!menu || !openAnimations.has(menu) || typeof getComputedStyle !== "function") return rect;
-  const scale = Number(/^matrix\(([^,]+)/.exec(getComputedStyle(menu).transform)?.[1]);
+  const scale = currentScale(menu);
   if (!(scale > 0) || scale === 1) return rect;
   const [originX = 0, originY = 0] = menu.style.transformOrigin.split(" ").map(Number.parseFloat);
   const x = Number.parseFloat(menu.style.left) + originX;

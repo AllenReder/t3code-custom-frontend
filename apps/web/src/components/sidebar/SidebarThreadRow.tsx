@@ -509,7 +509,7 @@ function SnoozeMenuButton(props: {
       >
         <ClockIcon className="size-3" />
       </SharedTooltipTrigger>
-      <MenuPopup side="bottom" align="end">
+      <MenuPopup side="bottom" align="end" grow>
         {presets.map((preset) => (
           <MenuItem
             key={preset.id}
