@@ -584,6 +584,7 @@ export function GlassLayer({
     if (!canvas || !host || !ctx || !engine) return
 
     const clear = material === 'clear'
+    if (!clear) host.dataset.glassTinted = ''
     let w = 0
     let h = 0
     let hasDroplet = false
@@ -1339,6 +1340,8 @@ export function GlassLayer({
       }, 120)
     }
     addEventListener('glass-recolour', onRecolour)
+    // (t3code) Clear glass beside tinted glass shows it (dom-snapshot): it comes and goes with the marker.
+    if (!clear) recoloured()
     // Its colour may also arrive by a transition of its own, after the change that started it.
     const onTransitionEnd = (e: TransitionEvent) => {
       if (e.target === host) recoloured()
@@ -1400,6 +1403,10 @@ export function GlassLayer({
       target.removeEventListener('pointerleave', onLeave)
       delete host.dataset.glassReady
       delete host.dataset.glassTone
+      if (!clear) {
+        delete host.dataset.glassTinted
+        recoloured()
+      }
       host.style.removeProperty('--glass-bend')
       for (const b of buds) for (const name of ['--glass-drop-x', '--glass-drop-size', '--glass-drop-out']) b.el.style.removeProperty(name)
       single?.style.removeProperty('--glass-drop-x')
