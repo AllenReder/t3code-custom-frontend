@@ -13,17 +13,20 @@ const DATABASE_NAME = "t3code:wallpaper";
 const STORE_NAME = "images";
 const IMAGE_KEY = "wallpaper";
 const REVISION_KEY = "t3code:wallpaper-revision";
-const DIM_KEY = "t3code:wallpaper-dim";
-const BLUR_KEY = "t3code:wallpaper-blur";
 
 const RevisionSchema = Schema.NullOr(Schema.Number);
 const NumberSchema = Schema.Number;
 
 export const WALLPAPER_MAX_BYTES = 16 * 1024 * 1024;
-export const MAX_WALLPAPER_DIM = 90;
-export const DEFAULT_WALLPAPER_DIM = 40;
-export const MAX_WALLPAPER_BLUR = 40;
-export const DEFAULT_WALLPAPER_BLUR = 0;
+
+/** The sliders under the wallpaper: dim and blur cover the whole window, chat ones the conversation. */
+export const WALLPAPER_LOOK = {
+  dim: { key: "t3code:wallpaper-dim", max: 90, fallback: 40, unit: "%" },
+  blur: { key: "t3code:wallpaper-blur", max: 40, fallback: 0, unit: "px" },
+  chatBlur: { key: "t3code:wallpaper-chat-blur", max: 40, fallback: 20, unit: "px" },
+  chatTint: { key: "t3code:wallpaper-chat-tint", max: 90, fallback: 30, unit: "%" },
+} as const;
+export type WallpaperLook = keyof typeof WALLPAPER_LOOK;
 
 function withStore<A>(
   mode: IDBTransactionMode,
@@ -49,21 +52,25 @@ function withStore<A>(
   });
 }
 
-const clampNumber = (value: number, max: number, fallback: number) =>
-  Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : fallback;
+const clampLook = (name: WallpaperLook, value: number) => {
+  const { max, fallback } = WALLPAPER_LOOK[name];
+  return Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : fallback;
+};
+
+const readLook = (name: WallpaperLook) =>
+  clampLook(
+    name,
+    readLocalStorageValue(WALLPAPER_LOOK[name].key, WALLPAPER_LOOK[name].fallback, NumberSchema),
+  );
 
 export function useWallpaperRevision() {
   return useLocalStorage(REVISION_KEY, null, RevisionSchema)[0];
 }
 
-export function useWallpaperDim() {
-  const [dim, setDim] = useLocalStorage(DIM_KEY, DEFAULT_WALLPAPER_DIM, NumberSchema);
-  return [clampNumber(dim, MAX_WALLPAPER_DIM, DEFAULT_WALLPAPER_DIM), setDim] as const;
-}
-
-export function useWallpaperBlur() {
-  const [blur, setBlur] = useLocalStorage(BLUR_KEY, DEFAULT_WALLPAPER_BLUR, NumberSchema);
-  return [clampNumber(blur, MAX_WALLPAPER_BLUR, DEFAULT_WALLPAPER_BLUR), setBlur] as const;
+export function useWallpaperLook(name: WallpaperLook) {
+  const { key, fallback } = WALLPAPER_LOOK[name];
+  const [value, setValue] = useLocalStorage(key, fallback, NumberSchema);
+  return [clampLook(name, value), setValue] as const;
 }
 
 /** Saves `image` as the wallpaper, or removes it with `null`. */
@@ -113,26 +120,28 @@ export function startWallpaper() {
   };
 
   const applyLook = () => {
-    const dim = clampNumber(
-      readLocalStorageValue(DIM_KEY, DEFAULT_WALLPAPER_DIM, NumberSchema),
-      MAX_WALLPAPER_DIM,
-      DEFAULT_WALLPAPER_DIM,
+    const blur = readLook("blur");
+    // The chat backdrop blurs what the wallpaper already blurred, and Gaussian blurs add in
+    // quadrature: it adds only what reaches the chat blur, so its faded sides meet the wallpaper.
+    // It adds it in two layers, a light one fading in first, so the sides blur progressively.
+    const chatBlur = Math.sqrt(Math.max(0, readLook("chatBlur") ** 2 - blur ** 2));
+    const soft = chatBlur * 0.3;
+    const filter = (px: number) => (px > 0 ? `blur(${Math.round(px * 10) / 10}px)` : "none");
+    root.style.setProperty("--app-wallpaper-dim", `${readLook("dim")}%`);
+    root.style.setProperty("--app-wallpaper-filter", filter(blur));
+    root.style.setProperty("--app-wallpaper-chat-soft-filter", filter(soft));
+    root.style.setProperty(
+      "--app-wallpaper-chat-filter",
+      filter(Math.sqrt(chatBlur ** 2 - soft ** 2)),
     );
-    const blur = clampNumber(
-      readLocalStorageValue(BLUR_KEY, DEFAULT_WALLPAPER_BLUR, NumberSchema),
-      MAX_WALLPAPER_BLUR,
-      DEFAULT_WALLPAPER_BLUR,
-    );
-    root.style.setProperty("--app-wallpaper-dim", `${dim}%`);
-    root.style.setProperty("--app-wallpaper-filter", blur > 0 ? `blur(${blur}px)` : "none");
+    root.style.setProperty("--app-wallpaper-chat-tint", `${readLook("chatTint")}%`);
   };
 
   applyLook();
   void loadImage();
   const stops = [
     subscribeLocalStorageKey(REVISION_KEY, () => void loadImage()),
-    subscribeLocalStorageKey(DIM_KEY, applyLook),
-    subscribeLocalStorageKey(BLUR_KEY, applyLook),
+    ...Object.values(WALLPAPER_LOOK).map(({ key }) => subscribeLocalStorageKey(key, applyLook)),
   ];
   return () => {
     for (const stop of stops) stop();

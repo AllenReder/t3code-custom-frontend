@@ -3,14 +3,11 @@ import { useRef } from "react";
 import { useGT } from "gt-react";
 
 import {
-  DEFAULT_WALLPAPER_BLUR,
-  DEFAULT_WALLPAPER_DIM,
-  MAX_WALLPAPER_BLUR,
-  MAX_WALLPAPER_DIM,
+  WALLPAPER_LOOK,
   WALLPAPER_MAX_BYTES,
+  type WallpaperLook,
   setWallpaper,
-  useWallpaperBlur,
-  useWallpaperDim,
+  useWallpaperLook,
   useWallpaperRevision,
 } from "../../wallpaper";
 import { Button } from "../ui/button";
@@ -24,43 +21,53 @@ const sliderStyle = (ratio: number) =>
     "--settings-slider-fill-offset": `${0.5 - ratio}rem`,
   }) as CSSProperties;
 
-function WallpaperSlider({
-  id,
-  label,
-  value,
-  max,
-  unit,
-  onChange,
+function WallpaperLookRow({
+  name,
+  title,
+  description,
+  resetLabel,
 }: {
-  id: string;
-  label: string;
-  value: number;
-  max: number;
-  unit: string;
-  onChange: (value: number) => void;
+  name: WallpaperLook;
+  title: string;
+  description: string;
+  resetLabel: string;
 }) {
+  const { max, fallback, unit } = WALLPAPER_LOOK[name];
+  const [value, setValue] = useWallpaperLook(name);
+  const id = `wallpaper-${name}`;
   return (
-    <div className="flex w-full items-center gap-3 sm:w-52">
-      <output
-        className="min-w-14 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-        htmlFor={id}
-      >
-        {value}
-        {unit}
-      </output>
-      <input
-        aria-label={label}
-        className="settings-slider min-w-0 flex-1"
-        id={id}
-        max={max}
-        min={0}
-        onChange={(event) => onChange(Number(event.currentTarget.value))}
-        step={1}
-        style={sliderStyle(value / max)}
-        type="range"
-        value={value}
-      />
-    </div>
+    <SettingsRow
+      title={title}
+      description={description}
+      resetAction={
+        value !== fallback ? (
+          <SettingResetButton ariaLabel={resetLabel} onClick={() => setValue(fallback)} />
+        ) : null
+      }
+      control={
+        <div className="flex w-full items-center gap-3 sm:w-52">
+          <output
+            className="min-w-14 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+            htmlFor={id}
+          >
+            {value}
+            {unit}
+          </output>
+          <input
+            aria-label={title}
+            className="settings-slider min-w-0 flex-1"
+            id={id}
+            max={max}
+            min={0}
+            onChange={(event) => setValue(Number(event.currentTarget.value))}
+            step={1}
+            style={sliderStyle(value / max)}
+            type="range"
+            value={value}
+          />
+        </div>
+      }
+    />
   );
 }
 
@@ -68,8 +75,6 @@ export function WallpaperSettingsRows() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const revision = useWallpaperRevision();
-  const [dim, setDim] = useWallpaperDim();
-  const [blur, setBlur] = useWallpaperBlur();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasWallpaper = revision !== null;
 
@@ -126,49 +131,29 @@ export function WallpaperSettingsRows() {
       />
       {hasWallpaper ? (
         <>
-          <SettingsRow
+          <WallpaperLookRow
+            name="dim"
             title={gt`Wallpaper dim`}
             description={gt`Fade the wallpaper toward the background color so text stays readable.`}
-            resetAction={
-              dim !== DEFAULT_WALLPAPER_DIM ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset wallpaper dim to default`}
-                  onClick={() => setDim(DEFAULT_WALLPAPER_DIM)}
-                />
-              ) : null
-            }
-            control={
-              <WallpaperSlider
-                id="wallpaper-dim"
-                label={gt`Wallpaper dim`}
-                value={dim}
-                max={MAX_WALLPAPER_DIM}
-                unit="%"
-                onChange={setDim}
-              />
-            }
+            resetLabel={gt`Reset wallpaper dim to default`}
           />
-          <SettingsRow
+          <WallpaperLookRow
+            name="blur"
             title={gt`Wallpaper blur`}
             description={gt`Blur the wallpaper so it reads as a backdrop.`}
-            resetAction={
-              blur !== DEFAULT_WALLPAPER_BLUR ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset wallpaper blur to default`}
-                  onClick={() => setBlur(DEFAULT_WALLPAPER_BLUR)}
-                />
-              ) : null
-            }
-            control={
-              <WallpaperSlider
-                id="wallpaper-blur"
-                label={gt`Wallpaper blur`}
-                value={blur}
-                max={MAX_WALLPAPER_BLUR}
-                unit="px"
-                onChange={setBlur}
-              />
-            }
+            resetLabel={gt`Reset wallpaper blur to default`}
+          />
+          <WallpaperLookRow
+            name="chatTint"
+            title={gt`Chat backdrop tint`}
+            description={gt`Fade the wallpaper further behind the conversation, easing out toward the sides.`}
+            resetLabel={gt`Reset chat backdrop tint to default`}
+          />
+          <WallpaperLookRow
+            name="chatBlur"
+            title={gt`Chat backdrop blur`}
+            description={gt`Blur the wallpaper behind the conversation to at least this much, easing out toward the sides.`}
+            resetLabel={gt`Reset chat backdrop blur to default`}
           />
         </>
       ) : null}

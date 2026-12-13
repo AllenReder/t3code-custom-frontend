@@ -239,6 +239,10 @@ export function ChatCanvas({
           } as CSSProperties
         }
       >
+        <div aria-hidden data-chat-backdrop>
+          <div />
+          <div />
+        </div>
         <div
           ref={widthProbeRef}
           aria-hidden
