@@ -202,7 +202,7 @@ function SidebarUsageItem({ label, onClick }: { label: string; onClick: () => vo
           </GlassButtonGroupItem>
         }
       />
-      <PreviewCardPopup glass side="top" align="center">
+      <PreviewCardPopup side="top" align="center" variant="card">
         <UsageLimitsPreview />
       </PreviewCardPopup>
     </PreviewCard>
