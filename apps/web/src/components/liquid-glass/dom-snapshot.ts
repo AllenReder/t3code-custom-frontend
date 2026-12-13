@@ -733,8 +733,8 @@ export type DomSnapshotOptions = {
   skip?: (element: Element) => boolean
   /**
    * (t3code) The glass the picture is for. What lies over it is left out, so it cannot stay in the
-   * picture once it has gone: glass later in the document, and of the page's other top-level layers
-   * (a dialog's, a popup's or the toasts' portal) what CSS stacks over the glass's own.
+   * picture once it has gone (a dialog, a popup, a toast, a panel dragged over it): glass later in the
+   * document, and boxes that CSS stacks over the glass, by z-index and then document order.
    */
   under?: Element
   /** Called when an image or an SVG that was not ready has loaded: draw again. */
@@ -786,11 +786,17 @@ const past = (p: Point, q: Point): Point => [2 * p[0] - q[0], 2 * p[1] - q[1]]
 
 /** Screen-reader-only text (a 1 px square) and empty boxes: never painted. */
 const isEmpty = (rect: DOMRect) => rect.width <= 0 || rect.height <= 0 || (rect.width <= 1 && rect.height <= 1)
-/** (t3code) The z-index a box stacks what it holds at, or null when it starts no stacking layer (a pinned box always does). */
+/** (t3code) The z-index a box stacks what it holds at, or null when it starts no stacking context (as `layerOf` reads one). */
 const stackZ = (style: CSSStyleDeclaration, inFlexOrGrid: boolean) =>
   style.zIndex !== 'auto' && (style.position !== 'static' || inFlexOrGrid)
     ? parseInt(style.zIndex, 10) || 0
-    : style.position === 'fixed' || style.position === 'sticky'
+    : style.position === 'fixed' ||
+        style.position === 'sticky' ||
+        style.opacity !== '1' ||
+        style.transform !== 'none' ||
+        style.filter !== 'none' ||
+        style.isolation === 'isolate' ||
+        (style.backdropFilter || 'none') !== 'none'
       ? 0
       : null
 
@@ -817,14 +823,17 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   const originX = origin.left
   const originY = origin.top
   const deferred: { element: Element; opacity: number }[] = []
-  // (t3code) `under`'s top-level layer (its ancestor among `root`'s children) and the z-index of the
-  // outermost stacking box on its way there. `settled`: boxes lying under it with all they hold.
-  const settled = new Set<Element>()
-  let underZ = 0
-  for (let el = under; el && el !== root; el = el.parentElement) {
-    const z = stackZ(getComputedStyle(el), !!el.parentElement && /flex|grid/.test(getComputedStyle(el.parentElement).display))
-    if (z !== null) underZ = z
-    if (el.parentElement === root) settled.add(el)
+  // (t3code) Where the walk branches off `under`'s ancestors, a box is stacked against the z-index of the
+  // outermost stacking context `under` lies in below that ancestor (`path`). A positioned or in-flow box
+  // kept there passes that z-index to what it holds (`branch`); a stacking context kept there holds only
+  // what lies under the glass.
+  const path = new Map<Element, number>()
+  const branch = new Map<Element, number>()
+  const follows = (el: Element) => !!under && !!(under.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+  for (let el = under, z = 0; el && el !== root; el = el.parentElement) {
+    const own = el.parentElement && stackZ(getComputedStyle(el), /flex|grid/.test(getComputedStyle(el.parentElement).display))
+    if (own != null) z = own
+    if (el.parentElement) path.set(el.parentElement, z)
   }
   const intersects = (rect: DOMRect) =>
     !region || (rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom)
@@ -880,17 +889,16 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
         if (under) {
-          const follows = !!(under.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
           // (t3code) Later glass is left out wherever it paints: two live glasses that saw each other
           // would feed back until both were one colour.
-          if (follows && node.hasAttribute('data-glass-host')) continue
-          if (settled.has(element) || settled.has(node)) settled.add(node)
-          else {
-            // (t3code) Another top-level layer: CSS stacks it against `under` by z-index, then document order.
+          if (node.hasAttribute('data-glass-host') && follows(node)) continue
+          const against = path.get(element) ?? branch.get(element)
+          if (against !== undefined && node !== under && !path.has(node)) {
             const own = stackZ(childStyle, inFlexOrGrid)
-            if (own !== null || position !== 'static') {
-              if ((own ?? 0) > underZ || ((own ?? 0) === underZ && follows)) continue
-              if (own !== null) settled.add(node)
+            if (own === null && position === 'static') branch.set(node, against)
+            else {
+              if ((own ?? 0) > against || ((own ?? 0) === against && follows(node))) continue
+              if (own === null) branch.set(node, against)
             }
           }
         }
