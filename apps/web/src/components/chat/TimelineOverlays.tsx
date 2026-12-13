@@ -4,7 +4,7 @@ import { useRef } from "react";
 
 import { GlassButton } from "../liquid-glass/glass-button";
 import { GLASS_FIELD_FROST } from "../../liquidGlassTheme";
-import { useLiveWhileScrolledBehind } from "./ComposerSurface";
+import { useLiveWhileScrolledBehind } from "../../hooks/useLiveWhileScrolledBehind";
 
 export function WorkspaceFileDropOverlay() {
   return (
