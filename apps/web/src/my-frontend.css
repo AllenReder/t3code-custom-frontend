@@ -158,13 +158,25 @@ html[data-wallpaper] {
   background-color: var(--background) !important;
 }
 html[data-wallpaper] [data-slot="sidebar-inset"],
-html[data-wallpaper] [data-slot="sidebar-inset"] > div:has(> [data-chat-column]),
+html[data-wallpaper] div:has(> [data-chat-column]),
 html[data-wallpaper] [data-chat-header],
 html[data-wallpaper] [data-workspace-area="conversation"] {
   background: transparent;
 }
 html[data-wallpaper] [data-slot="sidebar-inner"] {
   background: color-mix(in srgb, var(--sidebar) 45%, transparent);
+}
+/* The right panel is tinted like the left sidebar. Each of its views stacks more full-bleed layers
+   of the panel's colour, which are cleared. Kept: what covers scrolling content (overlays, sticky
+   headers), controls and cards (ui/ primitives carry data-slot, the rest are rounded), and a side
+   chat's own content, which follows the main chat's rules above. */
+html[data-wallpaper] [data-preview-panel-mode="inline"] {
+  background: color-mix(in srgb, var(--background) 45%, transparent);
+}
+html[data-wallpaper]
+  [data-preview-panel-mode="inline"]
+  .bg-background:not(.absolute, .sticky, [data-slot], [class*="rounded"], [data-chat-column] *) {
+  background: transparent;
 }
 
 /* Liquid glass hosts. Layered, so a utility class on the host (absolute, fixed) still wins over

@@ -818,6 +818,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
 
   const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
     if (skip?.(element)) return
+    // (t3code) An Electron <webview> shows a page from another process that cannot be read. Its own
+    // background (bg-white) is only seen before that page paints: drawn here, it whitened the glass.
+    if (element.localName === 'webview') return
     // (Each of these is read once: a computed value is worked out again on every read.)
     const display = style.display
     if (display === 'none' || style.visibility === 'hidden') return
