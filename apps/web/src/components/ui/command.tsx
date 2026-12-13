@@ -219,10 +219,22 @@ function CommandInput({
   );
 }
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof AutocompleteList>) {
+function CommandList({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<typeof AutocompleteList> & {
+  /** `menu`: capsule rows 4px inside a menu's card, concentric with its corner, as in a Menu. */
+  variant?: "default" | "menu";
+}) {
   return (
     <AutocompleteList
-      className={cn("not-empty:scroll-py-2 not-empty:p-2", className)}
+      className={cn(
+        variant === "menu"
+          ? "not-empty:scroll-py-1 not-empty:p-1"
+          : "not-empty:scroll-py-2 not-empty:p-2",
+        className,
+      )}
       data-slot="command-list"
       {...props}
     />
@@ -284,15 +296,20 @@ function CommandCollection({ ...props }: React.ComponentProps<typeof Autocomplet
 function CommandItem({
   className,
   active,
+  variant = "default",
   ...props
-}: React.ComponentProps<typeof AutocompleteItem> & { active?: boolean }) {
+}: React.ComponentProps<typeof AutocompleteItem> & {
+  active?: boolean;
+  /** `menu`: a capsule, in a CommandList of the `menu` variant. */
+  variant?: "default" | "menu";
+}) {
   const glass = use(CommandGlassContext);
   return (
     <AutocompleteItem
       className={cn(
         // Rows sit between the search field and the footer, never in the card's corners, so they
         // needn't be concentric with it: on glass, the plain rows' 8px look in continuous corners.
-        glass ? "rounded-[calc(8*var(--eq))]" : "rounded-lg",
+        variant === "menu" ? "rounded-full" : glass ? "rounded-[calc(8*var(--eq))]" : "rounded-lg",
         "py-1.5 data-selected:bg-(--contrast-command-selected) data-highlighted:bg-(--contrast-command-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--contrast-command-highlight) [&[data-highlighted][data-selected]]:text-foreground",
         active &&
           "forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]! forced-colors:forced-color-adjust-none forced-colors:[&_*]:text-[HighlightText]! forced-colors:[&_[data-slot=kbd]]:bg-transparent!",
