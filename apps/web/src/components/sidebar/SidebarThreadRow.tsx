@@ -481,10 +481,16 @@ function SnoozeMenuButton(props: {
   const { open, onOpenChange, onSnooze, timestampFormat, environmentId } = props;
   const gt = useGT();
   const messages = useMessages();
-  const presets = open
-    ? // oxlint-disable-next-line react/purity -- Presets are resolved only while the menu is open, so each opening reads a fresh time.
-      resolveSnoozePresets(new Date(), timestampFormat, environmentId, messages)
-    : [];
+  // Each opening reads a fresh time; a closing menu keeps its rows while it shrinks away.
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presets, setPresets] = useState<ReturnType<typeof resolveSnoozePresets>>([]);
+  if (open !== presetsOpen) {
+    setPresetsOpen(open);
+    if (open) {
+      // oxlint-disable-next-line react/purity -- Resolved in the render-phase adjustment that runs as the menu opens.
+      setPresets(resolveSnoozePresets(new Date(), timestampFormat, environmentId, messages));
+    }
+  }
   return (
     <Menu open={open} onOpenChange={onOpenChange}>
       <SharedTooltipTrigger

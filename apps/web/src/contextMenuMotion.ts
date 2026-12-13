@@ -37,6 +37,8 @@ export function hideMenuUntilGrown(menu: HTMLElement): void {
   if (moves(menu)) menu.style.opacity = "0";
 }
 
+const HIDDEN = { opacity: "0", rows: { opacity: "0", filter: "blur(4px)" } };
+
 function currentScale(menu: HTMLElement): number {
   return Number(/^matrix\(([^,]+)/.exec(getComputedStyle(menu).transform)?.[1] ?? 1);
 }
@@ -51,6 +53,7 @@ export function growMenu(
   content: HTMLElement,
   origin: { x: number; y: number } | null,
   fromScale: number,
+  from: { opacity: string; rows: Keyframe } = HIDDEN,
 ): void {
   if (closing.has(menu)) return;
   menu.style.opacity = "";
@@ -62,14 +65,13 @@ export function growMenu(
   grow.addEventListener("finish", () => delete menu.dataset.glassScaled);
   openAnimations.set(menu, [
     grow,
-    menu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, easing: "linear" }),
-    content.animate(
-      [
-        { opacity: 0, filter: "blur(4px)" },
-        { opacity: 1, filter: "blur(0px)" },
-      ],
-      { duration: 220, delay: 30, easing: EASE_OUT, fill: "backwards" },
-    ),
+    menu.animate([{ opacity: from.opacity }, { opacity: 1 }], { duration: 90, easing: "linear" }),
+    content.animate([from.rows, { opacity: 1, filter: "blur(0px)" }], {
+      duration: 220,
+      delay: 30,
+      easing: EASE_OUT,
+      fill: "backwards",
+    }),
   ]);
 }
 
@@ -113,19 +115,28 @@ export function shrinkMenu(menu: HTMLElement, content: HTMLElement | null, remov
 
 /**
  * Opened again while it shrinks (a menu that stays mounted, as a React one does), the menu takes
- * the pointer and focus back and grows from the size it had shrunk to.
+ * the pointer and focus back and grows from the size and fade it had shrunk to.
  */
 export function regrowMenu(menu: HTMLElement, content: HTMLElement, fromScale: number): void {
   const leaving = closing.get(menu);
+  let from = HIDDEN;
   if (leaving) {
-    if (leaving.length > 0) fromScale = currentScale(menu);
+    if (leaving.length > 0) {
+      fromScale = currentScale(menu);
+      const rows = getComputedStyle(content);
+      from = {
+        opacity: getComputedStyle(menu).opacity,
+        rows: { opacity: rows.opacity, filter: rows.filter },
+      };
+    }
     for (const animation of leaving) animation.cancel();
     closing.delete(menu);
+    delete menu.dataset.glassScaled;
     menu.inert = false;
     menu.removeAttribute("aria-hidden");
     menu.style.pointerEvents = "";
   }
-  growMenu(menu, content, null, fromScale);
+  growMenu(menu, content, null, fromScale, from);
 }
 
 /** Where `rect`, measured inside `menu`, lies once the menu has finished growing. */
