@@ -36,6 +36,8 @@ function PreviewCardPopup({
         <PreviewCardPrimitive.Popup
           className={cn(
             "relative origin-(--transform-origin) text-popover-foreground outline-none transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0",
+            // The corner every liquid glass card shares (see the composer's).
+            glass && "rounded-[calc(25*var(--eq))]",
             !glass &&
               "dropdown-glass rounded-lg shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
             className,
