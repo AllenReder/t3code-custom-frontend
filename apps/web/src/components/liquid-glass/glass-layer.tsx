@@ -45,7 +45,7 @@
 
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
-import { drawAround, drawDom, isGlassAbove } from './dom-snapshot' // (t3code) isGlassAbove
+import { drawAround, drawDom } from './dom-snapshot'
 import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import {
   BUD,
@@ -1048,7 +1048,8 @@ export function GlassLayer({
               around.save()
               around.scale(1 / sa, 1 / sa)
               drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach * sa, {
-                skip: (el) => el === host || el.hasAttribute('data-glass-skip') || isGlassAbove(host, el) || (!!except && el.matches(except)),
+                skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
+                under: host, // (t3code)
                 onStale: dirty,
               })
               around.restore()
@@ -1168,7 +1169,8 @@ export function GlassLayer({
                       region: reach,
                       // (What is pinned to the viewport is pictured where the glass itself is, not in the room around it.)
                       pinnedIn: region,
-                      skip: (el) => el === host || el.hasAttribute('data-glass-skip') || isGlassAbove(host, el) || !!view.near?.includes(el) || (!!except && el.matches(except)),
+                      skip: (el) => el === host || el.hasAttribute('data-glass-skip') || !!view.near?.includes(el) || (!!except && el.matches(except)),
+                      under: host, // (t3code)
                       onStale: () => {
                         page.stale = true
                         view.dirty = true
