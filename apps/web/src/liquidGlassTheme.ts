@@ -49,9 +49,3 @@ export const GLASS_CARD_FROST = {
  * bars) and the timeline's scroll-to-end pill. Other controls are clear, as the kit draws them.
  */
 export const GLASS_FIELD_FROST = { blur: 3.5 };
-
-/**
- * A card attached to the composer (its banners and drawers): how much more tint covers it than
- * other cards, so it reads as part of the composer over the chat behind.
- */
-export const GLASS_ATTACHED_TINT_ADD = 0.1;
