@@ -273,6 +273,24 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   // Docked in the composer, the trigger is liquid glass that becomes the popup over it.
   const glass = useGlassPopup({ opening: "morph", live: true, clear: true });
   const glassAnchorRef = useRef<HTMLSpanElement>(null);
+  // An effort shown as a word resizes the trigger under the open card, and Floating UI would
+  // recenter the card on it. Base UI resolves this once per opening, so the card keeps its x until
+  // it closes (a new window width aside); the glass still flies home to the trigger as it is then.
+  const heldGlassAnchor = () => {
+    const anchor = glassAnchorRef.current;
+    if (!anchor) return null;
+    let held: { left: number; width: number; viewport: number } | null = null;
+    return {
+      contextElement: anchor,
+      getBoundingClientRect: () => {
+        const live = anchor.getBoundingClientRect();
+        if (held?.viewport !== window.innerWidth) {
+          held = { left: live.left, width: live.width, viewport: window.innerWidth };
+        }
+        return new DOMRect(held.left, live.top, held.width, live.height);
+      },
+    };
+  };
   const popupAlign = props.popupAlign ?? "start";
   const modelRowRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -728,7 +746,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           // The trigger becomes the card, which lies over it edge on edge.
           {...(docked
             ? {
-                anchor: glassAnchorRef,
+                anchor: heldGlassAnchor,
                 sideOffset: ({ anchor }: { anchor: { height: number } }) => -anchor.height,
                 side: "top" as const,
                 collisionAvoidance: { side: "shift", align: "shift" } as const,
