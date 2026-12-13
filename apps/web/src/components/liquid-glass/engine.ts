@@ -37,6 +37,11 @@ export type GlassLens = {
   radius: number
   /** The radius of each corner where they differ: top left, top right, bottom right, bottom left (CSS px). Omit it and all four are `radius`. */
   corners?: [number, number, number, number]
+  /**
+   * (t3code) The body's corner curve, as its CSS draws it: 4 continuous, 2 circular. Omit it and
+   * the corners ease from continuous to circular as they near a capsule's (a morphing surface).
+   */
+  exponent?: number
   /** Horizontal shift of the body (it pulls back while a droplet separates). */
   bodyX: number
   /** Separated droplet: centre x relative to the lens centre, radius, gooey bridge softness. */
@@ -939,6 +944,9 @@ export const DESIGN_HEIGHT = 120
 /** The shader's uniforms for a row of droplets (GlassLens.droplets): four at most. */
 const DROP_NAMES = ['uDrops[0]', 'uDrops[1]', 'uDrops[2]', 'uDrops[3]']
 
+// (t3code) Glass corners follow the page's: continuous where CSS can draw them (see roundRect).
+export const SQUIRCLE = typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle') ? 1 : 0
+
 const VERTEX = `#version 300 es
 in vec2 a;
 void main() { gl_Position = vec4(a, 0.0, 1.0); }
@@ -959,8 +967,9 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
+#define SQUIRCLE ${SQUIRCLE}
 uniform vec2 uSize, uCenter, uHalf, uLightDir;
-uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
+uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius, uBodyN;
 // The body's four corners, where they differ (GlassLens.corners): top left, top right, bottom
 // right, bottom left. uCorners is their radius, uFieldCorners the radius the bend follows at each
 // (as uRadius and uFieldRadius, which all four equal on every other glass).
@@ -1066,14 +1075,34 @@ vec3 bent(vec2 p, vec2 bend, float split, float lod) {
     backdrop(toUv(p + bend), lod).g,
     backdrop(toUv(p + bend * (1.0 - split)), lod).b);
 }
-float roundRect(vec2 p, vec2 b, float r) {
+// (t3code) Continuous corners, as CSS corner-shape: squircle draws them (a superellipse of
+// exponent 4 inside each corner's radius), where the browser has it. A corner nearly as round as
+// the shape is short eases to a circle's exponent 2, so a capsule keeps its semicircles and a pill
+// growing into a card never jumps from one curve to the other.
+float cornerN(float r, vec2 b) {
+  return mix(4.0, 2.0, smoothstep(0.75, 0.97, r / max(min(b.x, b.y), 1e-3)));
+}
+float roundRectN(vec2 p, vec2 b, float r, float n) {
   vec2 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  if (SQUIRCLE == 0 || n < 2.001 || r <= 0.0 || min(q.x, q.y) <= 0.0) return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  vec2 u = q / r;
+  vec2 u2 = u * u;
+  bool four = n > 3.999;
+  float m = four ? sqrt(sqrt(dot(u2, u2))) : pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+  // At the corner's centre the curve has no direction: the edge is r away whichever way.
+  if (m < 1e-3) return -r;
+  vec2 v = u / m;
+  vec2 g = four ? v * v * v : pow(v, vec2(n - 1.0));
+  return (m - 1.0) * r / max(length(g), 1e-3);
+}
+float roundRect(vec2 p, vec2 b, float r) {
+  return roundRectN(p, b, r, cornerN(r, b));
 }
 // The body: a rounded box with a radius of its own in each corner. (The four distances agree
 // where the quadrants meet: away from a corner, a rounded box does not depend on its radius.)
 float bodyRect(vec2 p, vec4 r) {
-  return roundRect(p, uHalf, p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z));
+  float c = p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z);
+  return roundRectN(p, uHalf, c, uBodyN > 0.0 ? uBodyN : cornerN(c, uHalf));
 }
 float melt(float a, float b, float k) {
   float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
@@ -2883,6 +2912,7 @@ function createEngine(): GlassEngine | null {
     set('uCorners', tl, tr, br, bl)
     set('uFieldCorners', field(tl), field(tr), field(br), field(bl))
     set('uBodyX', m.bodyX / unit)
+    set('uBodyN', m.exponent ?? 0)
     set('uDrop', (m.droplet?.x ?? 0) / unit, (m.droplet?.r ?? 0) / unit, (m.droplet?.k ?? 0) / unit)
     const drops = m.droplets
     const dropCount = drops ? Math.min(DROP_NAMES.length, drops.length) : 0

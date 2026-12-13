@@ -132,6 +132,7 @@ function MainSurface({
   return (
     <GlassCard
       {...props}
+      data-composer-card=""
       ref={ref}
       live={live}
       blur={MAIN_SURFACE_BLUR}

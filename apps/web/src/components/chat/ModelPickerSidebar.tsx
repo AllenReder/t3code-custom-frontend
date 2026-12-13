@@ -48,9 +48,12 @@ function describeUnavailableInstance(
 const PICKER_TOOLTIP_SIDE = "left" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
 // The rail's p-1 inset matches the token, so the corner item stays concentric with the picker card.
-const RAIL_ITEM_RADIUS_CLASS_NAME = "rounded-card-inset";
+// On glass the items are circles, 8px inside a card whose corners look like a 25px circle.
+const railItemRadius = (onGlass: boolean | undefined) =>
+  onGlass ? "rounded-full" : "rounded-card-inset";
 
-const RAIL_BUTTON_CLASS_NAME = `${RAIL_ITEM_RADIUS_CLASS_NAME} relative isolate flex w-full cursor-pointer aspect-square items-center justify-center transition-colors hover:bg-foreground/[0.045] focus-visible:bg-foreground/10 focus-visible:outline-none`;
+const RAIL_BUTTON_CLASS_NAME =
+  "relative isolate flex w-full cursor-pointer aspect-square items-center justify-center transition-colors hover:bg-foreground/[0.045] focus-visible:bg-foreground/10 focus-visible:outline-none";
 
 const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   entry: ProviderInstanceEntry;
@@ -63,6 +66,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   messageResolver: MessageResolver;
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
   setHoveredInstanceId: Dispatch<SetStateAction<ProviderInstanceId | null>>;
+  onGlass: boolean | undefined;
 }) {
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
   const isContextDisabled = props.disabledInstanceIds?.has(props.entry.instanceId) ?? false;
@@ -80,6 +84,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
     <Toolbar.Button
       className={cn(
         RAIL_BUTTON_CLASS_NAME,
+        railItemRadius(props.onGlass),
         isDisabled && "opacity-50 cursor-not-allowed hover:bg-transparent",
       )}
       data-provider-accent-color={props.entry.accentColor}
@@ -180,7 +185,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
           <GlideThumb
             chosenKey={props.selectedInstanceId}
             className={cn(
-              RAIL_ITEM_RADIUS_CLASS_NAME,
+              railItemRadius(props.onGlass),
               "bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset",
             )}
           />
@@ -191,7 +196,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   <TooltipTrigger
                     render={
                       <Toolbar.Button
-                        className={RAIL_BUTTON_CLASS_NAME}
+                        className={cn(RAIL_BUTTON_CLASS_NAME, railItemRadius(props.onGlass))}
                         onClick={() => props.onSelectInstance("favorites")}
                         type="button"
                         aria-label={m(msg("Favorites"))}
@@ -230,6 +235,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               messageResolver={m}
               onSelectInstance={props.onSelectInstance}
               setHoveredInstanceId={setHoveredInstanceId}
+              onGlass={props.onGlass}
             />
           ))}
         </div>
@@ -242,6 +248,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                 <Toolbar.Button
                   className={cn(
                     RAIL_BUTTON_CLASS_NAME,
+                    railItemRadius(props.onGlass),
                     "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
                   )}
                   onClick={props.onAddProvider}

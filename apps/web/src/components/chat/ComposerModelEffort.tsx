@@ -648,7 +648,7 @@ function EffortBand(props: { traits: TraitsSelectionInput }) {
     // A two-state reasoning switch, such as Thinking, is a two-stop track like any other level set.
     const descriptor = effort.descriptor;
     return (
-      <div className="px-2 py-1">
+      <div className="px-1.75 py-1">
         <EffortSlider
           label={descriptor.label}
           choices={[
@@ -664,7 +664,7 @@ function EffortBand(props: { traits: TraitsSelectionInput }) {
   }
   const descriptor = effort.descriptor;
   return (
-    <div className="px-2 py-1">
+    <div className="px-1.75 py-1">
       <EffortSlider
         label={descriptor.label}
         choices={selectableProviderOptionChoices(descriptor)}
@@ -869,7 +869,8 @@ export function ComposerPickerFooter(props: {
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 px-2 pt-0.5 pb-2">
+    // 7px inside the popover's 4px padding: its 28px capsules sit 11px in, concentric with the card's corners.
+    <div className="flex flex-wrap items-center gap-1 px-1.75 pt-0.5 pb-1.75">
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
       {props.traits ? <OptionChips traits={props.traits} /> : null}

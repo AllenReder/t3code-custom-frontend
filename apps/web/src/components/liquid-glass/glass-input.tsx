@@ -47,10 +47,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPr
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
 
-export type GlassInputSize = 'sm' | 'md' | 'lg'
+export type GlassInputSize = 'xs' | 'sm' | 'md' | 'lg'
 
 export type GlassInputProps = {
-  /** 32, 40 or 48 px tall. Default `md`. */
+  /** 28 (t3code), 32, 40 or 48 px tall. Default `md`. */
   size?: GlassInputSize
   /** Inside the glass, before the text: an icon, or text such as `https://`. Not part of the value. */
   start?: ReactNode
@@ -80,6 +80,8 @@ export type GlassInputProps = {
 
 // Text is 16 px on a phone at every size, or iOS zooms the page in on focus.
 const sizes: Record<GlassInputSize, { h: number; pad: number; text: string; icon: string }> = {
+  // (t3code) A compact field, for a search inside a small glass card.
+  xs: { h: 28, pad: 15, text: 'text-[16px] sm:text-[13px]', icon: '[&_svg]:size-3.5' },
   sm: { h: 32, pad: 12, text: 'text-[16px] sm:text-[13px]', icon: '[&_svg]:size-3.5' },
   md: { h: 40, pad: 16, text: 'text-[16px] sm:text-sm', icon: '[&_svg]:size-4' },
   lg: { h: 48, pad: 18, text: 'text-[16px]', icon: '[&_svg]:size-[18px]' },
