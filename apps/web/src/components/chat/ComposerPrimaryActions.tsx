@@ -482,7 +482,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       material="tinted"
       size="sm"
       type={showResume ? "button" : "submit"}
-      className="size-9! bg-message-action px-0! text-message-action-foreground disabled:bg-foreground/12 disabled:text-muted-foreground sm:size-8! [&_svg]:pointer-events-none"
+      className="size-8! bg-message-action px-0! text-message-action-foreground disabled:bg-foreground/12 disabled:text-muted-foreground [&_svg]:pointer-events-none"
       {...pointerFocusProps}
       onClick={(event) => {
         if (stopPhase === "landed") {
