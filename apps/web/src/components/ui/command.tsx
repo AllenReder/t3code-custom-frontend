@@ -289,8 +289,9 @@ function CommandItem({
   return (
     <AutocompleteItem
       className={cn(
-        // On glass a row is a capsule: 16px ends 9px inside the card match its 25px corners.
-        glass ? "rounded-full" : "rounded-lg",
+        // Rows sit between the search field and the footer, never in the card's corners, so they
+        // needn't be concentric with it: on glass, the plain rows' 8px look in continuous corners.
+        glass ? "rounded-[calc(8*var(--eq))]" : "rounded-lg",
         "py-1.5 data-selected:bg-(--contrast-command-selected) data-highlighted:bg-(--contrast-command-highlight) data-highlighted:text-foreground [&[data-highlighted][data-selected]]:bg-(--contrast-command-highlight) [&[data-highlighted][data-selected]]:text-foreground",
         active !== undefined &&
           "cursor-pointer hover:bg-transparent hover:text-inherit data-highlighted:bg-transparent data-highlighted:text-inherit data-selected:bg-transparent data-selected:text-inherit [&[data-highlighted][data-selected]]:bg-transparent [&[data-highlighted][data-selected]]:text-inherit",
