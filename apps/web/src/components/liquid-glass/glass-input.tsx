@@ -94,21 +94,8 @@ const APART = 1.25
 // Search's field glass: Button's glass with a frosted face that takes a quarter of the kit's
 // light, a hairline of dark on its very edge, vivid colour through it and Card's shadow. The same
 // values as OPTICS in glass-search.tsx, so a field and a search field side by side are one material.
-const OPTICS: GlassOptics = {
-  outlineColor: '#000000',
-  outlineAlpha: 0.13,
-  outlineWidth: 0.85,
-  inner: 0.25,
-  reflection: 0.25,
-  caustic: 0.25,
-  rim: 0.75,
-  mirror: 0.25,
-  saturation: 2,
-  shadow: 1.74,
-  shadowSoftness: 4.17,
-  shadowOffset: 1.82,
-  shadowFlush: true,
-}
+// (t3code) Lit, shadowed and saturated as every control is (liquidGlassTheme.ts), with no outline of its own.
+const OPTICS: GlassOptics = {}
 
 // The look before the glass draws (first paint, and the permanent look without WebGL2).
 const fallback: Record<GlassMaterial, string> = {

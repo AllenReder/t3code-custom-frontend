@@ -46,6 +46,7 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
+import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import {
   BUD,
   DESIGN_HEIGHT,
@@ -919,8 +920,8 @@ export function GlassLayer({
         // below and beside the glass; the kit's own keeps the room it always had.
         const tuned = tuneRef.current.optics
         const cast = (tuned?.shadow ?? 1) > 0
-        const softly = (swell ? 34 : 34 * 0.6) * Math.max(0.05, tuned?.shadowSoftness ?? 1) * 1.5
-        const below = ((swell ? 22 : 22 * 0.5) * Math.max(0, tuned?.shadowOffset ?? 1) * 1.6 + softly) / DESIGN_HEIGHT
+        const softly = (swell ? GLASS_CONTROL_SHADOW.softness : GLASS_CONTROL_SHADOW.softness * 0.6) * Math.max(0.05, tuned?.shadowSoftness ?? 1) * 1.5
+        const below = ((swell ? GLASS_CONTROL_SHADOW.offset : GLASS_CONTROL_SHADOW.offset * 0.5) * Math.max(0, tuned?.shadowOffset ?? 1) * 1.6 + softly) / DESIGN_HEIGHT
         const beside = cast && (tuned?.shadowSoftness ?? 1) > 1 ? Math.ceil((sh * softly) / DESIGN_HEIGHT) + 8 : 0
         // A bezel (see GlassOptics.bendMode): its bevel's width and the pull at the very edge, in px.
         const bevelWidth = tuned?.bendMode !== 'bezel' ? 0 : tuned.bendDepth === undefined ? Math.min(0.3 * Math.min(w, h), 36) : (clamp(tuned.bendDepth) * Math.min(w, h)) / 2
@@ -1001,23 +1002,24 @@ export function GlassLayer({
           // stays within the corner, and the bend keeps the depth it has on a pill.
           bevel: (corner === null ? bevel : Math.min(bevel, (radius / unit) * 1.2)) * Math.max(0.05, o?.bevel ?? 1),
           band: corner === null || hasDroplet ? undefined : bevel * 0.35 * Math.max(0.05, o?.bendDepth ?? 1),
-          shadow: (0.12 * lerp(0.55, 1, pc) * Math.max(0, o?.shadow ?? 1)) / strength,
-          shadowSoftness: 34 * lerp(0.6, 1, pc) * Math.max(0.05, o?.shadowSoftness ?? 1),
-          shadowOffset: 22 * lerp(0.5, 1, pc) * Math.max(0, o?.shadowOffset ?? 1),
+          shadow: (GLASS_CONTROL_SHADOW.strength * lerp(0.55, 1, pc) * Math.max(0, o?.shadow ?? 1)) / strength,
+          shadowSoftness: GLASS_CONTROL_SHADOW.softness * lerp(0.6, 1, pc) * Math.max(0.05, o?.shadowSoftness ?? 1),
+          shadowOffset: GLASS_CONTROL_SHADOW.offset * lerp(0.5, 1, pc) * Math.max(0, o?.shadowOffset ?? 1),
           shadowFlush: o?.shadowFlush,
           strength,
-          tune: o && {
-            rim: o.rim,
-            rimWidth: o.rimWidth,
-            fresnel: o.fresnel,
-            inner: o.inner,
-            reflection: o.reflection,
-            caustic: o.caustic,
-            mirror: o.mirror,
-            bendCurve: o.bendCurve,
-            bendDepth: o.bendDepth,
-            saturation: o.saturation,
-            frostEdge: o.frostEdge,
+          // (t3code) Lit as the app's controls are (GLASS_CONTROL_LIGHT), unless the optics say otherwise.
+          tune: {
+            rim: o?.rim ?? GLASS_CONTROL_LIGHT.rim,
+            rimWidth: o?.rimWidth,
+            fresnel: o?.fresnel,
+            inner: o?.inner ?? GLASS_CONTROL_LIGHT.inner,
+            reflection: o?.reflection ?? GLASS_CONTROL_LIGHT.reflection,
+            caustic: o?.caustic ?? GLASS_CONTROL_LIGHT.caustic,
+            mirror: o?.mirror ?? GLASS_CONTROL_LIGHT.mirror,
+            bendCurve: o?.bendCurve,
+            bendDepth: o?.bendDepth,
+            saturation: o?.saturation,
+            frostEdge: o?.frostEdge,
           },
           color: mixRgb(color[0], color[1], colorT),
           border: border ? mixRgb(border[0], border[1], colorT) : undefined,

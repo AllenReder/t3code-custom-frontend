@@ -62,9 +62,10 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
+import { GLASS_CARD_FROST, GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
-import { DARK_LINE } from './glass-card'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
+import { hexToRgb } from './controls/glass/tokens'
 
 const DESIGN_HEIGHT = 120
 /** The control is GlassButton's glass: its tint, no frost, its light and shadow. */
@@ -76,7 +77,8 @@ const TINT = 0.6
  * 11% of the sharp page through and is a little heavier at the rim, what shows through 1.5 times
  * as vivid, and a bend that stays close to the edge.
  */
-const CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0] as Rgb, blur: 10.25, frostMix: 0.89, frostEdge: 1.15, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
+// (t3code) Frosted as every card is (GLASS_CARD_FROST).
+const CARD = { tint: 0.6, darkTint: 0.6, dark: hexToRgb(GLASS_CARD_FROST.darkTint), blur: GLASS_CARD_FROST.blur, frostMix: GLASS_CARD_FROST.frostMix, frostEdge: GLASS_CARD_FROST.frostEdge, saturation: GLASS_CARD_FROST.saturation, bendCurve: 12, bendDepth: 0.7 }
 /**
  * (t3code) A clear surface (`useGlassPopup({ clear: true })`): barely frosted, bent from its edge
  * as deep as a button is, and keeping the button's rim light, so what lies under it shows bent.
@@ -84,8 +86,8 @@ const CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0] as Rgb, blur: 10.25, fr
 const CLEAR_CARD = { ...CARD, blur: 2, bendCurve: 1.6, bendDepth: 1 }
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
-/** The surface has no light of its own: a line draws its edge (0.3 px of black at 8% on light glass; on dark, a card's line, DARK_LINE), a soft CSS shadow lifts it. */
-const LINE = { alpha: 0.08, width: 0.3, darkAlpha: DARK_LINE.alpha, darkWidth: DARK_LINE.width }
+/** The surface has no light of its own: a line draws its edge (t3code: a card's, GLASS_CARD_LINE), a soft CSS shadow lifts it. */
+const LINE = { alpha: GLASS_CARD_LINE.lightAlpha, width: GLASS_CARD_LINE.width, darkAlpha: GLASS_CARD_LINE.darkAlpha, darkWidth: GLASS_CARD_LINE.width }
 /**
  * The same glass as a GlassCard's props, for a card that belongs to a surface and lies beside it
  * (a menu's submenu): `<GlassCard {...SURFACE_CARD} />`.
@@ -102,7 +104,7 @@ export const SURFACE_CARD: { tint: number; blur: number; optics: GlassOptics } =
     saturation: CARD.saturation,
     bendDepth: CARD.bendDepth,
     bendCurve: CARD.bendCurve,
-    dark: { tintColor: '#000000', borderColor: '#ffffff', borderAlpha: LINE.darkAlpha },
+    dark: { tintColor: GLASS_CARD_FROST.darkTint, borderColor: '#ffffff', borderAlpha: LINE.darkAlpha },
   },
 }
 /** Room around the trigger's own canvas, and around the popup's. */
@@ -201,8 +203,7 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]):not([data-glass-list] *){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
 [data-glass-anchor][data-glass-morphing]>:not(canvas){filter:var(--glass-lit,) blur(var(--glass-label-blur,0px)) opacity(var(--glass-label,1))}
 [data-glass-hold]{position:absolute;width:0;height:0;opacity:1;pointer-events:none}
-[data-glass-card-shadow]{position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 20px 48px oklch(0 0 0 / .105),0 3px 10px oklch(0 0 0 / .045)}
-[data-glass-popup][data-glass-tone=dark]>[data-glass-card-shadow]{box-shadow:0 22px 55px oklch(0 0 0 / .34)}
+[data-glass-card-shadow]{position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:var(--lift-shadow,0 20px 48px oklch(0 0 0 / .105),0 3px 10px oklch(0 0 0 / .045))}
 [data-glass-popup][data-glass-off]>[data-glass-card-shadow]{opacity:1!important}
 [data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg){animation:glass-char var(--glass-letter-time,${LETTER.duration}s) var(--glass-letter-ease,ease-out) both;animation-delay:calc(var(--glass-at,0s) + var(--glass-c,0) * ${LETTER.gap}s)}
 [data-glass-anchor][data-glass-morphing] :is([data-glass-char],svg){opacity:0}
@@ -918,13 +919,14 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       blob: s.blob,
       bevel: DESIGN_HEIGHT * 0.42,
       // The engine scales the shadow with `strength`, so both leave together as the card arrives.
-      shadow: 0.12 * lerp(0.55, 1, s.t),
-      shadowSoftness: 34 * lerp(0.6, 1, s.t),
-      shadowOffset: 22 * lerp(0.5, 1, s.t),
+      // (t3code) A clear surface keeps its light, not its shadow: the card's CSS shadow takes over.
+      shadow: GLASS_CONTROL_SHADOW.strength * lerp(0.55, 1, s.t) * (clear ? 1 - card : 1),
+      shadowSoftness: GLASS_CONTROL_SHADOW.softness * lerp(0.6, 1, s.t),
+      shadowOffset: GLASS_CONTROL_SHADOW.offset * lerp(0.5, 1, s.t),
       // (A clear surface keeps the rim light and reflections a button has.)
       strength: clear ? 1 : 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: lerp(1.6, CARD_.bendCurve, card), bendDepth: lerp(1, CARD_.bendDepth, card), saturation: lerp(1, CARD_.saturation, card), frostEdge: CARD_.frostEdge, fresnel: 1 - card },
+      tune: { ...GLASS_CONTROL_LIGHT, bendCurve: lerp(1.6, CARD_.bendCurve, card), bendDepth: lerp(1, CARD_.bendDepth, card), saturation: lerp(1, CARD_.saturation, card), frostEdge: CARD_.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
       border: card > 0 ? (lightTone ? [0, 0, 0] : [1, 1, 1]) : undefined,
       borderAlpha: card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : undefined,
