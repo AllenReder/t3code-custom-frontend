@@ -1,8 +1,10 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
+import { createContext, use } from "react";
 import type * as React from "react";
 
+import { GlassButton } from "~/components/liquid-glass/glass-button";
 import { cn } from "~/lib/utils";
 
 const buttonVariants = cva(
@@ -89,7 +91,43 @@ interface ButtonProps extends useRender.ComponentProps<"button"> {
   size?: ButtonSize;
 }
 
-function Button({ className, variant, size, render, ...props }: ButtonProps) {
+/** Inside it, a button is a liquid glass button: a dialog's footer, a solid card's actions. */
+const GlassButtons = createContext(false);
+
+/** Glass tinted with the button's own colour; any other variant is clear glass. */
+const glassFill: Partial<Record<ButtonVariant, string>> = {
+  default: "bg-primary text-primary-foreground",
+  destructive: "bg-destructive text-white",
+};
+
+function Button(props: ButtonProps) {
+  // A button rendered as another element (a link) keeps its own look.
+  return use(GlassButtons) && !props.render ? (
+    <FooterGlassButton {...props} />
+  ) : (
+    <PlainButton {...props} />
+  );
+}
+
+function FooterGlassButton({
+  className,
+  variant = "default",
+  size: _size,
+  render: _render,
+  ...props
+}: ButtonProps) {
+  const fill = glassFill[variant];
+  return (
+    <GlassButton
+      {...props}
+      material={fill ? "tinted" : "clear"}
+      size="sm"
+      className={cn("font-medium", fill, className)}
+    />
+  );
+}
+
+function PlainButton({ className, variant, size, render, ...props }: ButtonProps) {
   const typeValue: React.ButtonHTMLAttributes<HTMLButtonElement>["type"] = render
     ? undefined
     : "button";
@@ -107,7 +145,7 @@ function Button({ className, variant, size, render, ...props }: ButtonProps) {
   });
 }
 
-export { Button, buttonVariants, type ButtonSize, type ButtonVariant };
+export { Button, buttonVariants, GlassButtons, type ButtonSize, type ButtonVariant };
 
 const inlineButtonVariants = cva(
   "inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium underline-offset-2 [text-align:var(--inline-button-text-align,center)] [white-space:var(--inline-button-white-space,nowrap)] hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64",

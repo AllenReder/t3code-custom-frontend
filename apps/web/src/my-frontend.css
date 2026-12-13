@@ -249,3 +249,7 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+:where([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]),
+:where([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
+  corner-shape: squircle;
+}
