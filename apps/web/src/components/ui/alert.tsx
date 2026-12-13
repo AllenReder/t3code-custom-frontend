@@ -19,8 +19,9 @@ const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-fore
     },
     surface: {
       default: "",
-      // A liquid glass card (GlassAlertSurface) with a toast's corner, as a banner floats as one does.
-      glass: "rounded-2xl",
+      // A liquid glass card (GlassAlertSurface) with a popover's corner (--eq): a one-line banner
+      // is drawn as a capsule, a taller one keeps a continuous corner.
+      glass: "rounded-[calc(17*var(--eq))]",
     },
     variant: {
       default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",
