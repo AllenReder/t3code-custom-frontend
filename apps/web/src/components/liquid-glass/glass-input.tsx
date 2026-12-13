@@ -50,7 +50,7 @@ import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
 export type GlassInputSize = 'xs' | 'sm' | 'md' | 'lg'
 
 export type GlassInputProps = {
-  /** 32, 40 or 48 px tall. Default `md`. */
+  /** 28 (t3code), 32, 40 or 48 px tall. Default `md`. */
   size?: GlassInputSize
   /** Inside the glass, before the text: an icon, or text such as `https://`. Not part of the value. */
   start?: ReactNode

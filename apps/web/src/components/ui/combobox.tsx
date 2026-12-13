@@ -227,9 +227,9 @@ function ComboboxPopup({
             // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
             className={cn(
               "flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col text-foreground [-webkit-app-region:no-drag]",
-              // The corner traces the 34px circle of the trigger it grows from (a 30px continuous
-              // corner is within 0.4px of it); the 28px search field 3px in shares that circle's centre.
-              glass ? "rounded-[30px] p-[3px] outline-none" : "overflow-hidden",
+              // The corner looks like the 34px circle of the trigger it grows from; the 28px search
+              // field 3px in shares that circle's centre. (The trigger and field are px: --eq-px.)
+              glass ? "rounded-[calc(17*var(--eq-px))] p-[3px] outline-none" : "overflow-hidden",
             )}
             data-slot="combobox-popup"
             {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
@@ -238,8 +238,11 @@ function ComboboxPopup({
             {glass ? (
               <>
                 <GlassPopupSurface popup={glass} />
-                {/* Concentric with the surface (30px − its 3px padding), so the kit needn't shrink it to fit. */}
-                <div data-glass-list="" className="flex min-h-0 flex-1 flex-col rounded-[27px]">
+                {/* Concentric with the surface (17 − its 3px padding), so the kit needn't shrink it to fit. */}
+                <div
+                  data-glass-list=""
+                  className="flex min-h-0 flex-1 flex-col rounded-[calc(14*var(--eq-px))]"
+                >
                   {children}
                 </div>
               </>

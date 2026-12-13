@@ -332,7 +332,7 @@ function ModelPickerList({
                   observeStyle
                   className={
                     onGlass
-                      ? "rounded-2xl bg-foreground/[0.08]"
+                      ? "rounded-full bg-foreground/[0.08]"
                       : "rounded-sm bg-foreground/[0.09] shadow-xs/5 ring-1 ring-foreground/[0.06] ring-inset"
                   }
                 />
