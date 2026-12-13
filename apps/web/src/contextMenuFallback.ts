@@ -2,6 +2,7 @@ import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import { mountContextMenuGlass } from "./contextMenuGlass";
+import { growMenu, hideMenuUntilGrown, settledRect, shrinkMenu } from "./contextMenuMotion";
 import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 
@@ -220,14 +221,21 @@ function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSV
 }
 
 const glassUnmounts = new WeakMap<HTMLDivElement, () => void>();
+const menuContents = new WeakMap<HTMLDivElement, HTMLDivElement>();
 
 function removeMenu(menu: HTMLDivElement) {
-  glassUnmounts.get(menu)?.();
-  glassUnmounts.delete(menu);
-  menu.remove();
+  shrinkMenu(menu, menuContents.get(menu) ?? null, () => {
+    glassUnmounts.get(menu)?.();
+    glassUnmounts.delete(menu);
+    menu.remove();
+  });
 }
 
-function clampMenuPosition(menu: HTMLDivElement, preferredLeft: number, preferredTop: number) {
+function clampMenuPosition(
+  menu: HTMLDivElement,
+  preferredLeft: number,
+  preferredTop: number,
+): { left: number; top: number } {
   const rect = menu.getBoundingClientRect();
   const left = Math.min(
     Math.max(4, preferredLeft),
@@ -239,6 +247,7 @@ function clampMenuPosition(menu: HTMLDivElement, preferredLeft: number, preferre
   );
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
+  return { left, top };
 }
 
 function isNodeWithinMenuStack(target: EventTarget | null, menuStack: readonly HTMLDivElement[]) {
@@ -596,7 +605,8 @@ export function showContextMenuFallback<T extends string>(
           };
           const openSubmenu = (focusFirstItem = false) => {
             if (submenuTriggerStack[level + 1] !== button || !menuStack[level + 1]) {
-              const rect = button.getBoundingClientRect();
+              // Placed against the parent as it will be, not as it is part way through growing.
+              const rect = settledRect(menu, button.getBoundingClientRect());
               const nextLeft = rect.right + 4;
               const nextTop = rect.top;
               openMenu(item.children!, nextLeft, nextTop, level + 1, button);
@@ -730,6 +740,8 @@ export function showContextMenuFallback<T extends string>(
       const glass = menu.nodeType === 1 ? mountContextMenuGlass(menu) : null;
       if (glass) glassUnmounts.set(menu, glass.unmount);
       (glass?.card ?? menu).appendChild(inner);
+      menuContents.set(menu, inner);
+      hideMenuUntilGrown(menu);
 
       menu.addEventListener("mouseenter", () => {
         if (level > 0) {
@@ -756,17 +768,29 @@ export function showContextMenuFallback<T extends string>(
 
       requestAnimationFrame(() => {
         if (!parentTrigger) {
-          clampMenuPosition(menu, preferredLeft, preferredTop);
+          const { left, top } = clampMenuPosition(menu, preferredLeft, preferredTop);
+          growMenu(menu, inner, { x: preferredLeft - left, y: preferredTop - top }, 0.2);
           return;
         }
         // A fixed menu near the right edge shrinks to the space left; measure its real width.
         menu.style.width = "max-content";
         menu.style.maxWidth = "min(24rem, calc(100vw - 0.5rem))";
         const { width } = menu.getBoundingClientRect();
-        const roomLeft = parentTrigger.getBoundingClientRect().left - 4;
+        const triggerRect = settledRect(
+          menuStack[level - 1],
+          parentTrigger.getBoundingClientRect(),
+        );
+        const roomLeft = triggerRect.left - 4;
         const roomRight = window.innerWidth - preferredLeft;
         const flipLeft = width > roomRight && roomLeft > roomRight;
-        clampMenuPosition(menu, flipLeft ? roomLeft - width : preferredLeft, preferredTop);
+        const { top } = clampMenuPosition(
+          menu,
+          flipLeft ? roomLeft - width : preferredLeft,
+          preferredTop,
+        );
+        // A submenu grows out of the side of the row that opened it.
+        const originY = triggerRect.top + triggerRect.height / 2 - top;
+        growMenu(menu, inner, { x: flipLeft ? width : 0, y: originY }, 0.5);
       });
     };
 

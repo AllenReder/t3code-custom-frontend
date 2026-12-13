@@ -948,6 +948,10 @@ export function GlassLayer({
           canvas.style.scale = unstretched = undo
         }
         const rect = host.getBoundingClientRect()
+        // (t3code) Scaled by an ancestor (`data-glass-scaled`: a context menu growing from the pointer,
+        // about any point), the glass reads the page it covers on screen, drawn 1/scale as large so
+        // the CSS scale brings it back to size. Its own scale (a press, a pull) is the kit's as before.
+        const scaledBy = (r: DOMRect) => (host.closest('[data-glass-scaled]') ? r.width / Math.max(w * (parseFloat(host.style.scale) || 1), 1e-3) : 1)
         const pc = clamp(press.x)
         const unit = sh / DESIGN_HEIGHT
         const bevel = lerp(DESIGN_HEIGHT * 0.42, 62, pc)
@@ -1039,11 +1043,15 @@ export function GlassLayer({
             live: liveRef.current,
             paint: (around, reach) => {
               const r = host.getBoundingClientRect()
-              const box = { left: r.left + (r.width - w) / 2 - padX, top: r.top + (r.height - h) / 2 - padTop, width: w + 2 * padX + spare, height: h + padTop + padBottom }
-              drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach, {
+              const sa = scaledBy(r) // (t3code)
+              const box = { left: r.left + (r.width - w * sa) / 2 - padX * sa, top: r.top + (r.height - h * sa) / 2 - padTop * sa, width: (w + 2 * padX + spare) * sa, height: (h + padTop + padBottom) * sa }
+              around.save()
+              around.scale(1 / sa, 1 / sa)
+              drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach * sa, {
                 skip: (el) => el === host || el.hasAttribute('data-glass-skip') || isGlassAbove(host, el) || (!!except && el.matches(except)),
                 onStale: dirty,
               })
+              around.restore()
             },
           },
           refraction: clear
@@ -1057,13 +1065,14 @@ export function GlassLayer({
                   back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
                   const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
                   const r = host.getBoundingClientRect()
-                  const lx = r.left + (r.width - w) / 2
-                  const ly = r.top + (r.height - h) / 2
+                  const sa = scaledBy(r) // (t3code)
+                  const lx = r.left + (r.width - w * sa) / 2
+                  const ly = r.top + (r.height - h * sa) / 2
                   const target = back.canvas
-                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}`
+                  const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}:${sa.toFixed(3)}` // (t3code) sa
                   const now = performance.now()
                   if (!page.ctx) page.ctx = page.canvas.getContext('2d')
-                  const region = { left: lx - padX, top: ly - padTop, right: lx + w + padX, bottom: ly + h + padBottom }
+                  const region = { left: lx - padX * sa, top: ly - padTop * sa, right: lx + (w + padX) * sa, bottom: ly + (h + padBottom) * sa }
                   // How far the glass has gone over the page since the picture was taken.
                   const dx = lx - page.lx + scrollX - page.sx
                   const dy = ly - page.ly + scrollY - page.sy
@@ -1082,7 +1091,8 @@ export function GlassLayer({
                     scrollX === page.sx && scrollY === page.sy
                       ? touching.every((el) => page.painted.includes(el))
                       : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom)
-                  const rides = !liveRef.current && still && page.size === `${target.width}:${target.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05
+                  // (t3code) Only a picture taken at the same scale (page.sa) rides along.
+                  const rides = !liveRef.current && page.sa === sa && still && page.size === `${target.width}:${target.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05
                   // A picture taken with room to spare (`slack`) still holds the page behind glass that
                   // has moved or grown since, as long as all the glass reads lies inside it: the same
                   // picture is read from where the glass now is. Under the same terms as a scroll.
@@ -1093,6 +1103,7 @@ export function GlassLayer({
                   // (A twentieth of a px either way, as a scroll is given: glass with no room one way has not moved that way.)
                   const holds =
                     !liveRef.current &&
+                    sa === 1 && page.sa === 1 && // (t3code)
                     page.ex + page.ey > 0 &&
                     still &&
                     at.a === page.a &&
@@ -1127,6 +1138,7 @@ export function GlassLayer({
                     page.size = `${target.width}:${target.height}`
                     page.lx = lx
                     page.ly = ly
+                    page.sa = sa // (t3code) the scale the picture was taken at
                     page.sx = scrollX
                     page.sy = scrollY
                     const rx = liveRef.current ? 0 : roomX
@@ -1149,6 +1161,7 @@ export function GlassLayer({
                     pc2.setTransform(1, 0, 0, 1, 0, 0)
                     pc2.clearRect(0, 0, page.canvas.width, page.canvas.height)
                     pc2.setTransform(at.a, at.b, at.c, at.d, at.e + ex, at.f + ey)
+                    if (sa !== 1) pc2.scale(1 / sa, 1 / sa) // (t3code)
                     const found = { pinned: [] as Element[], touched: false, loose: false }
                     drawDom(pc2, root, {
                       origin: { left: lx, top: ly },
