@@ -62,9 +62,10 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control look
+import { GLASS_CARD_FROST, GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import { GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
+import { hexToRgb } from './controls/glass/tokens'
 
 const DESIGN_HEIGHT = 120
 /** The control is GlassButton's glass: its tint, no frost, its light and shadow. */
@@ -76,7 +77,8 @@ const TINT = 0.6
  * 11% of the sharp page through and is a little heavier at the rim, what shows through 1.5 times
  * as vivid, and a bend that stays close to the edge.
  */
-const CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0] as Rgb, blur: 10.25, frostMix: 0.89, frostEdge: 1.15, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
+// (t3code) Frosted as every card is (GLASS_CARD_FROST).
+const CARD = { tint: 0.6, darkTint: 0.6, dark: hexToRgb(GLASS_CARD_FROST.darkTint), blur: GLASS_CARD_FROST.blur, frostMix: GLASS_CARD_FROST.frostMix, frostEdge: GLASS_CARD_FROST.frostEdge, saturation: GLASS_CARD_FROST.saturation, bendCurve: 12, bendDepth: 0.7 }
 /**
  * (t3code) A clear surface (`useGlassPopup({ clear: true })`): barely frosted, bent from its edge
  * as deep as a button is, and keeping the button's rim light, so what lies under it shows bent.
@@ -102,7 +104,7 @@ export const SURFACE_CARD: { tint: number; blur: number; optics: GlassOptics } =
     saturation: CARD.saturation,
     bendDepth: CARD.bendDepth,
     bendCurve: CARD.bendCurve,
-    dark: { tintColor: '#000000', borderColor: '#ffffff', borderAlpha: LINE.darkAlpha },
+    dark: { tintColor: GLASS_CARD_FROST.darkTint, borderColor: '#ffffff', borderAlpha: LINE.darkAlpha },
   },
 }
 /** Room around the trigger's own canvas, and around the popup's. */

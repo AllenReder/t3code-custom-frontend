@@ -29,3 +29,16 @@ export const GLASS_CONTROL_LIGHT = {
  * dark, both as wide. Controls draw none; their rim light is their edge.
  */
 export const GLASS_CARD_LINE = { width: 0.95, lightAlpha: 0.08, darkAlpha: 0.15 };
+
+/**
+ * The frost of every card and popup surface: what shows through is blurred this many px, wholly
+ * (frostMix 1, as heavy at the rim as in the middle) and 1.5 times as vivid; dark glass is tinted
+ * this grey. 12 px is what text behind the composer needed to stop reading through it.
+ */
+export const GLASS_CARD_FROST = {
+  blur: 12,
+  frostMix: 1,
+  frostEdge: 1,
+  saturation: 1.5,
+  darkTint: "#282828",
+};
