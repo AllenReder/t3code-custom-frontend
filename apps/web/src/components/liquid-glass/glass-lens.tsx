@@ -235,12 +235,18 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       mr.x = b.r ?? Math.min(b.w, b.h) / 2
       mx.v = my.v = mw.v = mh.v = mr.v = 0
     }
-    const options = () =>
-      [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => {
-        const a = root.getBoundingClientRect()
-        const b = el.getBoundingClientRect()
-        return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height }
-      })
+    // (t3code) An element's box in the container's own px. An ancestor may be scaled, as a popup's
+    // list is while it opens, and no resize reports that: the lens draws unscaled.
+    const boxOf = (el: Element) => {
+      const a = root.getBoundingClientRect()
+      const b = el.getBoundingClientRect()
+      const kx = root.offsetWidth ? a.width / root.offsetWidth : 1
+      const ky = root.offsetHeight ? a.height / root.offsetHeight : 1
+      const w = b.width / kx
+      const h = b.height / ky
+      return { x: (b.left - a.left) / kx + w / 2, y: (b.top - a.top) / ky + h / 2, w, h }
+    }
+    const options = () => [...root.querySelectorAll<HTMLElement>('[role="radio"], [role="tab"]')].map((el) => ({ el, ...boxOf(el) }))
     const isColumn = (list: ReturnType<typeof options>) =>
       list.length >= 2 &&
       Math.min(...list.map((o) => o.x + o.w / 2)) > Math.max(...list.map((o) => o.x - o.w / 2)) &&
@@ -450,9 +456,8 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       const hl = root.querySelector<HTMLElement>('[data-glass-highlight]')
       const el = hl?.parentElement
       if (!hl || !el) return null
-      const a = root.getBoundingClientRect()
-      const b = el.getBoundingClientRect()
-      if (b.width < 2 || b.height < 2) return null
+      const { x, y, w, h } = boxOf(el)
+      if (w < 2 || h < 2) return null
       const c = engine.resolveColor(getComputedStyle(hl).backgroundColor)
       color = [c[0], c[1], c[2]]
       const s = engine.resolveColor(surfaceColorOf(root.parentElement))
@@ -462,11 +467,9 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       const st = getComputedStyle(el)
       if (!active) selectedColor = st.color
       // The corners the highlight shows: its own, or its option's when the option clips it.
-      let r = cornerOf(hl, b.width, b.height)
-      if (st.overflowX !== 'visible' || st.overflowY !== 'visible') r = Math.max(r, cornerOf(el, b.width, b.height))
-      const w = b.width
-      const h = b.height
-      return { x: b.left - a.left + w / 2, y: b.top - a.top + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
+      let r = cornerOf(hl, w, h)
+      if (st.overflowX !== 'visible' || st.overflowY !== 'visible') r = Math.max(r, cornerOf(el, w, h))
+      return { x, y, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r }
     }
     const sync = (slide: boolean) => {
       const keepColor = selectedColor
