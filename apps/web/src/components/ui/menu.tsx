@@ -1,8 +1,10 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon, ChevronRightIcon, SearchIcon } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import type * as React from "react";
 
 import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { regrowMenu, shrinkMenu } from "~/contextMenuMotion";
 import { cn } from "~/lib/utils";
 import { buttonVariants } from "./button";
 import { renderClosingPositioner } from "./closing-positioner";
@@ -28,6 +30,35 @@ function MenuTrigger({ className, children, ...props }: MenuPrimitive.Trigger.Pr
   );
 }
 
+/** A menu card that grows open and shrinks shut as a right-click menu does, from its trigger. */
+function GrowingMenuCard({
+  open,
+  ref,
+  className = "",
+  ...props
+}: React.ComponentProps<"div"> & { open: boolean }) {
+  const own = useRef<HTMLDivElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Plays the right-click menu's WAAPI grow and shrink on the DOM card as base-ui opens and closes it.
+  useLayoutEffect(() => {
+    const card = own.current;
+    const rows = card?.querySelector<HTMLElement>('[data-slot="menu-rows"]');
+    if (!card || !rows) return;
+    // Before paint, so the first frame is already small; base-ui waits for the shrink to unmount.
+    if (open) regrowMenu(card, rows, 0.2);
+    else shrinkMenu(card, rows, () => {});
+  }, [open]);
+  const setRef = (node: HTMLDivElement | null) => {
+    own.current = node;
+    if (typeof ref === "function") return ref(node);
+    if (ref) ref.current = node;
+  };
+  return <GlassCard {...props} className={className} ref={setRef} live />;
+}
+
+function renderGrowingMenuCard(props: React.ComponentProps<"div">, state: { open: boolean }) {
+  return <GrowingMenuCard {...props} open={state.open} />;
+}
+
 function MenuPopup({
   children,
   className,
@@ -39,6 +70,7 @@ function MenuPopup({
   anchor,
   keepMounted = false,
   width = "default",
+  grow = false,
   ...props
 }: MenuPrimitive.Popup.Props & {
   align?: MenuPrimitive.Positioner.Props["align"];
@@ -49,6 +81,8 @@ function MenuPopup({
   anchor?: MenuPrimitive.Positioner.Props["anchor"];
   keepMounted?: boolean;
   width?: "default" | "content";
+  /** Grows open and shrinks shut like a right-click menu. Not for a kept-mounted menu. */
+  grow?: boolean;
 }) {
   return (
     <MenuPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
@@ -79,10 +113,13 @@ function MenuPopup({
           )}
           data-slot="menu-popup"
           // A liquid glass card in place of the fill, border and shadow; `live`, as every popup.
-          render={<GlassCard live />}
+          render={grow ? renderGrowingMenuCard : <GlassCard live />}
           {...props}
         >
-          <div className="max-h-(--available-height) w-full overflow-y-auto rounded-[inherit] p-1">
+          <div
+            className="max-h-(--available-height) w-full overflow-y-auto rounded-[inherit] p-1"
+            data-slot="menu-rows"
+          >
             {children}
           </div>
         </MenuPrimitive.Popup>
