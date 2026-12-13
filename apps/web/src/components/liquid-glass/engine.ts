@@ -1584,7 +1584,9 @@ void main() {
       vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
       if (uFrostPass.x > 4.5) {
         // (t3code) SEPARABLE_FROST: the page under its gaussian, read where the bend points.
-        vec4 c = textureLod(uFrostPic, toUv(at + bend) * uFrostPass.zw, 0.0);
+        // (Within the picture: the texture only grows, and past it lies what other glass left.)
+        vec2 half_ = 0.5 / vec2(textureSize(uFrostPic, 0));
+        vec4 c = textureLod(uFrostPic, clamp(toUv(at + bend) * uFrostPass.zw, half_, uFrostPass.zw - half_), 0.0);
         frost = c.rgb + (1.0 - c.a) * uSurface;
       } else if (deep < 1.0) frost = mix(frosted(at + bend, frostBlur * mix(1.0, uFrostEdge, pow(bendEdge, 1.3))), frost, deep);
       if (pre) {
@@ -2201,10 +2203,12 @@ function createEngine(): GlassEngine | null {
    */
   const separableFrost = (sigma: number, devW: number, devH: number, back?: Picture) => {
     const texel = back ? devW / back.w : clamp(Math.floor(sigma / SEPARABLE_FROST.texel), 1, SEPARABLE_FROST.most)
-    const reach = sigma / texel
+    // (The page's picture is rounded up each way on its own: its texels need not be square.)
+    const reachX = sigma / texel
+    const reachY = back ? (sigma * back.h) / devH : reachX
     const fw = back ? back.w : Math.ceil(devW / texel) + 1
     const fh = back ? back.h : Math.ceil(devH / texel) + 1
-    const b = reach * 3 <= SEPARABLE_FROST.reach && (!back || back.tex) ? blurrerOf() : null
+    const b = Math.max(reachX, reachY) * 3 <= SEPARABLE_FROST.reach && (!back || back.tex) ? blurrerOf() : null
     if (!b || !sepRoom(fw, fh)) return false
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, blank.front)
@@ -2217,9 +2221,9 @@ function createEngine(): GlassEngine | null {
     }
     gl.useProgram(b.program)
     gl.uniform2f(b.area, fw, fh)
-    gl.uniform1f(b.sigma, reach)
     gl.activeTexture(gl.TEXTURE6)
-    for (const [from, into, dx, dy] of [[back ? back.tex : sepPic.a, sepPic.fb, 1, 0], [sepPic.b, sepPic.fa, 0, 1]] as const) {
+    for (const [from, into, dx, dy, reach] of [[back ? back.tex : sepPic.a, sepPic.fb, 1, 0, reachX], [sepPic.b, sepPic.fa, 0, 1, reachY]] as const) {
+      gl.uniform1f(b.sigma, reach)
       gl.bindTexture(gl.TEXTURE_2D, from)
       gl.bindFramebuffer(gl.FRAMEBUFFER, into)
       gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0])
