@@ -785,6 +785,9 @@ export function GlassLayer({
           // A host whose corners differ (`rounded-t-2xl`) keeps each its own.
           const four: [number, number, number, number] = [px, pxOf(style.borderTopRightRadius), pxOf(style.borderBottomRightRadius), pxOf(style.borderBottomLeftRadius)]
           corners = corner !== null && four.some((r) => Math.abs(r - px) > 0.01) ? four : null
+          // (t3code) A pill is drawn with circular ends: its CSS is told, so its shadow and anything
+          // traced around it (my-frontend.css) round off the same way.
+          if (host.hasAttribute('data-glass-pill') !== (corner === null)) host.toggleAttribute('data-glass-pill', corner === null)
           // The droplet: a direct child marked `data-glass-drop`, laid out by its owner at the end.
           const had = hasDroplet
           const marked = dropletRef.current === 'none' ? [] : ([...host.children].filter((c) => c.hasAttribute('data-glass-drop')) as HTMLElement[])
@@ -983,6 +986,7 @@ export function GlassLayer({
           hy: hy * py + rise / 2,
           radius,
           corners: each,
+          exponent: corner === null ? 2 : 4,
           bodyX: (-pull / 2) * k * px + (sideways * aside) / 2,
           droplets,
           droplet:

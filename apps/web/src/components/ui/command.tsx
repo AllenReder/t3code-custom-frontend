@@ -190,7 +190,7 @@ function CommandInput({
           render={
             <GlassInput
               size="md"
-              className="w-full outline-none!"
+              className="w-full -outline-offset-2!"
               start={startAddon ?? <SearchIcon />}
               clearable={false}
             />
