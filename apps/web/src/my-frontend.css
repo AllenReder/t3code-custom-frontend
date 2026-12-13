@@ -16,6 +16,10 @@
   --radius-glass-menu: calc(19 * var(--eq));
   /* A corner control 4px inside a popup surface, concentric with it. */
   --radius-glass-popup-inset: calc(13 * var(--eq));
+  /* A card attached to the composer: with its tucked-in part, one row stays under half its height,
+     so it keeps a continuous corner rather than turning into a capsule. Its corner button sits 4px in. */
+  --radius-glass-tab: calc(13 * var(--eq));
+  --radius-glass-tab-inset: calc(9 * var(--eq));
   /* A whole surface, glass or solid: a dialog, a card popover. */
   --radius-glass-card: calc(25 * var(--eq));
   --shadow-lift: var(--lift-shadow);
