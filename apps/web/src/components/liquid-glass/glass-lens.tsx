@@ -34,7 +34,7 @@
 import { useEffect, useRef } from 'react'
 
 import { drawAround } from './dom-snapshot'
-import { GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control shadow
+import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control look
 import { GlassStyles } from './glass-layer'
 import { SPRINGS, clamp, getGlassEngine, lerp, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
 
@@ -391,6 +391,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
           shadowSoftness: GLASS_CONTROL_SHADOW.softness * OPTICS * lerp(0.6, 1, pc),
           shadowOffset: GLASS_CONTROL_SHADOW.offset * OPTICS * lerp(0.5, 1, pc),
           strength: pc,
+          tune: GLASS_CONTROL_LIGHT, // (t3code) lit as every control is
           color,
           surface,
           edgeClear: 0,

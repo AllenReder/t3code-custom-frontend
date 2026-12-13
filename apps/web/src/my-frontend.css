@@ -201,20 +201,26 @@ html[data-wallpaper] [data-slot="sidebar-inner"] {
   corner-shape: round;
 }
 /* Glass whose corners reach half its height is drawn as a capsule (glass-layer marks it
-   data-glass-pill), whatever curve its radius asks for: its shadow rounds off the same way. */
+   data-glass-pill), whatever curve its radius asks for: its shadow, and the composer's pane and
+   outline (back if the glass is lost while it is a capsule), round off the same way. */
 [data-glass-pill],
 [data-glass-pill]::before,
 [data-glass-pill]::after,
 [data-glass-pill] > [aria-hidden],
+[data-slot="composer-shell"]:has([data-composer-card][data-glass-pill])::before,
+[data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::before,
+[data-slot="composer-host"]:has([data-composer-card][data-glass-pill])::after,
 [data-composer-card][data-glass-pill] > [data-chat-composer-surface] {
   corner-shape: round;
 }
 
-/* The composer's CSS pane and outline lie under its glass card and are only its look until the
-   glass draws: once it has, they are hidden, so no backdrop blur is computed beneath it. */
+/* The composer's CSS pane and outlines (the card's own, under an attached banner) are only its
+   look until its glass draws: once it has, the glass draws the edge, and no backdrop blur is
+   computed beneath it. */
 [data-slot="composer-shell"]:has([data-composer-card][data-glass-ready])::before,
 [data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::before,
-[data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::after {
+[data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::after,
+[data-composer-card][data-glass-ready]::after {
   display: none;
 }
 
