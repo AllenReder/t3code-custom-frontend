@@ -85,7 +85,7 @@ const BEHIND_SCOPE = "[data-chat-canvas]";
  * `ref`, away from its end, it should repaint every frame (`live`) so what passes under it keeps
  * up, and settle again once the scroll stops.
  */
-function useLiveWhileScrolledBehind(ref: RefObject<HTMLElement | null>) {
+export function useLiveWhileScrolledBehind(ref: RefObject<HTMLElement | null>) {
   const [live, setLive] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to scroll events behind the element to drive its glass
   useEffect(() => {
