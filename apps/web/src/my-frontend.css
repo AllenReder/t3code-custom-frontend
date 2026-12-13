@@ -12,7 +12,8 @@
   --shadow-lift-row: var(--lift-row-shadow);
 }
 
-/* The composer, details card, user bubbles (shadow-lift) and the sidebar's chosen row (shadow-lift-row). */
+/* User bubbles (shadow-lift), every liquid glass card and popup surface (--lift-shadow) and the
+   sidebar's chosen row (shadow-lift-row). */
 :root {
   --lift-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 6%), 0 12px 32px rgb(0 0 0 / 6%);
   --lift-row-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 2px 8px rgb(0 0 0 / 6%);

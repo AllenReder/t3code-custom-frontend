@@ -73,7 +73,8 @@ const CARD_OPTICS: GlassOptics = {
   cursorLight: false,
   shadow: 0,
 }
-const SHADOW = '0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08)'
+// (t3code) The app's lifted surfaces' shadow (my-frontend.css), shared with GlassPopup's surface.
+const SHADOW = 'var(--lift-shadow, 0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08))'
 const TINT = 0.85
 /** Dark glass: its own tint colour and cover, a white line just inside the rim and a faint black outline on the very edge. */
 const DARK = { tintColor: '#282828', tint: 0.62, borderColor: '#ffffff', borderAlpha: DARK_LINE.alpha, outlineColor: '#000000', outlineAlpha: 0.17 }
