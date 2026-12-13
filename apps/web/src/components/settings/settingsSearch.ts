@@ -393,7 +393,13 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "glass-tint",
-    title: msg("Liquid glass tint"),
+    title: msg("Button glass tint"),
+    to: "/settings/appearance",
+    searchTerms: [msg("transparent transparency clear frost cover opacity")],
+  },
+  {
+    id: "glass-card-tint",
+    title: msg("Card glass tint"),
     to: "/settings/appearance",
     searchTerms: [msg("transparent transparency clear frost cover opacity")],
   },

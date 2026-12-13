@@ -20,7 +20,6 @@ import {
 } from "../SidebarStageBackdrop";
 import {
   DEFAULT_GLASS_SPEED,
-  DEFAULT_GLASS_TINT,
   MAX_GLASS_SPEED,
   MIN_GLASS_SPEED,
   useGlassSpeedSetting,
@@ -100,6 +99,59 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
   bars: msg({ context: "show effort as bars" })`Bars`,
 };
 
+function GlassTintRow({
+  kind,
+  description,
+  label,
+  resetLabel,
+}: {
+  kind: "control" | "card";
+  description: string;
+  label: string;
+  resetLabel: string;
+}) {
+  const searchableSetting = useSearchableSetting();
+  const [tint, setTint, fallback] = useGlassTintSetting(kind);
+  const id = kind === "card" ? "glass-card-tint" : "glass-tint";
+  const sliderStyle = {
+    "--settings-slider-progress": `${tint * 100}%`,
+    "--settings-slider-fill-offset": `${0.5 - tint}rem`,
+  } as CSSProperties;
+  return (
+    <SettingsRow
+      {...searchableSetting(id)}
+      description={description}
+      resetAction={
+        tint !== fallback ? (
+          <SettingResetButton ariaLabel={resetLabel} onClick={() => setTint(fallback)} />
+        ) : null
+      }
+      control={
+        <div className="flex w-full items-center gap-3 sm:w-52">
+          <output
+            className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+            htmlFor={id}
+          >
+            {tint.toFixed(2)}
+          </output>
+          <input
+            aria-label={label}
+            className="settings-slider min-w-0 flex-1"
+            id={id}
+            max={1}
+            min={0}
+            onChange={(event) => setTint(Number(event.currentTarget.value))}
+            step={0.05}
+            style={sliderStyle}
+            type="range"
+            value={tint}
+          />
+        </div>
+      }
+    />
+  );
+}
+
 export function AppearanceSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const {
@@ -119,7 +171,6 @@ export function AppearanceSettingsPanel() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const [glassSpeed, setGlassSpeed] = useGlassSpeedSetting();
-  const [glassTint, setGlassTint] = useGlassTintSetting();
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
   const environmentIdentificationOptionList =
@@ -147,10 +198,6 @@ export function AppearanceSettingsPanel() {
   const glassSpeedSliderStyle = {
     "--settings-slider-progress": `${glassSpeedRatio * 100}%`,
     "--settings-slider-fill-offset": `${0.5 - glassSpeedRatio}rem`,
-  } as CSSProperties;
-  const glassTintSliderStyle = {
-    "--settings-slider-progress": `${glassTint * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - glassTint}rem`,
   } as CSSProperties;
   const appearanceContrastRatio =
     (settings.appearanceContrast - MIN_APPEARANCE_CONTRAST) /
@@ -271,39 +318,18 @@ export function AppearanceSettingsPanel() {
           }
         />
 
-        <SettingsRow
-          {...searchableSetting("glass-tint")}
-          description={gt`Set how much tint covers liquid glass. Lower shows more of what is behind it.`}
-          resetAction={
-            glassTint !== DEFAULT_GLASS_TINT ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset liquid glass tint to default`}
-                onClick={() => setGlassTint(DEFAULT_GLASS_TINT)}
-              />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="glass-tint"
-              >
-                {glassTint.toFixed(2)}
-              </output>
-              <input
-                aria-label={gt`Liquid glass tint`}
-                className="settings-slider min-w-0 flex-1"
-                id="glass-tint"
-                max={1}
-                min={0}
-                onChange={(event) => setGlassTint(Number(event.currentTarget.value))}
-                step={0.05}
-                style={glassTintSliderStyle}
-                type="range"
-                value={glassTint}
-              />
-            </div>
-          }
+        <GlassTintRow
+          kind="control"
+          description={gt`Set how much tint covers glass buttons and fields. Lower shows more of what is behind them.`}
+          label={gt`Button glass tint`}
+          resetLabel={gt`Reset button glass tint to default`}
+        />
+
+        <GlassTintRow
+          kind="card"
+          description={gt`Set how much tint covers glass menus, cards and popups. Higher makes their text easier to read.`}
+          label={gt`Card glass tint`}
+          resetLabel={gt`Reset card glass tint to default`}
         />
 
         <WallpaperSettingsRows />
