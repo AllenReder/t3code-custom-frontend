@@ -472,11 +472,11 @@ function SegmentTriggers({
         {paceMark ? (
           <span
             aria-hidden
-            className="absolute inset-y-1 w-px -translate-x-1/2 rounded-full"
+            className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full"
             style={{
               ...paceMark.tick,
-              backgroundColor: `color-mix(in srgb, color-mix(in srgb, ${color} 55%, black) 45%, transparent)`,
-              boxShadow: "1px 0 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.14))",
+              backgroundColor: `color-mix(in srgb, color-mix(in srgb, ${color} 55%, black) 65%, transparent)`,
+              boxShadow: "1px 0 0 light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.3))",
             }}
           />
         ) : null}
