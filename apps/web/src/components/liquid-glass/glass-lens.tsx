@@ -34,6 +34,7 @@
 import { useEffect, useRef } from 'react'
 
 import { drawAround } from './dom-snapshot'
+import { GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control shadow
 import { GlassStyles } from './glass-layer'
 import { SPRINGS, clamp, getGlassEngine, lerp, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
 
@@ -386,9 +387,9 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
           // within the corner, and the bend keeps the depth it has on a pill.
           bevel: pill ? bevel : Math.min(bevel, (radius / unit) * 1.2),
           band: pill ? undefined : bevel * 0.35,
-          shadow: 0.12 * lerp(0.55, 1, pc),
-          shadowSoftness: 34 * OPTICS * lerp(0.6, 1, pc),
-          shadowOffset: 22 * OPTICS * lerp(0.5, 1, pc),
+          shadow: GLASS_CONTROL_SHADOW.strength * lerp(0.55, 1, pc),
+          shadowSoftness: GLASS_CONTROL_SHADOW.softness * OPTICS * lerp(0.6, 1, pc),
+          shadowOffset: GLASS_CONTROL_SHADOW.offset * OPTICS * lerp(0.5, 1, pc),
           strength: pc,
           color,
           surface,
