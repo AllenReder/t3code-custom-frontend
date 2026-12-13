@@ -194,12 +194,12 @@ let svgTaints = false
 
 /**
  * Draws an inline SVG as an image. Colours that come from classes are inlined first.
- * Built once per element and rebuilt when the colour, the cache key or the size
- * changes, so an animated SVG keeps its first frame instead of rebuilding every call.
+ * Built once per element and rebuilt when the colour, the cache key, the size or the
+ * markup changes, so a CSS-animated SVG keeps its first frame instead of rebuilding every call.
  */
 function drawSvg(ctx: CanvasRenderingContext2D, svg: SVGSVGElement, color: string, box: Box, onStale: (() => void) | undefined, cacheKey: string) {
   if (svgTaints) return
-  const key = `${color}|${cacheKey}|${Math.round(box.w)}x${Math.round(box.h)}`
+  const key = `${color}|${cacheKey}|${Math.round(box.w)}x${Math.round(box.h)}|${svg.outerHTML}`
   let entry = svgCache.get(svg)
   if (!entry || entry.key !== key) {
     const clone = svg.cloneNode(true) as SVGSVGElement
