@@ -1,7 +1,7 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import { useRef, type ComponentProps } from "react";
+import { use, useRef, type ComponentProps } from "react";
 
 import { useLiveWhileScrolledBehind } from "~/hooks/useLiveWhileScrolledBehind";
 import { cn } from "~/lib/utils";
@@ -9,6 +9,7 @@ import { GLASS_ATTACHED_TINT_ADD } from "~/liquidGlassTheme";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { HiddenThreadContext } from "./backgroundThread";
 
 export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "warning";
 
@@ -32,6 +33,8 @@ function Surface({
 }) {
   const own = useRef<HTMLDivElement | null>(null);
   const live = useLiveWhileScrolledBehind(own);
+  // Under Settings or Usage the thread stays mounted out of sight: nothing to repaint for.
+  const hidden = use(HiddenThreadContext);
   const setRef = (node: HTMLDivElement | null) => {
     own.current = node;
     if (typeof ref === "function") ref(node);
@@ -41,7 +44,7 @@ function Surface({
     <GlassCard
       {...props}
       ref={setRef}
-      live={!detached || live}
+      live={!hidden && (!detached || live)}
       {...(!detached && { optics: ATTACHED_OPTICS })}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
@@ -49,10 +52,8 @@ function Surface({
         "relative isolate",
         detached
           ? "rounded-glass-popup [--chat-composer-attachment-overlap:0px]"
-          : // Its tucked-in bottom is masked away, as the composer's glass shows the chat there,
-            // not the card under it. The mask bleeds 1px past the seam for Chromium's
-            // fractional-pixel backdrop loss.
-            "rounded-glass-tab [--chat-composer-attachment-overlap:calc(1rem+1px)] mask-t-from-transparent mask-t-from-4 mask-t-to-black mask-t-to-4",
+          : // Its tucked-in bottom is masked away (my-frontend.css).
+            "rounded-glass-tab [--chat-composer-attachment-overlap:calc(1rem+1px)]",
         className,
       )}
     />
@@ -117,13 +118,14 @@ function Root({
         width === "content" ? "w-fit max-w-full flex-none" : "@container",
         // A corner button nests inside the banner's radius only when the padding is tight
         // (concentric: the corner less its 4px inset); spacious padding leaves its own radius.
-        // Joined cards have a square top, and only detached cards round the bottom.
+        // Joined cards have a square top, and only detached cards round the bottom. The glass
+        // card's canvas and shadow come first, so a row's place is counted without them.
         density !== "spacious" && [
-          "[&>[data-composer-banner-row]:first-child>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-se-(--composer-banner-corner-top)",
-          "[&>[data-composer-banner-row]:first-child>[data-slot=composer-banner-actions]>:last-child>[data-slot=button]:last-of-type]:rounded-se-(--composer-banner-corner-top)",
-          "[&>:first-child>[data-composer-banner-row]:first-child>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-se-(--composer-banner-corner-top)",
-          "data-[composer-banner-surface=detached]:[&>[data-composer-banner-row]:only-child>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-ee-glass-popup-inset",
-          "data-[composer-banner-surface=detached]:[&>[data-composer-banner-row]:only-child>[data-slot=composer-banner-actions]>:last-child>[data-slot=button]:last-of-type]:rounded-ee-glass-popup-inset",
+          "[&>[data-composer-banner-row]:nth-child(1_of_:not(canvas,[aria-hidden]))>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-se-(--composer-banner-corner-top)",
+          "[&>[data-composer-banner-row]:nth-child(1_of_:not(canvas,[aria-hidden]))>[data-slot=composer-banner-actions]>:last-child>[data-slot=button]:last-of-type]:rounded-se-(--composer-banner-corner-top)",
+          "[&>:nth-child(1_of_:not(canvas,[aria-hidden]))>[data-composer-banner-row]:first-child>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-se-(--composer-banner-corner-top)",
+          "data-[composer-banner-surface=detached]:[&>[data-composer-banner-row]:nth-child(1_of_:not(canvas,[aria-hidden])):nth-last-child(1_of_:not(canvas,[aria-hidden]))>[data-slot=composer-banner-actions]>[data-slot=button]:last-child]:rounded-ee-glass-popup-inset",
+          "data-[composer-banner-surface=detached]:[&>[data-composer-banner-row]:nth-child(1_of_:not(canvas,[aria-hidden])):nth-last-child(1_of_:not(canvas,[aria-hidden]))>[data-slot=composer-banner-actions]>:last-child>[data-slot=button]:last-of-type]:rounded-ee-glass-popup-inset",
         ],
         className,
       )}
