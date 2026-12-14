@@ -424,7 +424,10 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                             <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                             {m(option.label)}
                           </span>
-                          <span className="text-xs leading-4 text-muted-foreground">
+                          <span
+                            className="text-xs leading-4 text-muted-foreground"
+                            data-slot="picker-row-description"
+                          >
                             {managedReason ?? m(option.description)}
                           </span>
                         </div>

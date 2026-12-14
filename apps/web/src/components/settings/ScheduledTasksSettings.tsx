@@ -1903,7 +1903,10 @@ function ScheduledTaskEditorForm({
                         <span className="min-w-0">
                           <span className="block truncate">{entry.label}</span>
                           {secondary ? (
-                            <span className="block max-w-72 truncate text-xs text-muted-foreground">
+                            <span
+                              className="block max-w-72 truncate text-xs text-muted-foreground"
+                              data-slot="picker-row-description"
+                            >
                               {secondary}
                             </span>
                           ) : null}
@@ -1981,7 +1984,10 @@ function ScheduledTaskEditorForm({
                           (other.environmentId !== project.environmentId ||
                             other.id !== project.id),
                       ) ? (
-                        <span className="block max-w-72 truncate text-xs text-muted-foreground">
+                        <span
+                          className="block max-w-72 truncate text-xs text-muted-foreground"
+                          data-slot="picker-row-description"
+                        >
                           {project.workspaceRoot}
                         </span>
                       ) : null}

@@ -564,7 +564,10 @@ function OptionMenuChip(props: { descriptor: SelectDescriptor; traits: TraitsSel
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{choice.label}</span>
                   {choice.description ? (
-                    <span className="line-clamp-2 text-muted-foreground text-xs">
+                    <span
+                      className="line-clamp-2 text-muted-foreground text-xs"
+                      data-slot="picker-row-description"
+                    >
                       {choice.description}
                     </span>
                   ) : null}
