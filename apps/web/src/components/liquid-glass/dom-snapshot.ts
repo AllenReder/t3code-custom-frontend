@@ -742,6 +742,13 @@ export type DomSnapshotOptions = {
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
+   * (t3code) Keep each veil's pixels (an empty box with a backdrop blur, such as a frosted wallpaper
+   * layer) and draw them again while nothing painted beneath it, nor the veil, has changed: the
+   * blur is the dearest thing a walk does, and a chat scrolling over the veil changes neither. Only
+   * for a canvas cleared before each walk, since what it held before is not part of the check.
+   */
+  keepVeils?: boolean
+  /**
    * Filled in by the walk, for a caller that wants to know whether its picture survives a scroll:
    * `pinned` gets every fixed or sticky element met, `touched` says one of them reaches the region,
    * and `loose` that something painted may move by itself (an animation, an inline transform, a fixed background).
@@ -804,6 +811,28 @@ const stackZ = (style: CSSStyleDeclaration, inFlexOrGrid: boolean) =>
 const spills = (style: CSSStyleDeclaration) => style.overflowX === 'visible' && style.overflowY === 'visible' && style.clipPath === 'none'
 
 
+/** (t3code) Kept veil pixels, by canvas and veil (see `keepVeils`). */
+const veils = new WeakMap<HTMLCanvasElement, WeakMap<Element, { key: string; canvas: HTMLCanvasElement }>>()
+
+/**
+ * (t3code) What a box paints of its own, as text a kept veil is checked against; null when that is
+ * not all it paints: an icon, a canvas, an image, a video, or a background image still loading.
+ */
+function signatureOf(element: Element, style: CSSStyleDeclaration, box: Box, opacity: number) {
+  if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return null
+  const backgrounds = style.backgroundImage
+  if (backgrounds !== 'none' && imagesOf(style).some((image) => image?.kind === 'url' && !(imageCopy(image.src).complete && imageCopy(image.src).naturalWidth > 0))) return null
+  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.backgroundColor, backgrounds, style.backgroundSize, style.backgroundPosition, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.clipPath, style.overflow].join('|')
+}
+
+/** (t3code) The device pixels of the canvas a box covers. */
+function deviceBox(ctx: CanvasRenderingContext2D, box: Box) {
+  const m = ctx.getTransform()
+  const left = Math.max(0, Math.floor(box.x * m.a + m.e))
+  const top = Math.max(0, Math.floor(box.y * m.d + m.f))
+  return { left, top, w: Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * m.a + m.e)) - left, h: Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * m.d + m.f)) - top }
+}
+
 let locale: { of: string; is: string | undefined } | undefined
 /** The page's language as a locale, worked out once for each value of `lang`. */
 function localeOf(lang: string) {
@@ -819,9 +848,48 @@ function localeOf(lang: string) {
 }
 
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
-  const { origin, region, pinnedIn, skip, under, onStale, cacheKey = document.documentElement.className, found } = options
+  const { origin, region, pinnedIn, skip, under, onStale, cacheKey = document.documentElement.className, found, keepVeils } = options
   const originX = origin.left
   const originY = origin.top
+  // (t3code) All the walk has painted so far, as text, for a kept veil to be checked against (see
+  // `keepVeils`); null once it has painted something the text does not describe (see `signatureOf`).
+  let kept: WeakMap<Element, { key: string; canvas: HTMLCanvasElement }> | undefined
+  let beneath: string | null = null
+  if (keepVeils) {
+    kept = veils.get(ctx.canvas) ?? veils.set(ctx.canvas, new WeakMap()).get(ctx.canvas)
+    const m = ctx.getTransform()
+    beneath = [ctx.canvas.width, ctx.canvas.height, m.a, m.b, m.c, m.d, m.e, m.f, originX, originY, region?.left, region?.top, region?.right, region?.bottom, cacheKey].join('|')
+  }
+  // (t3code) Paints a box while `beneath` still describes all that is painted; a veil is drawn from
+  // what was kept when nothing beneath it, nor the veil itself, has changed since.
+  const paintSigned = (element: Element, style: CSSStyleDeclaration, box: Box, opacity: number, paint: () => void) => {
+    const own = signatureOf(element, style, box, opacity)
+    const key = `${beneath}#${own}`
+    beneath = own === null ? null : `${beneath}#${own}`
+    if (own === null || element.firstChild || !/blur\(/.test(style.backdropFilter)) return paint()
+    const { left, top, w, h } = deviceBox(ctx, box)
+    if (w < 1 || h < 1) return paint()
+    const veil = kept.get(element)
+    if (veil?.key === key) {
+      ctx.save()
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.filter = 'none'
+      ctx.clearRect(left, top, w, h)
+      ctx.drawImage(veil.canvas, left, top)
+      ctx.restore()
+      return
+    }
+    paint()
+    const canvas = veil?.canvas ?? document.createElement('canvas')
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    } else canvas.getContext('2d')?.clearRect(0, 0, w, h)
+    canvas.getContext('2d')?.drawImage(ctx.canvas, left, top, w, h, 0, 0, w, h)
+    kept.set(element, { key, canvas })
+  }
   const deferred: { element: Element; opacity: number }[] = []
   // (t3code) Where the walk branches off `under`'s ancestors, a box is stacked against the z-index of the
   // outermost stacking context `under` lies in below that ancestor (`path`). A positioned or in-flow box
@@ -913,6 +981,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       for (const { node, childStyle, rect } of children) {
         if (childStyle) walk(node as Element, opacity, false, childStyle, rect)
         else if (node.nodeType === Node.TEXT_NODE) {
+          if ((node as Text).data.trim()) beneath = null // (t3code) see `keepVeils`; blank text paints nothing
           ctx.globalAlpha = opacity
           drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)
         }
@@ -952,8 +1021,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     try {
       // A mask that is one gradient weighs the element against what is under it.
       const mask = maskOf(style, box)
-      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren))
-      else paintBox(element, style, rect, box, opacity, drawChildren)
+      const paint = () => (mask ? paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren)) : paintBox(element, style, rect, box, opacity, drawChildren))
+      if (beneath === null) paint()
+      else paintSigned(element, style, box, opacity, paint) // (t3code)
     } finally {
       if (shape) ctx.restore()
     }

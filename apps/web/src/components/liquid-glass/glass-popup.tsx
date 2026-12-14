@@ -1004,6 +1004,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             drawDom(page.ctx, document.body, {
               origin: { left: box.L, top: box.T },
               region,
+              keepVeils: true, // (t3code) cleared above
               skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
               // (t3code) The control sees what is under it, the surface what is under the surface.
               under: (own ? host : content ?? host) ?? undefined,
