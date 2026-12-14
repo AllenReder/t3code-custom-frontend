@@ -12,16 +12,17 @@
 export const GLASS_CONTROL_SHADOW = { strength: 0.06, softness: 28, offset: 12 };
 
 /**
- * How a control's glass is lit, × the kit's full light: the lighting the kit gives its fields.
- * At full light the rim's mirror of the page and the top and inner shading read as a grey bead
- * with a dark ring on a light page.
+ * How a control's glass is lit, × the kit's full light: the lighting the kit gives its fields,
+ * except the rim's mirror of the page, kept at full so a coloured neighbour (a blue send button)
+ * shows on the rim facing it. At full light the top and inner shading read as a grey bead with a
+ * dark ring on a light page.
  */
 export const GLASS_CONTROL_LIGHT = {
   rim: 0.75,
   inner: 0.25,
   reflection: 0.25,
   caustic: 0.25,
-  mirror: 0.25,
+  mirror: 1,
 };
 
 /**
