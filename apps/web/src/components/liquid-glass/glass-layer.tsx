@@ -1169,7 +1169,7 @@ export function GlassLayer({
                     drawDom(pc2, root, {
                       origin: { left: lx, top: ly },
                       region: reach,
-                      keepVeils: true, // (t3code) cleared above
+                      keepBlurs: true, // (t3code) cleared above
                       // (What is pinned to the viewport is pictured where the glass itself is, not in the room around it.)
                       pinnedIn: region,
                       skip: (el) => el === host || el.hasAttribute('data-glass-skip') || !!view.near?.includes(el) || (!!except && el.matches(except)),
