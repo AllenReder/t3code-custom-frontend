@@ -133,6 +133,13 @@ it("keeps a held side popup in place when its trigger moves as the pointer enter
   );
 
   const trigger = screen.getByRole("button", { name: "Badge" });
+  // Into the row first, as a pointer does: one dropped where the badge rested would sit inside the
+  // popup that opens beside the badge's new place, and lose the row's hover whenever Chrome hit-tests it.
+  const restingLeft = trigger.element().getBoundingClientRect().left;
+  await userEvent.hover(trigger.element().parentElement!, { position: { x: 4, y: 4 } });
+  await vi.waitFor(() =>
+    expect(trigger.element().getBoundingClientRect().left).toBeLessThan(restingLeft),
+  );
   await userEvent.hover(trigger);
   const label = page.getByText("Linked pull request");
   await expect.element(label).toBeVisible();
