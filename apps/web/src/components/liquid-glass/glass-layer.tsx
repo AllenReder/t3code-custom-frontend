@@ -1214,6 +1214,14 @@ export function GlassLayer({
                         engine.wake()
                       },
                     )
+                  } else if (recoloured && !again) {
+                    // (t3code) A theme changed again within 120 ms of the last picture: read once that has
+                    // aged, or static glass keeps the theme before.
+                    page.timer = window.setTimeout(() => {
+                      page.stale = true
+                      view.repaint = true
+                      engine.wake()
+                    }, Math.max(0, 120 - (now - page.at)))
                   }
                   // The same picture of the page, read from the same place as last time: the engine keeps its texture.
                   const read = `${target.width}:${target.height}:${ox}:${oy}`
