@@ -15,7 +15,38 @@ Only the web UI changes. The desktop app and server stay the official ones.
 - Reasoning effort is a segmented slider with colored signal bars under the model list. The model picker opens on it, and the composer's effort mark takes the level's color.
 - The sidebar header drops the wordmark, moves the history buttons to the right edge and shows usage limits in a hover card.
 - The chat lane slides with the thread details card.
+- Popups, menus and panels are liquid glass: they grow out of their trigger, lens the page behind them and mirror the color next to them.
 - A graphite dark palette with lifted shadows and a glass composer, built in rather than shipped as a theme. Use the stock **T3 Code** theme with it.
+
+## Liquid glass
+
+The whole UI is built on a liquid glass kit: controls mirror the color beside them, popups morph out of the button that opened them, and panels move the conversation lane instead of repainting it.
+
+![The chat lane, composer and thread details card](docs/images/liquid-glass/overview.webp)
+
+### Model picker
+
+The picker opens on reasoning effort — a segmented slider with colored signal bars — then grows into the model list.
+
+![The model picker opening on effort, then switching models](docs/images/liquid-glass/model-picker.gif)
+
+### Command palette
+
+`⌘K` (or `Ctrl+K`) opens the palette, and typing grows a clear droplet in its search field.
+
+![The command palette opening and filtering actions](docs/images/liquid-glass/command-palette.gif)
+
+### Thread details
+
+The conversation lane slides as the thread details card opens and closes.
+
+![The thread details card sliding the chat lane](docs/images/liquid-glass/thread-details.gif)
+
+### Menus
+
+Right-clicking a thread morphs a glass menu open, and the snooze submenu grows out of its row.
+
+![A thread context menu and the snooze submenu](docs/images/liquid-glass/context-menu.gif)
 
 ## Install
 
