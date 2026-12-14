@@ -287,7 +287,7 @@ export function PullRequestActionsMenu({
           <MessageCircleQuestionIcon className="mt-1 size-3.5 shrink-0 self-start" />
           <span className="flex min-w-0 flex-col">
             <span>{handoff === "ask" ? gt`Opening...` : gt`Ask a question`}</span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground" data-slot="picker-row-description">
               {attachesToComposer
                 ? gt`Adds the ${select(
                     { term: changeRequestTermKind(terminology) },
@@ -323,7 +323,7 @@ export function PullRequestActionsMenu({
                     },
                   )}`}
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground" data-slot="picker-row-description">
               <T>A walk through the diff and what to read closely.</T>
             </span>
           </span>
@@ -366,7 +366,11 @@ export function PullRequestActionsMenu({
                 <span>
                   <T>Allow edits from maintainers</T>
                 </span>
-                <span id={maintainerEditsHintId} className="text-xs text-muted-foreground">
+                <span
+                  id={maintainerEditsHintId}
+                  className="text-xs text-muted-foreground"
+                  data-slot="picker-row-description"
+                >
                   <T>
                     Maintainers can push to this branch. If your fork has workflows, this can also
                     give access to its secrets.
@@ -602,7 +606,10 @@ export function PullRequestActionsMenu({
                 <span>
                   {pendingAction === "delete-branch" ? gt`Deleting branch...` : gt`Delete branch`}
                 </span>
-                <span className="truncate text-xs text-muted-foreground">
+                <span
+                  className="truncate text-xs text-muted-foreground"
+                  data-slot="picker-row-description"
+                >
                   {environmentConnected ? detail.headBranch : gt`Reconnect to delete this branch`}
                 </span>
               </span>

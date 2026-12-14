@@ -1224,7 +1224,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground">
+                        <div
+                          className="mt-1 text-xs font-normal leading-snug text-muted-foreground"
+                          data-slot="picker-row-description"
+                        >
                           {subProviderSection.unavailableReason ??
                             gt`${plural(
                               { count: subProviderSection.models.length },

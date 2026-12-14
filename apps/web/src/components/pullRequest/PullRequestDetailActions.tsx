@@ -154,7 +154,7 @@ export function PullRequestCheckoutMenu({
             <span>
               <T>In a separate worktree</T>
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground" data-slot="picker-row-description">
               <T>Its own folder and thread. Nothing you have open moves.</T>
             </span>
           </span>
@@ -165,7 +165,7 @@ export function PullRequestCheckoutMenu({
             <span>
               <T>In this repository</T>
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground" data-slot="picker-row-description">
               <T>Switches the branch you are working in.</T>
             </span>
           </span>

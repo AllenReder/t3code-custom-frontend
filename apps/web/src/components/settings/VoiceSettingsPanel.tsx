@@ -1848,7 +1848,10 @@ export function VoiceSettingsPanel() {
                       <SelectItem key={mode} value={mode}>
                         <span className="flex flex-col">
                           {messages(SHORTCUT_MODES[mode].label)}
-                          <span className="text-xs text-muted-foreground">
+                          <span
+                            className="text-xs text-muted-foreground"
+                            data-slot="picker-row-description"
+                          >
                             {messages(SHORTCUT_MODES[mode].hint)}
                           </span>
                         </span>
