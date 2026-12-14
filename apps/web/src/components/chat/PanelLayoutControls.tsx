@@ -340,7 +340,10 @@ export function ThreadPanelHeaderControl({
     cutAt.current = null;
     cutGlass.current = null;
     const keepCut = (animation: Animation) => {
-      if (animation.playState === "running") cutAt.current = host.getBoundingClientRect().left;
+      const elapsed = typeof animation.currentTime === "number" ? animation.currentTime : 0;
+      if (animation.playState === "running" && elapsed > 0) {
+        cutAt.current = host.getBoundingClientRect().left;
+      }
     };
 
     if (!returning) {
@@ -395,7 +398,11 @@ export function ThreadPanelHeaderControl({
         disposed = true;
         slidingRef.current = false;
         keepCut(animation);
-        if (emerge?.playState === "running") {
+        if (
+          emerge?.playState === "running" &&
+          typeof emerge.currentTime === "number" &&
+          emerge.currentTime > 0
+        ) {
           cutGlass.current = Number(getComputedStyle(glass).opacity);
         }
         animation.cancel();
@@ -437,7 +444,13 @@ export function ThreadPanelHeaderControl({
     return () => {
       slidingRef.current = false;
       keepCut(slide);
-      if (melt.playState === "running") cutGlass.current = Number(getComputedStyle(glass).opacity);
+      if (
+        melt.playState === "running" &&
+        typeof melt.currentTime === "number" &&
+        melt.currentTime > 0
+      ) {
+        cutGlass.current = Number(getComputedStyle(glass).opacity);
+      }
       slide.cancel();
       melt.cancel();
       host.removeAttribute("data-glass-no-melt");

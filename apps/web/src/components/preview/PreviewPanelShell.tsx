@@ -93,8 +93,9 @@ function PreviewPanelShellFrame(
   const animatePanel = collapsible && !maximized && panelAnimationsActive;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const mountedRef = useRef(false);
-  const prevOpenRef = useRef(open);
+  // Tracks the last open state that actually settled (or rendered statically while animations were off/suppressed),
+  // kept StrictMode-safe by never mutating synchronously before an animation completes.
+  const settledOpenRef = useRef<boolean | null>(open ? null : false);
   // Tracks mid-flight translateX (px) so reversing mid-animation continues from the current edge.
   const slideOffsetRef = useRef<number | null>(null);
   const returnedFocus = useRef(false);
@@ -114,22 +115,28 @@ function PreviewPanelShellFrame(
   useLayoutEffect(() => {
     const host = hostRef.current;
     const content = contentRef.current;
-    const isMount = !mountedRef.current;
-    const openChanged = prevOpenRef.current !== open;
-    mountedRef.current = true;
-    prevOpenRef.current = open;
-    if (!host || !content || !animatePanel) {
+    if (!host || !content) return;
+    if (!animatePanel) {
+      settledOpenRef.current = open;
       slideOffsetRef.current = null;
+      host.style.transform = "";
       return;
     }
-    if (isMount ? !open : !openChanged) return;
-    const panelWidth = host.offsetWidth;
-    if (panelWidth <= 0) return;
     const interrupted = slideOffsetRef.current;
     slideOffsetRef.current = null;
+    if (interrupted === null && settledOpenRef.current === open) {
+      host.style.transform = open ? "" : "translateX(100%)";
+      return;
+    }
+    host.style.transform = "";
+    const panelWidth = host.offsetWidth;
+    if (panelWidth <= 0) return;
     const fromX = open ? (interrupted ?? panelWidth) : (interrupted ?? 0);
     const toX = open ? 0 : panelWidth;
-    if (Math.abs(fromX - toX) < 0.5) return;
+    if (Math.abs(fromX - toX) < 0.5) {
+      settledOpenRef.current = open;
+      return;
+    }
     const timing: KeyframeAnimationOptions = {
       duration: panelAnimationDurationMs,
       easing: "ease-out",
@@ -148,7 +155,9 @@ function PreviewPanelShellFrame(
     let disposed = false;
     void outerAnim.finished.then(
       () => {
-        if (disposed || !open) return;
+        if (disposed) return;
+        settledOpenRef.current = open;
+        if (!open) return;
         host.style.willChange = "";
         content.style.willChange = "";
       },
@@ -156,7 +165,8 @@ function PreviewPanelShellFrame(
     );
     return () => {
       disposed = true;
-      if (outerAnim.playState === "running") {
+      const elapsed = typeof outerAnim.currentTime === "number" ? outerAnim.currentTime : 0;
+      if (outerAnim.playState === "running" && elapsed > 0) {
         const matrix = new DOMMatrixReadOnly(getComputedStyle(host).transform);
         slideOffsetRef.current = Number.isFinite(matrix.m41) ? matrix.m41 : null;
       }

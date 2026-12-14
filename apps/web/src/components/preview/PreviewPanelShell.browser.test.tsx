@@ -1,8 +1,14 @@
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+} from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
+import { PanelAnimationSuppressionProvider } from "~/panelAnimations";
 import { act, render, type Screen, stubGlobal } from "../../../test/render";
 import { PreviewPanelShell } from "./PreviewPanelShell";
 
@@ -97,6 +103,52 @@ describe("PreviewPanelShell resize", () => {
     } finally {
       styles.remove();
       localStorage.removeItem(storageKey);
+    }
+  });
+});
+
+describe("PreviewPanelShell animation", () => {
+  it("animates open and close under StrictMode and skips replay when navigation suppression lifts", async () => {
+    const styles = document.createElement("style");
+    styles.textContent = stylesheet;
+    document.head.append(styles);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      panelAnimationDurationMs: 200,
+    });
+    const renderPanel = (open: boolean, suppressed = false) => (
+      <StrictMode>
+        <PanelAnimationSuppressionProvider value={suppressed}>
+          <div style={{ width: 1000, height: 600 }}>
+            <PreviewPanelShell mode="inline" defaultWidth={400} open={open}>
+              <div role="region" aria-label="Animated panel" />
+            </PreviewPanelShell>
+          </div>
+        </PanelAnimationSuppressionProvider>
+      </StrictMode>
+    );
+    try {
+      using _width = stubGlobal("innerWidth", 1000);
+      await using screen = await render(renderPanel(true));
+      const host = screen.getByRole("separator").element().parentElement!;
+      const openAnims = host.getAnimations();
+      expect(openAnims.length).toBeGreaterThan(0);
+      expect(openAnims[0]?.playState).toBe("running");
+
+      await Promise.all(openAnims.map((animation) => animation.finished));
+      await screen.rerender(renderPanel(false));
+      const closeAnims = host.getAnimations();
+      expect(closeAnims.length).toBeGreaterThan(0);
+      expect(closeAnims[0]?.playState).toBe("running");
+
+      await using suppressedScreen = await render(renderPanel(true, true));
+      const suppressedHost = suppressedScreen.getByRole("separator").element().parentElement!;
+      expect(suppressedHost.getAnimations()).toHaveLength(0);
+      await suppressedScreen.rerender(renderPanel(true, false));
+      expect(suppressedHost.getAnimations()).toHaveLength(0);
+    } finally {
+      __resetClientSettingsPersistenceForTests();
+      styles.remove();
     }
   });
 });
