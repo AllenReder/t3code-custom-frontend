@@ -297,28 +297,23 @@ html[data-wallpaper]
   corner-shape: round;
 }
 /* A row with a second line is a rectangle four pixels inside the popup's corner; the unlayered
-   rule beats the row's rounded-full, which one-line rows keep. */
+   rule beats the row's rounded-full, which one-line rows and fixed-height glass rows keep. */
 :is(
-  [data-slot="menu-item"],
-  [data-slot="menu-checkbox-item"],
-  [data-slot="menu-radio-item"],
-  [data-slot="menu-sub-trigger"],
-  [data-slot="select-item"],
-  [data-slot="combobox-item"]
-):has([data-slot="picker-row-description"]) {
-  border-radius: var(--radius-glass-menu-inset);
-  corner-shape: squircle;
-}
-@media (min-width: 40rem) {
-  :is(
     [data-slot="menu-item"],
     [data-slot="menu-checkbox-item"],
     [data-slot="menu-radio-item"],
     [data-slot="menu-sub-trigger"],
     [data-slot="select-item"],
     [data-slot="combobox-item"]
-  ):has([data-slot="picker-row-description"]) {
+  ):not([data-glass-row]):has([data-slot="picker-row-description"]) {
+  border-radius: var(--radius-glass-menu-inset);
+  corner-shape: squircle;
+  @media (min-width: 40rem) {
     border-radius: var(--radius-glass-popup-inset);
+  }
+  /* A popup holding one such row is short enough to be a capsule: the row follows it. */
+  [data-glass-pill] & {
+    corner-shape: round;
   }
 }
 /* Glass whose corners reach half its height is drawn as a capsule (glass-layer marks it
