@@ -17,6 +17,7 @@ import {
   type ChatCanvasStore,
 } from "./canvasStore";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
+import { usePanelAnimationSettings } from "../../panelAnimations";
 import { observeResize } from "../../lib/observeResize";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
@@ -58,6 +59,12 @@ function measureTransitionWidths(element: HTMLElement, transitions: CSSTransitio
   return { transitions, narrowestWidth };
 }
 
+function readLaneCenterX(canvas: HTMLElement): number {
+  const shell = canvas.querySelector<HTMLElement>('[data-slot="composer-shell"]');
+  const rect = (shell ?? canvas).getBoundingClientRect();
+  return rect.left + rect.width / 2;
+}
+
 export function ChatCanvas({
   store,
   threadRef,
@@ -79,11 +86,20 @@ export function ChatCanvas({
   detailsCardTopInset?: number;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
+  const backdropRef = useRef<HTMLDivElement | null>(null);
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
   const htmlPreviewWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const detailsCardWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const [chatColumn, setChatColumn] = useState<HTMLElement | null>(null);
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+    usePanelAnimationSettings();
+  const lastStableRef = useRef<{
+    threadKey: string | null;
+    rightPanelOpen: boolean;
+    centerX: number;
+  } | null>(null);
+  const panelSlidingRef = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the chat column in the DOM, which the wallpaper backdrop is portaled into
   useLayoutEffect(() => {
     setChatColumn(elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null);
@@ -155,6 +171,13 @@ export function ChatCanvas({
         },
         rightPanelOpen,
       );
+      if (
+        !panelSlidingRef.current &&
+        lastStableRef.current &&
+        lastStableRef.current.rightPanelOpen === rightPanelOpen
+      ) {
+        lastStableRef.current.centerX = readLaneCenterX(element);
+      }
     };
     measure();
     const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
@@ -196,6 +219,91 @@ export function ChatCanvas({
     );
     return () => window.clearTimeout(timer);
   }, [laneSlide]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- smoothly glides conversation and wallpaper backdrop on the GPU compositor when the inline right panel opens or closes
+  useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (!element) return;
+    const prev = lastStableRef.current;
+    const sameThread = prev !== null && prev.threadKey === laneThreadKey;
+    const toggled = sameThread && prev.rightPanelOpen !== rightPanelOpen;
+    if (!toggled || !panelAnimationsActive) {
+      if (!panelSlidingRef.current) {
+        lastStableRef.current = {
+          threadKey: laneThreadKey,
+          rightPanelOpen,
+          centerX: readLaneCenterX(element),
+        };
+      }
+      return;
+    }
+    const conversation = element.querySelector<HTMLElement>(
+      ':scope > [data-workspace-area="conversation"]',
+    );
+    const backdrop = backdropRef.current;
+    const nextCenterX = readLaneCenterX(element);
+    const deltaX = prev.centerX - nextCenterX;
+    lastStableRef.current = {
+      threadKey: laneThreadKey,
+      rightPanelOpen,
+      centerX: nextCenterX,
+    };
+    if (!conversation || Math.abs(deltaX) < 1) return;
+    panelSlidingRef.current = true;
+    chatColumn?.setAttribute("data-panel-sliding", "");
+    chatColumn?.setAttribute("data-glass-pause", "");
+    const targets = backdrop ? [conversation, backdrop] : [conversation];
+    const keyframes = [{ transform: `translateX(${deltaX}px)` }, { transform: "translateX(0px)" }];
+    const timing: KeyframeAnimationOptions = {
+      duration: panelAnimationDurationMs,
+      easing: "ease-out",
+    };
+    for (const target of targets) target.style.willChange = "transform";
+    const animations = targets.map((target) => target.animate(keyframes, timing));
+    let disposed = false;
+    const repaintTimers: number[] = [];
+    const finish = () => {
+      if (disposed) return;
+      panelSlidingRef.current = false;
+      chatColumn?.removeAttribute("data-panel-sliding");
+      chatColumn?.removeAttribute("data-glass-pause");
+      for (const target of targets) target.style.willChange = "";
+      if (lastStableRef.current) lastStableRef.current.centerX = readLaneCenterX(element);
+      if (element.ownerDocument.documentElement.hasAttribute("data-wallpaper")) {
+        const shell = element.querySelector('[data-slot="composer-shell"]');
+        if (shell) {
+          const hosts = Array.from(
+            shell.querySelectorAll("[data-glass-host]:not([data-glass-tinted])"),
+          );
+          hosts.forEach((glassHost, index) => {
+            const timer = window.setTimeout(
+              () => {
+                if (!disposed) glassHost.dispatchEvent(new Event("glass-repaint"));
+              },
+              60 + index * 50,
+            );
+            repaintTimers.push(timer);
+          });
+        }
+      }
+    };
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
+    return () => {
+      disposed = true;
+      for (const timer of repaintTimers) window.clearTimeout(timer);
+      if (animations[0]?.playState === "running") {
+        lastStableRef.current = {
+          threadKey: laneThreadKey,
+          rightPanelOpen,
+          centerX: readLaneCenterX(element),
+        };
+      }
+      panelSlidingRef.current = false;
+      chatColumn?.removeAttribute("data-panel-sliding");
+      chatColumn?.removeAttribute("data-glass-pause");
+      for (const animation of animations) animation.cancel();
+      for (const target of targets) target.style.willChange = "";
+    };
+  }, [chatColumn, laneThreadKey, panelAnimationDurationMs, panelAnimationsActive, rightPanelOpen]);
   const model = resolveChatCanvasModel({
     measurements,
     detailsCardMeasurement,
@@ -250,6 +358,7 @@ export function ChatCanvas({
               // In the column, ahead of the header: liquid glass orders its picture per parent,
               // and would otherwise paint this over the header or leave it out above the canvas.
               <div
+                ref={backdropRef}
                 aria-hidden
                 data-chat-backdrop
                 data-lane-sliding={laneSlide.sliding || undefined}

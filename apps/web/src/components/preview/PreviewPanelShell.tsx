@@ -6,13 +6,13 @@ import {
   type ReactNode,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import {
   type PreviewPanelInlineSize,
   usePreviewPanelInlineSize,
 } from "~/hooks/usePreviewPanelInlineSize";
 import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
+import { usePanelAnimationSettings } from "~/panelAnimations";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 
@@ -88,35 +88,21 @@ function PreviewPanelShellFrame(
   const restoreFocusOnUnmount = props.restoreFocusOnUnmount ?? collapsible;
   const open = props.open ?? true;
   const maximized = props.maximized ?? false;
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+    usePanelAnimationSettings();
+  const animatePanel = collapsible && !maximized && panelAnimationsActive;
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  // Tracks the last open state that actually settled (or rendered statically while animations were off/suppressed),
+  // kept StrictMode-safe by never mutating synchronously before an animation completes.
+  const settledOpenRef = useRef<boolean | null>(open ? null : false);
+  // Tracks mid-flight translateX (px) so reversing mid-animation continues from the current edge.
+  const slideOffsetRef = useRef<number | null>(null);
   const returnedFocus = useRef(false);
   const focusOrigin = useRef<HTMLElement | null>(null);
   const lastBlurred = useRef<EventTarget | null>(null);
   const pressedToggle = useRef<HTMLElement | null>(null);
   const { width, handlers, observeRow } = props.inlineSize;
-  // Width animates only for an open or close. Any other width change disables
-  // the transition in the same commit that changes the width, so the browser
-  // never starts one; the next open or close re-enables it in its own commit,
-  // so nothing waits for a paint.
-  const [widthTransition, setWidthTransition] = useState(() => ({
-    open,
-    width,
-    maximized,
-    enabled: true,
-  }));
-  if (
-    widthTransition.open !== open ||
-    widthTransition.width !== width ||
-    widthTransition.maximized !== maximized
-  ) {
-    setWidthTransition({
-      open,
-      width,
-      maximized,
-      enabled: widthTransition.open !== open,
-    });
-  }
-  const suppressWidthTransition = collapsible && !widthTransition.enabled;
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
     const stopObservingRow = observeRow(host);
@@ -125,6 +111,71 @@ function PreviewPanelShellFrame(
       stopObservingRow();
     };
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives GPU-composited open/close transforms on the panel shell and pinned content without per-frame width reflow
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    const content = contentRef.current;
+    if (!host || !content) return;
+    if (!animatePanel) {
+      settledOpenRef.current = open;
+      slideOffsetRef.current = null;
+      host.style.transform = "";
+      return;
+    }
+    const interrupted = slideOffsetRef.current;
+    slideOffsetRef.current = null;
+    if (interrupted === null && settledOpenRef.current === open) {
+      host.style.transform = open ? "" : "translateX(100%)";
+      return;
+    }
+    host.style.transform = "";
+    const panelWidth = host.offsetWidth;
+    if (panelWidth <= 0) return;
+    const fromX = open ? (interrupted ?? panelWidth) : (interrupted ?? 0);
+    const toX = open ? 0 : panelWidth;
+    if (Math.abs(fromX - toX) < 0.5) {
+      settledOpenRef.current = open;
+      return;
+    }
+    const timing: KeyframeAnimationOptions = {
+      duration: panelAnimationDurationMs,
+      easing: "ease-out",
+      ...(open ? {} : { fill: "forwards" }),
+    };
+    host.style.willChange = "transform";
+    content.style.willChange = "transform";
+    const outerAnim = host.animate(
+      [{ transform: `translateX(${fromX}px)` }, { transform: `translateX(${toX}px)` }],
+      timing,
+    );
+    const innerAnim = content.animate(
+      [{ transform: `translateX(${-fromX}px)` }, { transform: `translateX(${-toX}px)` }],
+      timing,
+    );
+    let disposed = false;
+    void outerAnim.finished.then(
+      () => {
+        if (disposed) return;
+        settledOpenRef.current = open;
+        if (!open) return;
+        host.style.willChange = "";
+        content.style.willChange = "";
+      },
+      () => undefined,
+    );
+    return () => {
+      disposed = true;
+      const elapsed = typeof outerAnim.currentTime === "number" ? outerAnim.currentTime : 0;
+      if (outerAnim.playState === "running" && elapsed > 0) {
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(host).transform);
+        slideOffsetRef.current = Number.isFinite(matrix.m41) ? matrix.m41 : null;
+      }
+      outerAnim.cancel();
+      innerAnim.cancel();
+      host.style.willChange = "";
+      content.style.willChange = "";
+    };
+  }, [animatePanel, open, panelAnimationDurationMs]);
   // React focus events, unlike a listener added in attachHost, also see content that focuses
   // itself while mounting (a terminal does, from a ref that attaches before the host's).
   // Focus moving within the panel, portalled menus included, first blurs an element of it.
@@ -188,16 +239,15 @@ function PreviewPanelShellFrame(
       onMouseDown={props.onMouseDown}
       onMouseUp={props.onMouseUp}
       className={cn(
-        "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
+        "flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
+        collapsible && !open && animatePanel ? "absolute inset-y-0 right-0 z-30" : "relative",
         isInline
           ? maximized
             ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
               "flex-1"
             : "shrink-0 border-l border-border"
           : "w-full",
-        collapsible &&
-          "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
-        collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
+        collapsible && open && animatePanel && "z-30",
         collapsible && !open && "pointer-events-none",
       )}
       style={
@@ -206,10 +256,9 @@ function PreviewPanelShellFrame(
               [RESIZABLE_WIDTH_PROPERTY]: `${width}px`,
               width: maximized
                 ? "100%"
-                : collapsible && !open
+                : collapsible && !open && !animatePanel
                   ? "0px"
                   : `var(${RESIZABLE_WIDTH_PROPERTY})`,
-              transitionDuration: suppressWidthTransition ? "0ms" : undefined,
             } as CSSProperties)
           : undefined
       }
@@ -228,6 +277,7 @@ function PreviewPanelShellFrame(
         )}
       >
         <div
+          ref={contentRef}
           className={cn(
             "flex h-full min-h-0 min-w-0 flex-col",
             collapsible && !maximized && "shrink-0 [--resizable-width:inherit]",

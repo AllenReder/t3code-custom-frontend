@@ -588,11 +588,18 @@ function blurBackdrop(ctx: CanvasRenderingContext2D, box: Box, radius: Radius, b
   let blurred = known && known.key === reuse.key ? known.canvas : undefined
   if (!blurred) {
     const pad = Math.ceil(blurPx * scale * 3)
+    const sw = w + 2 * pad
+    const sh = h + 2 * pad
     scratch ??= document.createElement('canvas')
-    scratch.width = w + 2 * pad
-    scratch.height = h + 2 * pad
+    // (t3code) Only reallocate backing storage when dimensions actually change.
+    const resizedScratch = scratch.width !== sw || scratch.height !== sh
+    if (resizedScratch) {
+      scratch.width = sw
+      scratch.height = sh
+    }
     const copy = scratch.getContext('2d')
     if (!copy) return
+    if (!resizedScratch) copy.clearRect(0, 0, sw, sh)
     copy.imageSmoothingEnabled = false
     copy.drawImage(ctx.canvas, left, top, w, h, pad, pad, w, h)
     copy.drawImage(scratch, pad, pad, 1, h, 0, pad, pad, h)
@@ -602,10 +609,17 @@ function blurBackdrop(ctx: CanvasRenderingContext2D, box: Box, radius: Radius, b
     // (t3code) Blurred on a canvas of its own whether it is kept or not: Chrome blurs a picture
     // drawn straight through a clip a shade differently, and a kept blur must match a fresh one.
     blurred = reuse ? (known?.canvas ?? document.createElement('canvas')) : (scratchBlurred ??= document.createElement('canvas'))
-    blurred.width = w
-    blurred.height = h
+    const resizedBlurred = blurred.width !== w || blurred.height !== h
+    if (resizedBlurred) {
+      blurred.width = w
+      blurred.height = h
+    }
     const own = blurred.getContext('2d')
     if (!own) return
+    if (!resizedBlurred) {
+      own.filter = 'none'
+      own.clearRect(0, 0, w, h)
+    }
     own.filter = `blur(${blurPx * scale}px)`
     own.drawImage(scratch, -pad, -pad)
     reuse?.kept.set(reuse.element, { key: reuse.key, canvas: blurred })
@@ -665,9 +679,19 @@ function paintMasked(ctx: CanvasRenderingContext2D, box: Box, mask: Gradient, pa
   if (w < 1 || h < 1) return
   const pair = (maskScratch[maskDepth] ??= [document.createElement('canvas'), document.createElement('canvas')])
   const contexts = pair.map((canvas) => {
-    canvas.width = w
-    canvas.height = h
-    return canvas.getContext('2d')
+    // (t3code) Avoid reallocating the mask scratch canvas when its pixel size is unchanged.
+    const resized = canvas.width !== w || canvas.height !== h
+    if (resized) {
+      canvas.width = w
+      canvas.height = h
+    }
+    const c = canvas.getContext('2d')
+    if (c && !resized) {
+      c.setTransform(1, 0, 0, 1, 0, 0)
+      c.globalCompositeOperation = 'source-over'
+      c.clearRect(0, 0, w, h)
+    }
+    return c
   })
   const [before, after] = contexts
   if (!before || !after) return void paint()
@@ -902,7 +926,8 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     const opacity = parentOpacity * Number(style.opacity)
     if (opacity < 0.01) return
     const position = isDeferred || element === root ? '' : style.position
-    if (position === 'fixed' || position === 'sticky') {
+    const isPinned = position === 'fixed' || position === 'sticky'
+    if (isPinned) {
       found?.pinned.push(element)
       // (t3code) Below the content (a negative z-index, a page's wallpaper): painted where the walk
       // orders it, under the content, not over it with the pinned elements that come last.
@@ -982,7 +1007,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     }
     if (!intersects(rect)) return
     if (found) {
-      if (isDeferred) found.touched = true
+      // (t3code) Negative-z fixed elements (wallpaper) paint inline rather than deferred, so count them
+      // as touched pinned elements; otherwise `page.painted` stays empty and breaks `holds`/`rides`.
+      if (isDeferred || isPinned) found.touched = true
       else if (!found.loose) {
         // A transform from a stylesheet stays put (a centred box); one written inline is a script's, and may follow the scroll.
         const inline = (element as HTMLElement).style as CSSStyleDeclaration | undefined
@@ -1141,7 +1168,7 @@ export function drawAround(
   root: Element,
   box: { left: number; top: number; width: number; height: number },
   reach: number,
-  options: Pick<DomSnapshotOptions, 'skip' | 'under' | 'onStale'>, // (t3code) under
+  options: Pick<DomSnapshotOptions, 'skip' | 'under' | 'onStale' | 'keepBlurs'>, // (t3code) under, keepBlurs
 ) {
   drawDom(ctx, root, {
     ...options,

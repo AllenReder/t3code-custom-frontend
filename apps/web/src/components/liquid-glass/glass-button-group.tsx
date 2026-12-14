@@ -52,7 +52,7 @@ import {
 } from 'react'
 
 import type { GlassTempo } from './engine'
-import { GLASS_REVEAL, GlassLayer, GlassReveal, GlassSwap, followGlass, type GlassMaterial } from './glass-layer'
+import { GLASS_REVEAL, GlassLayer, GlassReveal, GlassSwap, followGlass, type GlassLayerProps, type GlassMaterial } from './glass-layer' // (t3code) GlassLayerProps
 import { GlassPopupAnchor, GlassPopupContext } from './glass-popup'
 
 export type GlassButtonGroupSize = 'sm' | 'md' | 'lg'
@@ -72,6 +72,8 @@ export type GlassButtonGroupProps = {
   blur?: number
   /** (t3code) Repaint the backdrop every frame, for a group that comes and goes over the page (GlassLayer's `live`). */
   live?: boolean
+  /** (t3code) Room kept around the group's backdrop picture so a width transition avoids per-frame DOM snapshots (GlassLayer's `slack`). */
+  slack?: GlassLayerProps['slack']
   /** Stops every item from being used. They stay reachable with the arrow keys, so the group keeps its tab stop. */
   disabled?: boolean
   /** Whether the arrow keys wrap from the last item to the first (default true). Set on the outermost group. */
@@ -175,6 +177,7 @@ export function GlassButtonGroup({
   tint,
   blur,
   live,
+  slack,
   disabled,
   loop,
   tempo,
@@ -208,7 +211,7 @@ export function GlassButtonGroup({
       {...rest}
     >
       {/* The glass layer must be the host's first child. */}
-      {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} blur={blur} live={live} optics={vertical ? STACKED : undefined} />}
+      {popup ? <GlassPopupAnchor popup={popup} /> : <GlassLayer material={material} tint={tint} blur={blur} live={live} slack={slack} optics={vertical ? STACKED : undefined} />}
       <GroupContext.Provider value={{ size, vertical }}>{children}</GroupContext.Provider>
     </Frame>
   )

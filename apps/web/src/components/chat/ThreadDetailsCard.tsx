@@ -30,6 +30,7 @@ export function ThreadDetailsCard({
   anchor,
   handle,
   contentKey,
+  deferInline = false,
   onContextMenu,
   children,
 }: {
@@ -38,6 +39,8 @@ export function ThreadDetailsCard({
   handle: ReturnType<typeof PopoverCreateHandle>;
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
+  /** Defers mounting the inline card while a closing translucent right panel still covers its gutter. */
+  deferInline?: boolean | undefined;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
@@ -209,7 +212,7 @@ export function ThreadDetailsCard({
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
-      {placement && inlineMounted ? (
+      {placement && inlineMounted && !deferInline ? (
         <aside
           ref={setInlineElement}
           {...detailsArea}

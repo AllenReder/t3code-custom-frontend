@@ -2658,6 +2658,8 @@ function createEngine(): GlassEngine | null {
   const measure = (v: GlassView, m: GlassLens | null | undefined): Melt | null => {
     const host = hostOf(v)
     if (!host || !m || m.width < 2 || m.height < 2) return null
+    // (t3code) Glass explicitly opted out of melting (e.g. a toggle sliding into its group).
+    if (host.closest('[data-glass-no-melt]')) return null
     const g = m.scale && m.scale > 0 ? m.scale : 1
     const radius = Math.max(0, Math.min(m.radius, m.hx - 0.5, m.hy - 0.5))
     const band = m.refraction ? (m.band ?? 0) * m.unit : 0
@@ -2753,7 +2755,8 @@ function createEngine(): GlassEngine | null {
         hosts.push(b.host)
       }
       const was = nears.get(a.v)
-      if ((was?.length ?? 0) !== values.length || values.some((x, i) => x !== was![i])) changed.add(a.v)
+      // (t3code) Tolerate sub-thousandth ULP jitter when a shared ancestor translates both hosts together.
+      if ((was?.length ?? 0) !== values.length || values.some((x, i) => Math.abs(x - was![i]) > 1e-3)) changed.add(a.v)
       if (values.length) {
         nears.set(a.v, values)
         melted.add(a.v)
@@ -3035,8 +3038,10 @@ function createEngine(): GlassEngine | null {
         if (a.since && now - a.since >= a.over) settle(a)
         const over = Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade)
         const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach
-        const glanced = over > 0 ? glanceOf(around.canvas) : null
-        if (same && glanced && a.glance && unlike(glanced, a.glance) && mixerOf()) {
+        // (t3code) Skip synchronous GPU readback (glanceOf/getImageData) on first capture or resize,
+        // where `same` is false and no cross-fade can start anyway.
+        const glanced = same && over > 0 ? glanceOf(around.canvas) : null
+        if (same && glanced && (!a.glance || unlike(glanced, a.glance)) && mixerOf()) {
           begun = true
           a.since = now
           a.over = over
@@ -3411,7 +3416,8 @@ function createEngine(): GlassEngine | null {
       // A button whose neighbours moved is drawn again too; one that melts into other glass now (or
       // no longer) paints what lies behind it again, leaving that glass out (or taking it back in).
       for (const d of due) draw(d.v, d.refresh, d.repaint || regrouped.has(d.v), lensOf.get(d.v), d.kept, d.lightOnly && !changed.has(d.v) && !regrouped.has(d.v))
-      for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v))
+      // (t3code) Non-due neighbours whose `near` set did not change only need fresh uniforms, not a backdrop re-snapshot.
+      for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v), !regrouped.has(v))
     }
     // A view may have woken the engine during this frame (a popup that has just gone back in
     // does): the next frame is then already asked for, and asking again would start a second
@@ -3483,7 +3489,8 @@ function createEngine(): GlassEngine | null {
     'scroll',
     (e) => {
       const box = e.target instanceof Element ? e.target : null
-      if (!box || !mirrored.size) return
+      // (t3code) Ignore layout-clamped scroll events emitted inside a paused sliding container.
+      if (!box || !mirrored.size || box.closest('[data-glass-pause]')) return
       if (!scrolling.boxes.has(box)) {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined
