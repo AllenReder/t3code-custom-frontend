@@ -33,7 +33,9 @@ export function PickerRowContent({
         {title}
       </span>
       {description ? (
-        <span className="col-start-2 flex min-w-0 flex-col">{description}</span>
+        <span className="col-start-2 flex min-w-0 flex-col" data-slot="picker-row-description">
+          {description}
+        </span>
       ) : null}
     </span>
   );

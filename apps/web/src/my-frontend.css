@@ -14,6 +14,8 @@
   /* A menu, select or combobox under a coarse pointer (sm and up it is a popup surface's): its
      rows are taller. */
   --radius-glass-menu: calc(19 * var(--eq));
+  /* A menu row 4px inside that corner, concentric with it. */
+  --radius-glass-menu-inset: calc(15 * var(--eq));
   /* A corner control 4px inside a popup surface, concentric with it. */
   --radius-glass-popup-inset: calc(13 * var(--eq));
   /* A card attached to the composer: with its tucked-in part, one row stays under half its height,
@@ -293,6 +295,31 @@ html[data-wallpaper]
   [data-glass-popup] *
 ).rounded-full {
   corner-shape: round;
+}
+/* A row with a second line is a rectangle four pixels inside the popup's corner; the unlayered
+   rule beats the row's rounded-full, which one-line rows keep. */
+:is(
+  [data-slot="menu-item"],
+  [data-slot="menu-checkbox-item"],
+  [data-slot="menu-radio-item"],
+  [data-slot="menu-sub-trigger"],
+  [data-slot="select-item"],
+  [data-slot="combobox-item"]
+):has([data-slot="picker-row-description"]) {
+  border-radius: var(--radius-glass-menu-inset);
+  corner-shape: squircle;
+}
+@media (min-width: 40rem) {
+  :is(
+    [data-slot="menu-item"],
+    [data-slot="menu-checkbox-item"],
+    [data-slot="menu-radio-item"],
+    [data-slot="menu-sub-trigger"],
+    [data-slot="select-item"],
+    [data-slot="combobox-item"]
+  ):has([data-slot="picker-row-description"]) {
+    border-radius: var(--radius-glass-popup-inset);
+  }
 }
 /* Glass whose corners reach half its height is drawn as a capsule (glass-layer marks it
    data-glass-pill), whatever curve its radius asks for: its shadow, and the composer's pane and
