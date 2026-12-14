@@ -221,6 +221,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
       }}
     >
       <ComposerBanner.Surface
+        popup
         ref={listRef}
         // A menu's corner, not a tab's: it holds rows, so it is never one row tall.
         className="flex min-h-0 w-full flex-col overflow-hidden rounded-glass-popup pb-(--chat-composer-attachment-overlap) **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"

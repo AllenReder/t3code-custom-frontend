@@ -241,6 +241,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
 
   return (
     <ComposerBanner.Root
+      popup
       ref={drawerRef}
       tabIndex={-1}
       className="flex min-h-0 flex-col focus:outline-none after:shrink-0"
