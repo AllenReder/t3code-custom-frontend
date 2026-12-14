@@ -29,6 +29,9 @@ import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-bu
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 
+/** How long after the timeline last changed the toolbar's glass stops repainting every frame. */
+const TIMELINE_SETTLE_MS = 150;
+
 export function AssistantSelectionToolbar({
   viewport,
   threadRef,
@@ -58,6 +61,7 @@ export function AssistantSelectionToolbar({
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
   const [stacked, setStacked] = useState(false);
+  const [timelineChanging, setTimelineChanging] = useState(false);
   const rowWidthRef = useRef(0);
   const placedRef = useRef("");
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -130,7 +134,7 @@ export function AssistantSelectionToolbar({
     });
     toolbar.style.left = `${position.x}px`;
     toolbar.style.top = `${position.y}px`;
-    // Its glass is not live: moved by hand, it is told to read the page where it now is.
+    // Its glass is mostly static: moved by hand, it is told to read the page where it now is.
     const placed = `${position.x}|${position.y}`;
     if (placedRef.current !== placed) {
       placedRef.current = placed;
@@ -238,6 +242,21 @@ export function AssistantSelectionToolbar({
     };
   }, [hiddenThread, threadRef, view, viewport]);
 
+  const shown = selection !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a reply streaming under the toolbar changes without a scroll, so its glass repaints while the timeline changes
+  useEffect(() => {
+    if (!viewport || !shown) return;
+    let timer = 0;
+    const watch = new MutationObserver(() => {
+      setTimelineChanging(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setTimelineChanging(false), TIMELINE_SETTLE_MS);
+    });
+    watch.observe(viewport, { subtree: true, childList: true, characterData: true });
+    // The pending settle still runs, so the next toolbar does not start live.
+    return () => watch.disconnect();
+  }, [shown, viewport]);
+
   if (!selection) return null;
   const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
   const dismiss = () => {
@@ -271,8 +290,9 @@ export function AssistantSelectionToolbar({
       size="sm"
       material="clear"
       orientation={stacked ? "vertical" : "horizontal"}
-      // Not live: a scroll or drag in the timeline hides it until the page is still (observeSelectionActions).
-      // Frosted as a field is, or the reply reads through it.
+      // Live only while the timeline changes: a scroll or drag hides it until the page is still
+      // (observeSelectionActions). Frosted as a field is, or the reply reads through it.
+      live={timelineChanging}
       blur={GLASS_FIELD_FROST.blur}
       // Stacked, the actions line up at their icons, as a menu's do.
       className={cn("fixed z-50", stacked && "[&>button]:justify-start")}
