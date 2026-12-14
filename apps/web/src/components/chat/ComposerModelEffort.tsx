@@ -275,6 +275,8 @@ const SHORT_LEVEL_LABELS: Readonly<Record<string, string>> = {
   xhigh: "XHigh",
 };
 const LEVEL_BARS = 5;
+// Canvas glass paints `background-color` only; these solid stops stand in for the spectrum gradient.
+const SPECTRUM_BAR_TONES = ["#ff6b6b", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899"] as const;
 // Past this many levels the signal bars no longer fit beside each name.
 const MAX_LEVELS_WITH_BARS = 6;
 const OFF_LEVEL_IDS = new Set(["off", "none"]);
@@ -282,7 +284,7 @@ const OFF_LEVEL_IDS = new Set(["off", "none"]);
 /** Signal bars: as many filled as the level's rank, in its color when it is the selected one. */
 function LevelBars(props: { filled: number; tone: string | null; spectrum: boolean }) {
   return (
-    <span aria-hidden="true" className="flex h-2.5 shrink-0 items-end gap-px">
+    <span aria-hidden="true" data-glass-front="" className="flex h-2.5 shrink-0 items-end gap-px">
       {Array.from({ length: LEVEL_BARS }, (_, bar) => {
         const filled = bar < props.filled;
         return (
@@ -301,6 +303,7 @@ function LevelBars(props: { filled: number; tone: string | null; spectrum: boole
               ...(filled && props.tone ? { backgroundColor: props.tone } : {}),
               ...(filled && props.spectrum
                 ? {
+                    backgroundColor: SPECTRUM_BAR_TONES[bar],
                     backgroundSize: `${LEVEL_BARS * 100}% 100%`,
                     backgroundPosition: `${(bar / (LEVEL_BARS - 1)) * 100}% 0`,
                   }
