@@ -111,19 +111,17 @@ function captureMorphParts(scope: Element | null | undefined): MorphPart[] {
  * Flies the snapshots onto the same logo and name in the new view while those slide in along the
  * same path, so the model reads as one object moving between the card's header and its row.
  * The virtualized list renders its rows a frame or two after the switch, so the snapshots hold
- * their place until the targets show up and then join `growth` (the frame's own animation) midway.
+ * their place until the targets show up and then join the transition midway.
  */
 function morphInto(
   { parts, into }: Morph,
   frame: HTMLElement,
-  growth: Animation,
-  size: { from: number; to: number },
+  timing: KeyframeAnimationOptions,
+  rise: number,
 ): () => void {
   const view = frame.ownerDocument.defaultView ?? window;
-  const timing = growth.effect?.getTiming();
-  // Growing, the frame squeezes the list, whose rows hang from its climbing top edge. Shrinking,
-  // it bottom-aligns the compact card, whose header holds still.
-  const rise = Math.max(0, size.to - size.from);
+  const startedAt = performance.now();
+  const duration = typeof timing.duration === "number" ? timing.duration : 280;
   for (const { rect, clone } of parts) {
     // Fixed to the page, above the popup: the list's scroller would clip a row still on its way.
     Object.assign(clone.style, {
@@ -143,8 +141,10 @@ function morphInto(
   }
   const slides: Animation[] = [];
   let stopped = false;
+  let rafId = 0;
   const stop = () => {
     stopped = true;
+    view.cancelAnimationFrame(rafId);
     for (const slide of slides) slide.cancel();
     for (const { clone } of parts) clone.remove();
   };
@@ -152,18 +152,19 @@ function morphInto(
   let framesLeft = 6;
   const land = () => {
     if (stopped) return;
+    const elapsed = performance.now() - startedAt;
     const targets = parts.map(({ part }) =>
       frame.querySelector<HTMLElement>(`${into} [data-model-morph="${part}"]`),
     );
-    if (targets.includes(null) && growth.playState === "running" && framesLeft-- > 0) {
-      view.requestAnimationFrame(land);
+    if (targets.includes(null) && elapsed < duration && framesLeft-- > 0) {
+      rafId = view.requestAnimationFrame(land);
       return;
     }
-    const frameBox = frame.getBoundingClientRect();
-    const climb = rise > 0 ? frameBox.bottom - size.to - frameBox.top : 0;
+    const rider = frame.querySelector<HTMLElement>("[data-glass-resize-ride]");
+    const shift = rider ? Number.parseFloat(rider.style.transform.split(",")[1] ?? "") || 0 : 0;
     parts.forEach(({ rect, clone }, index) => {
       const target = targets[index];
-      if (!target || growth.playState !== "running") {
+      if (!target || elapsed >= duration) {
         // The model has no row in this tab, so the snapshot fades where it stands.
         clone
           .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 })
@@ -172,7 +173,7 @@ function morphInto(
       }
       const to = target.getBoundingClientRect();
       const dx = to.left - rect.left;
-      const dy = to.top + climb - rect.top;
+      const dy = to.top - shift - rect.top;
       const slide = target.animate(
         [{ transform: `translate(${-dx}px, ${-dy - rise}px)` }, { transform: "translate(0, 0)" }],
         timing,
@@ -186,7 +187,7 @@ function morphInto(
         ],
         timing,
       );
-      slide.currentTime = flight.currentTime = growth.currentTime;
+      slide.currentTime = flight.currentTime = elapsed;
       slides.push(slide);
       flight.finished.then(remove(clone), remove(clone));
     });
@@ -294,33 +295,35 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const popupAlign = props.popupAlign ?? "start";
   const modelRowRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  const frameFrom = useRef<{ width: number; height: number } | null>(null);
+  const popupFrom = useRef<DOMRect | null>(null);
+  const clipAnimationRef = useRef<Animation | null>(null);
   const morphFrom = useRef<Morph | null>(null);
   const stopMorph = useRef<(() => void) | null>(null);
   const resizeFrame = (update: () => void) => {
-    const frame = frameRef.current;
-    frameFrom.current = frame ? { width: frame.offsetWidth, height: frame.offsetHeight } : null;
+    popupFrom.current = popupRef.current?.getBoundingClientRect() ?? null;
     flushSync(update);
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the popup's new size before paint and animates it from the size captured before the view switched.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the popup's new size before paint and hands the previous rect to the GPU glass morph without animating DOM height.
   useLayoutEffect(() => {
     const frame = frameRef.current;
-    const from = frameFrom.current;
+    const popup = popupRef.current;
+    const from = popupFrom.current;
     const morph = morphFrom.current;
-    frameFrom.current = null;
+    popupFrom.current = null;
     morphFrom.current = null;
-    if (!frame || !from) return;
+    if (!frame || !popup || !from) return;
+    clipAnimationRef.current?.cancel();
+    clipAnimationRef.current = null;
     for (const animation of frame.getAnimations()) animation.cancel();
     // A switch back mid-flight drops the old flight, whose targets the new view removes.
     stopMorph.current?.();
     stopMorph.current = null;
     // Base UI sizes the positioner only on open, so it gets the new size here and Floating UI
-    // places the popup once, collisions included, before the frame animates into it.
+    // places the popup once, collisions included, before the glass morphs into it.
     // It repositions a frame later, so an end- or center-aligned positioner also moves its left
     // edge now to keep the popup's right edge or center still over the trigger.
-    const popup = popupRef.current;
-    const positioner = popup?.parentElement;
-    if (popup && positioner) {
+    const positioner = popup.parentElement;
+    if (positioner) {
       const grow = popup.offsetWidth - positioner.offsetWidth;
       const rise = popup.offsetHeight - positioner.offsetHeight;
       positioner.style.setProperty("--positioner-width", `${popup.offsetWidth}px`);
@@ -334,23 +337,51 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         positioner.style.top = `${Number.parseFloat(positioner.style.top) - rise}px`;
       }
     }
-    const to = { width: frame.offsetWidth, height: frame.offsetHeight };
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const options = { duration: 360, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
-    const growth = frame.animate(
-      [
-        { width: `${from.width}px`, height: `${from.height}px` },
-        { width: `${to.width}px`, height: `${to.height}px` },
-      ],
-      options,
-    );
+    const expanding = !compact;
+    const timing = {
+      duration: expanding ? 280 : 240,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+    };
+    const onGlass = glass.resizeFrom(from);
+    const to = popup.getBoundingClientRect();
+    const rise = onGlass ? Math.max(0, from.top - to.top) : 0;
+    if (!onGlass) {
+      // Without WebGL glass, clip-path reveals the new size on the compositor with zero layout reflow.
+      const topInset = Math.max(0, from.top - to.top);
+      const rightInset = Math.max(0, to.right - from.right);
+      const bottomInset = Math.max(0, to.bottom - from.bottom);
+      const leftInset = Math.max(0, from.left - to.left);
+      if (topInset > 0.5 || rightInset > 0.5 || bottomInset > 0.5 || leftInset > 0.5) {
+        const radius = getComputedStyle(popup).borderTopLeftRadius || "24px";
+        clipAnimationRef.current = popup.animate(
+          [
+            {
+              clipPath: `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px round ${radius})`,
+            },
+            { clipPath: `inset(0px 0px 0px 0px round ${radius})` },
+          ],
+          timing,
+        );
+      }
+    }
     frame
       .querySelector("[data-model-picker-top]")
-      ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...options, duration: 240 });
+      ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: expanding ? 220 : 180 });
     if (morph) {
-      stopMorph.current = morphInto(morph, frame, growth, { from: from.height, to: to.height });
+      stopMorph.current = morphInto(morph, frame, timing, rise);
     }
-  }, [compact, popupAlign, frameRef, frameFrom, morphFrom, stopMorph, popupRef]);
+  }, [
+    compact,
+    popupAlign,
+    glass,
+    frameRef,
+    popupFrom,
+    clipAnimationRef,
+    morphFrom,
+    stopMorph,
+    popupRef,
+  ]);
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -647,7 +678,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           </span>
         ) : activeEntry && props.triggerLabel === undefined ? (
           // Narrow compacted composers hide the provider icon before truncating the name.
-          <span data-chat-provider-model-picker-icon data-glass-tint="" className="contents">
+          <span
+            data-chat-provider-model-picker-icon
+            data-glass-tint=""
+            data-glass-char={docked ? "" : undefined}
+            className={docked ? "flex shrink-0 items-center" : "contents"}
+          >
             <ProviderInstanceIcon
               driverKind={activeEntry.driverKind}
               displayName={activeEntry.displayName}
@@ -814,9 +850,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 ) : (
                   <div
                     data-model-picker-top
-                    className="flex min-h-0 flex-1 flex-col max-sm:flex-none"
+                    className="flex min-h-0 flex-1 flex-col overflow-clip max-sm:flex-none"
                   >
-                    {picker}
+                    {/* Rides the rising glass top edge on the GPU compositor so the search bar and top rows stay flush beneath the rim. */}
+                    <div data-glass-resize-ride className="flex min-h-0 flex-1 flex-col">
+                      {picker}
+                    </div>
                   </div>
                 )}
                 <div
