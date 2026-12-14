@@ -15,7 +15,38 @@ Only the web UI changes. The desktop app and server stay the official ones.
 - Reasoning effort is a segmented slider with colored signal bars under the model list. The model picker opens on it, and the composer's effort mark takes the level's color.
 - The sidebar header drops the wordmark, moves the history buttons to the right edge and shows usage limits in a hover card.
 - The chat lane slides with the thread details card.
+- Popups, menus and panels are liquid glass: they grow out of their trigger, lens the page behind them and mirror the color next to them.
 - A graphite dark palette with lifted shadows and a glass composer, built in rather than shipped as a theme. Use the stock **T3 Code** theme with it.
+
+## Liquid glass
+
+![The chat lane, composer and thread details card](docs/images/liquid-glass/overview.webp)
+
+![The same layout over a blurred wallpaper](docs/images/liquid-glass/overview-wallpaper.webp)
+
+### Model picker
+
+![The model picker opening on effort, then switching models](docs/images/liquid-glass/model-picker.gif)
+
+### Command palette
+
+![The command palette opening and filtering actions](docs/images/liquid-glass/command-palette.gif)
+
+### Thread details
+
+![The thread details card sliding the chat lane](docs/images/liquid-glass/thread-details.gif)
+
+### Usage limits
+
+![The usage limits hover card](docs/images/liquid-glass/usage-limits.gif)
+
+### Context menu
+
+![A thread context menu and the snooze submenu](docs/images/liquid-glass/context-menu.gif)
+
+### Project switcher
+
+![The project switcher](docs/images/liquid-glass/project-switcher.gif)
 
 ## Install
 
