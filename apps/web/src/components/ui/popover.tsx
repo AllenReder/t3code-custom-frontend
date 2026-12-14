@@ -4,6 +4,7 @@ import { use } from "react";
 import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { GlassPopupContext, GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
 import { cn } from "~/lib/utils";
+import { panelSlideMotionStyle } from "~/panelSlideMotion";
 
 import { renderClosingPositioner } from "./closing-positioner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
@@ -44,6 +45,7 @@ const popoverViewportPaddingClassName = {
 function PopoverPopup({
   children,
   className,
+  style,
   padding = "default",
   variant = "default",
   width = "auto",
@@ -74,7 +76,7 @@ function PopoverPopup({
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
   const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
-  // `panel-slide` is the panel treatment plus a slide from the right; the slide lives on the
+  // `panel-slide` is the panel treatment plus a top-right reveal; the slide lives on the
   // popup itself because base-ui only waits for the popup's own animations before unmounting it.
   const isPanel = variant === "panel" || variant === "panel-slide";
   // Inside a liquid glass popup the trigger's glass becomes this popup's surface, in place of
@@ -140,11 +142,12 @@ function PopoverPopup({
               width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
               isPanel && "w-full overflow-visible rounded-none",
               variant === "panel-slide" &&
-                // `translate-x-*` sets the `translate` property, so `transform` would not transition it.
-                "transition-[width,height,opacity,translate] duration-200 ease-out data-ending-style:translate-x-12 data-starting-style:translate-x-12 motion-reduce:transition-none",
+                // `translate-*` and `scale-*` set individual transform properties, so `transform` would not transition them.
+                "origin-top-right transition-[width,height,opacity,translate,scale] duration-(--panel-slide-open-duration) ease-(--panel-slide-open-ease) data-ending-style:duration-(--panel-slide-close-duration) data-ending-style:ease-(--panel-slide-close-ease) data-ending-style:translate-x-2.5 data-ending-style:-translate-y-2 data-ending-style:scale-97 data-starting-style:translate-x-2.5 data-starting-style:-translate-y-2 data-starting-style:scale-97 motion-reduce:transition-none",
             ],
             className,
           )}
+          style={variant === "panel-slide" ? { ...panelSlideMotionStyle, ...style } : style}
           data-slot="popover-popup"
           {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
           // A liquid glass card in place of the fill, border and shadow; `live`, as every popup.

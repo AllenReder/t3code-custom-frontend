@@ -21,9 +21,7 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
-
-/** Matches `duration-200` on the sliding card; a transition that never starts leaves no transitionend. */
-const SLIDE_EXIT_MS = 200;
+import { PANEL_SLIDE_CLOSE_MS, panelSlideMotionStyle } from "../../panelSlideMotion";
 
 export function ThreadDetailsCard({
   threadRef,
@@ -45,7 +43,10 @@ export function ThreadDetailsCard({
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
-  const ownerDocument = useOwnerWindow().document;
+  const ownerWindow = useOwnerWindow();
+  const ownerDocument = ownerWindow.document;
+  const { environmentId, threadId } = threadRef;
+  const threadKey = `${environmentId}:${threadId}`;
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();
   const preferredPlacement = canvas?.preferredDetailsCard ?? null;
@@ -58,7 +59,7 @@ export function ThreadDetailsCard({
   const popoverOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "popover"),
   );
-  const measurementKey = `${threadRef.environmentId}:${threadRef.threadId}:${preferredPlacement?.width ?? "popup"}:${contentKey}`;
+  const measurementKey = `${threadKey}:${preferredPlacement?.width ?? "popup"}:${contentKey}`;
   const [measurements, setMeasurements] = useState({
     key: measurementKey,
     heights: { full: 0, compact: 0 },
@@ -69,6 +70,39 @@ export function ThreadDetailsCard({
   const density = resolveThreadDetailsCardDensity(height, contentHeights);
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
+  const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
+  // The inline card is plain conditional rendering, so it stays mounted until its exit
+  // transition ends; the popover popup is kept mounted by base-ui for the same reason.
+  const [inlineState, setInlineState] = useState<{
+    threadKey: string;
+    wasOpen: boolean;
+    mountedThreadKey: string | null;
+    entry: "animate" | "instant";
+  }>({
+    threadKey,
+    wasOpen: inlineOpen,
+    mountedThreadKey: inlineOpen ? threadKey : null,
+    entry: "animate",
+  });
+  const [inlineElement, setInlineElement] = useState<HTMLElement | null>(null);
+  const transferToInline = mode === "inline" && popoverOpen;
+  if (inlineState.threadKey !== threadKey) {
+    setInlineState({
+      threadKey,
+      wasOpen: inlineOpen,
+      mountedThreadKey: inlineOpen ? threadKey : null,
+      entry: inlineOpen || transferToInline ? "instant" : "animate",
+    });
+  } else if (inlineState.wasOpen !== inlineOpen) {
+    setInlineState({
+      ...inlineState,
+      wasOpen: inlineOpen,
+      mountedThreadKey: inlineOpen ? threadKey : inlineState.mountedThreadKey,
+      entry: inlineOpen ? inlineState.entry : "animate",
+    });
+  } else if (transferToInline && inlineState.entry !== "instant") {
+    setInlineState({ ...inlineState, entry: "instant" });
+  }
   // The mode derives from canvas measurements, the preview frame and the
   // inline flag, which live in three stores, so no single write site sees the
   // card leave popover mode. A flag left set would reopen the popover unasked
@@ -81,24 +115,19 @@ export function ThreadDetailsCard({
     panels.setThreadPanelOpen(threadRef, "popover", false);
     panels.setThreadPanelOpen(threadRef, "inline", true);
   }, [mode, popoverOpen, threadRef]);
-  const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
-  // The inline card is plain conditional rendering, so it stays mounted until its exit
-  // transition ends; the popover popup is kept mounted by base-ui for the same reason.
-  const [inlineMounted, setInlineMounted] = useState(inlineOpen);
-  const [inlineWasOpen, setInlineWasOpen] = useState(inlineOpen);
-  const [inlineElement, setInlineElement] = useState<HTMLElement | null>(null);
-  if (inlineWasOpen !== inlineOpen) {
-    setInlineWasOpen(inlineOpen);
-    if (inlineOpen) setInlineMounted(true);
-  }
   // Keeps the mounted inline card's exit transition and its fallback timer in step with the
   // closed state, so the card leaves the tree once the slide has finished.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the DOM listener and fallback timer that unmount the card after its exit slide
   useLayoutEffect(() => {
-    if (inlineOpen || !inlineElement) return;
-    const unmount = () => setInlineMounted(false);
+    if (inlineOpen || !inlineElement || inlineState.mountedThreadKey !== threadKey) return;
+    const unmount = () =>
+      setInlineState((current) =>
+        current.threadKey === threadKey && current.mountedThreadKey === threadKey
+          ? { ...current, mountedThreadKey: null }
+          : current,
+      );
     // Reduced motion removes the transition, so no transitionend arrives.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (ownerWindow.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       unmount();
       return;
     }
@@ -107,13 +136,12 @@ export function ThreadDetailsCard({
       if (event.target === inlineElement && event.propertyName === "translate") unmount();
     };
     inlineElement.addEventListener("transitionend", onTransitionEnd);
-    const timer = window.setTimeout(unmount, SLIDE_EXIT_MS + 60);
+    const timer = ownerWindow.setTimeout(unmount, PANEL_SLIDE_CLOSE_MS + 60);
     return () => {
       inlineElement.removeEventListener("transitionend", onTransitionEnd);
-      window.clearTimeout(timer);
+      ownerWindow.clearTimeout(timer);
     };
-  }, [inlineOpen, inlineElement]);
-  const { environmentId, threadId } = threadRef;
+  }, [inlineOpen, inlineElement, inlineState.mountedThreadKey, ownerWindow, threadKey]);
   // Re-measures when the density or measurement key changes, so each density's
   // height is measured once it renders.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the card's DOM height via ResizeObserver and reports it to the canvas
@@ -212,19 +240,24 @@ export function ThreadDetailsCard({
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
-      {placement && inlineMounted && !deferInline ? (
+      {placement && inlineState.mountedThreadKey === threadKey && !deferInline ? (
         <aside
           ref={setInlineElement}
           {...detailsArea}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // `starting:` covers the mount frame, the closed classes cover the exit while it stays mounted.
           className={cn(
-            "absolute z-20 transition-[translate,opacity] duration-200 ease-out starting:translate-x-12 starting:opacity-0 motion-reduce:transition-none",
+            "absolute z-20 transition-[translate,opacity] duration-(--panel-slide-open-duration) ease-(--panel-slide-open-ease) motion-reduce:transition-none",
+            inlineOpen &&
+              inlineState.entry === "animate" &&
+              "starting:translate-x-10 starting:opacity-0",
             // Skip the return transition to avoid overlapping the rising preview.
             topInset > 0 && "transition-[translate,opacity,top]",
-            !inlineOpen && "pointer-events-none translate-x-12 opacity-0",
+            !inlineOpen &&
+              "pointer-events-none translate-x-10 opacity-0 duration-(--panel-slide-close-duration) ease-(--panel-slide-close-ease)",
           )}
           style={{
+            ...panelSlideMotionStyle,
             right: placement.right,
             top: placement.y,
             width: placement.width,
