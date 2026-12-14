@@ -20,31 +20,29 @@ Only the web UI changes. The desktop app and server stay the official ones.
 
 ## Liquid glass
 
-The whole UI is built on a liquid glass kit: controls mirror the color beside them, popups morph out of the button that opened them, and panels move the conversation lane instead of repainting it.
-
 ![The chat lane, composer and thread details card](docs/images/liquid-glass/overview.webp)
 
 ### Model picker
-
-The picker opens on reasoning effort — a segmented slider with colored signal bars — then grows into the model list.
 
 ![The model picker opening on effort, then switching models](docs/images/liquid-glass/model-picker.gif)
 
 ### Command palette
 
-`⌘K` (or `Ctrl+K`) opens the palette, and typing grows a clear droplet in its search field.
-
 ![The command palette opening and filtering actions](docs/images/liquid-glass/command-palette.gif)
 
 ### Thread details
 
-The conversation lane slides as the thread details card opens and closes.
-
 ![The thread details card sliding the chat lane](docs/images/liquid-glass/thread-details.gif)
+
+### Usage limits
 
 ![The usage limits hover card](docs/images/liquid-glass/usage-limits.gif)
 
+### Context menu
+
 ![A thread context menu and the snooze submenu](docs/images/liquid-glass/context-menu.gif)
+
+### Project switcher
 
 ![The project switcher](docs/images/liquid-glass/project-switcher.gif)
 
