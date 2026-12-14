@@ -673,32 +673,34 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   // On a glass popup the rail, search and list share the card's one surface.
   const onGlass = use(GlassPopupContext) !== null;
   // Fit the tallest tab so switching tabs never resizes the popup and moves the rail under the cursor.
-  const tallestTabUnits = (() => {
-    const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
-    const addRow = (tab: ProviderInstanceId | "favorites") => {
-      const previous = unitsByTab.get(tab);
-      unitsByTab.set(
-        tab,
-        previous === undefined ? ROW_UNITS : previous + ROW_SEPARATOR_UNITS + ROW_UNITS,
-      );
-    };
-    const tabsWithLegacyRow = new Set<ProviderInstanceId>();
-    for (const model of flatModels) {
-      if (!matchesLockedProvider(model)) continue;
-      const isFavorite = favoritesSet.has(providerModelKey(model.instanceId, model.slug));
-      if (isFavorite) addRow("favorites");
-      if (model.isLegacy && !isFavorite) {
-        tabsWithLegacyRow.add(model.instanceId);
-      } else {
-        addRow(model.instanceId);
-      }
-    }
-    for (const instanceId of tabsWithLegacyRow) addRow(instanceId);
-    for (const [instanceId, subProviders] of subProvidersByInstance) {
-      for (const _subProvider of subProviders) addRow(instanceId);
-    }
-    return Math.max(0, ...unitsByTab.values());
-  })();
+  const tallestTabUnits = props.docked
+    ? 0
+    : (() => {
+        const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
+        const addRow = (tab: ProviderInstanceId | "favorites") => {
+          const previous = unitsByTab.get(tab);
+          unitsByTab.set(
+            tab,
+            previous === undefined ? ROW_UNITS : previous + ROW_SEPARATOR_UNITS + ROW_UNITS,
+          );
+        };
+        const tabsWithLegacyRow = new Set<ProviderInstanceId>();
+        for (const model of flatModels) {
+          if (!matchesLockedProvider(model)) continue;
+          const isFavorite = favoritesSet.has(providerModelKey(model.instanceId, model.slug));
+          if (isFavorite) addRow("favorites");
+          if (model.isLegacy && !isFavorite) {
+            tabsWithLegacyRow.add(model.instanceId);
+          } else {
+            addRow(model.instanceId);
+          }
+        }
+        for (const instanceId of tabsWithLegacyRow) addRow(instanceId);
+        for (const [instanceId, subProviders] of subProvidersByInstance) {
+          for (const _subProvider of subProviders) addRow(instanceId);
+        }
+        return Math.max(0, ...unitsByTab.values());
+      })();
   const lockedDisabledInstanceIds = (() => {
     if (!isLocked) {
       return undefined;

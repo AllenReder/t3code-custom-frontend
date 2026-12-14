@@ -205,22 +205,23 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 [data-glass-hold]{position:absolute;width:0;height:0;opacity:1;pointer-events:none}
 [data-glass-card-shadow]{position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:var(--lift-shadow,0 20px 48px oklch(0 0 0 / .105),0 3px 10px oklch(0 0 0 / .045))}
 [data-glass-popup][data-glass-off]>[data-glass-card-shadow]{opacity:1!important}
-[data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg){animation:glass-char var(--glass-letter-time,${LETTER.duration}s) var(--glass-letter-ease,ease-out) both;animation-delay:calc(var(--glass-at,0s) + var(--glass-c,0) * ${LETTER.gap}s)}
-[data-glass-anchor][data-glass-morphing] :is([data-glass-char],svg){opacity:0}
+[data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg:not([data-glass-char] *)){animation:glass-char var(--glass-letter-time,${LETTER.duration}s) var(--glass-letter-ease,ease-out) both;animation-delay:calc(var(--glass-at,0s) + var(--glass-c,0) * ${LETTER.gap}s)}
+[data-glass-anchor][data-glass-morphing] :is([data-glass-char],svg:not([data-glass-char] *)){opacity:0}
 @keyframes glass-char{from{opacity:0;filter:blur(${LETTER.blur}px) brightness(0)}to{opacity:1;filter:blur(0) brightness(1)}}
 @keyframes glass-char-fade{from{opacity:0}}
 @keyframes glass-hold{to{opacity:0}}
 [data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:glass-hold 60s linear forwards}
 [data-glass-popup]:not([data-glass-off])[data-ending-style]{animation:glass-hold 60s linear forwards}
 @media (prefers-reduced-motion:reduce){
-[data-glass-anchor]:not([data-glass-label=in]) :is([data-glass-char],svg){opacity:1!important;animation:none!important}
-[data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg){animation:glass-char-fade .15s ease-out both!important}
+[data-glass-anchor]:not([data-glass-label=in]) :is([data-glass-char],svg:not([data-glass-char] *)){opacity:1!important;animation:none!important}
+[data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg:not([data-glass-char] *)){animation:glass-char-fade .15s ease-out both!important}
 [data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:none}
 [data-glass-popup]:not([data-glass-off])[data-ending-style]{animation:none}
 }
 `
 
 type Box = { L: number; T: number; W: number; H: number }
+type Edges = { left: number; top: number; right: number; bottom: number } // (t3code)
 type Page = {
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D | null
@@ -231,6 +232,7 @@ type Page = {
   // Where the glass and the page were when the picture was taken, and what the walk found:
   // elements pinned to the viewport, and whether everything else scrolls as one piece.
   size: string
+  box: string // (t3code) CSS box size that `size` was painted for
   left: number
   top: number
   sx: number
@@ -242,7 +244,7 @@ type Page = {
   timer: number
 }
 
-const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: null, key: '', at: 0, stale: true, fill: '', size: '', left: 0, top: 0, sx: 0, sy: 0, pinned: [], rigid: false, scrolled: false, timer: 0 })
+const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: null, key: '', at: 0, stale: true, fill: '', size: '', box: '', left: 0, top: 0, sx: 0, sy: 0, pinned: [], rigid: false, scrolled: false, timer: 0 })
 
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
 function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom, live = false, clear = false) {
@@ -260,8 +262,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let host: HTMLElement | null = null
   let content: HTMLElement | null = null
   let holdEl: HTMLElement | null = null
+  let panelCanvas: HTMLCanvasElement | null = null // (t3code)
+  let panelShadow: HTMLElement | null = null // (t3code)
   let triggerView: GlassView | null = null
+  let triggerPage: Page | null = null // (t3code)
   let panelView: GlassView | null = null
+  // (t3code) GPU-driven resize between two layout sizes while open (avoids animating DOM width/height).
+  let resize: { from: Edges; cover: Edges; spring: Spring; omega: number; zeta: number } | null = null
 
   const open: Spring = { x: 0, v: 0 }
   const bridge: Spring = { x: 0, v: 0 }
@@ -306,12 +313,22 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let glowList = false
   /** A morphing control's label, once its surface is back in: '' as it is, 'in' coming back letter by letter. */
   let label: '' | 'in' = ''
+  /** (t3code) True once the left-to-right blur reveal has already started mid-close. */
+  let closingReveal = false
   const setLabel = (next: typeof label) => {
     if (label === next) return
     label = next
     if (!host) return
-    if (next) host.dataset.glassLabel = next
-    else delete host.dataset.glassLabel
+    if (next) {
+      // (t3code) Number every visible icon, letter and trailing glyph in DOM order so the whole
+      // control sweeps smoothly from left to right.
+      let i = 0
+      for (const el of host.querySelectorAll<HTMLElement | SVGElement>(':is([data-glass-char],svg:not([data-glass-char] *))')) {
+        if (el.closest('.sr-only, [data-effort-nudge]')) continue
+        el.style.setProperty('--glass-c', String(i++))
+      }
+      host.dataset.glassLabel = next
+    } else delete host.dataset.glassLabel
   }
   /** How small the control is, 0–1 (as the bridge reads it): which set of light values it takes. */
   let glowSmall = 0
@@ -528,8 +545,20 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       if (triggerView) triggerView.grow = 1
       settle = 0
       wasShut = shut
+      closingReveal = false // (t3code)
       setLabel('')
       return false
+    }
+    // (t3code) Start the left-to-right blur reveal during a morph close once the popup's own
+    // content has faded out, instead of waiting for the glass's long settle tail to hit 0.004.
+    if (morphs && !isOpen() && !shut && !closingReveal && open.x < 0.55 && out < 0.08) {
+      closingReveal = true
+      if (triggerPage) triggerPage.stale = true
+      setLabel('in')
+      if (retint) {
+        clearTimeout(retintTimer)
+        retintTimer = window.setTimeout(() => retint?.(), (LETTER.duration + 0.25) * 1000)
+      }
     }
     // The popup has just gone back in: the control takes it like a hover, and lets go again.
     // (Not after a soft close, which lands slowing down and ends still.)
@@ -540,15 +569,21 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // (Not after a soft close, which ends without a light.)
       if (morphs && MORPH.closeSoft <= 0.5 && glow.x < SETTLE_GLOW) light(undefined, undefined, SETTLE_GLOW - Math.max(glow.x, 0), false, false)
       // A label that comes back letter by letter (GlassPopupText) does so at that moment, at once.
-      if (morphs) setLabel('in')
-      // (t3code) The control's picture was taken with its label hidden under the surface: once the
-      // label is back in full, a control with tinting parts takes it again.
-      if (morphs && retint) {
-        clearTimeout(retintTimer)
-        retintTimer = window.setTimeout(() => retint?.(), (LETTER.duration + 0.15) * 1000)
+      if (morphs && !closingReveal) {
+        setLabel('in')
+        // (t3code) The control's picture was taken with its label hidden under the surface: once the
+        // label is back in full, a control with tinting parts takes it again.
+        if (retint) {
+          clearTimeout(retintTimer)
+          retintTimer = window.setTimeout(() => retint?.(), (LETTER.duration + 0.15) * 1000)
+        }
       }
+      closingReveal = false // (t3code)
     }
-    if (!shut) setLabel('')
+    if (isOpen()) {
+      closingReveal = false // (t3code)
+      setLabel('')
+    }
     wasShut = shut
     const greeting = settle > 0
     settle = Math.max(0, settle - dt)
@@ -665,33 +700,62 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // control under it keeps Button's glass until it gives way (`card`, below).
     let morph: { cx: number; cy: number; hx: number; hy: number; r: number; n: number; zoomX: number; zoomY: number; list: Box | null } | undefined
     if (c && morphs && content) {
-      // The side that has further to go leads, on `open`; the other follows on `cross`.
-      const tall = Math.abs(c.height - a.height) >= Math.abs(c.width - a.width)
-      const lead = open.x
-      const follow = cross.x
-      // Thinner across while the first side is ahead, wider once the other has passed it.
-      const lean = clamp(1 - MORPH.pinch * (lead - follow), 0.5, 1.3)
-      // It starts round, in the control's middle (MORPH.seed: 0 = a circle as tall as the control, 1 = the control's own box).
-      const hx = Math.max(lerp(lerp(Math.min(body.hx, body.hy), body.hx, clamp(MORPH.seed)), c.width / 2, tall ? follow : lead) * (tall ? lean : 1), 1)
-      const hy = Math.max(lerp(body.hy, c.height / 2, tall ? lead : follow) * (tall ? 1 : lean), 1)
-      const cx = lerp(body.cx, c.left + c.width / 2, tall ? follow : lead)
-      // It comes out of the control where the throw has taken it, and opens towards its own middle.
-      // As it grows it is carried MORPH.drop px above its place (below it, coming from below), and comes into it on a soft spring of its own.
-      const cy = lerp(body.cy, c.top + c.height / 2, tall ? lead : follow) - way * MORPH.drop * (clamp(lead) - Math.min(drop.x, clamp(lead)))
-      // Round all the way while it grows; the surface's own corners as it settles.
-      const cornered = smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))
-      const r = Math.min(lerp(Math.min(hx, hy), panelRadius, cornered), hx, hy)
-      // (t3code) The corner curve goes the same way, from a circle's to the CSS's continuous one,
-      // whatever the surface's size: a short one settles with the corners its CSS draws.
-      const n = lerp(2, 4, cornered)
+      let cx: number
+      let cy: number
+      let hx: number
+      let hy: number
+      let r: number
+      let n: number
+      let zoomX: number
+      let zoomY: number
+      if (resize) {
+        // (t3code) Interpolate the glass card directly in viewport space while the DOM stays at its final size.
+        const p = resize.spring.x
+        const rL = lerp(resize.from.left, c.left, p)
+        const rT = lerp(resize.from.top, c.top, p)
+        const rR = lerp(resize.from.right, c.right, p)
+        const rB = lerp(resize.from.bottom, c.bottom, p)
+        hx = Math.max((rR - rL) / 2, 1)
+        hy = Math.max((rB - rT) / 2, 1)
+        cx = (rL + rR) / 2
+        cy = (rT + rB) / 2
+        r = Math.min(panelRadius, hx, hy)
+        n = 4
+        zoomX = 1
+        zoomY = 1
+      } else {
+        // The side that has further to go leads, on `open`; the other follows on `cross`.
+        const tall = Math.abs(c.height - a.height) >= Math.abs(c.width - a.width)
+        const lead = open.x
+        const follow = cross.x
+        // Thinner across while the first side is ahead, wider once the other has passed it.
+        const lean = clamp(1 - MORPH.pinch * (lead - follow), 0.5, 1.3)
+        // It starts round, in the control's middle (MORPH.seed: 0 = a circle as tall as the control, 1 = the control's own box).
+        hx = Math.max(lerp(lerp(Math.min(body.hx, body.hy), body.hx, clamp(MORPH.seed)), c.width / 2, tall ? follow : lead) * (tall ? lean : 1), 1)
+        hy = Math.max(lerp(body.hy, c.height / 2, tall ? lead : follow) * (tall ? 1 : lean), 1)
+        cx = lerp(body.cx, c.left + c.width / 2, tall ? follow : lead)
+        // It comes out of the control where the throw has taken it, and opens towards its own middle.
+        // As it grows it is carried MORPH.drop px above its place (below it, coming from below), and comes into it on a soft spring of its own.
+        cy = lerp(body.cy, c.top + c.height / 2, tall ? lead : follow) - way * MORPH.drop * (clamp(lead) - Math.min(drop.x, clamp(lead)))
+        // Round all the way while it grows; the surface's own corners as it settles.
+        const cornered = smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))
+        r = Math.min(lerp(Math.min(hx, hy), panelRadius, cornered), hx, hy)
+        // (t3code) The corner curve goes the same way, from a circle's to the CSS's continuous one,
+        // whatever the surface's size: a short one settles with the corners its CSS draws.
+        n = lerp(2, 4, cornered)
+        const fx = hx / (c.width / 2)
+        const fy = hy / (c.height / 2)
+        const even = Math.sqrt(fx * fy)
+        // The content is as large as the glass is far along (MORPH.zoom of that: 0 keeps it full size),
+        // side by side: it takes the swing of each, as far as its text can stretch without showing it.
+        zoomX = lerp(1, clamp(even * clamp(fx / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom))
+        zoomY = lerp(1, clamp(even * clamp(fy / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom))
+      }
       const list = listOf()
       // How far the surface sticks out of the control, as the stretch counts it: its shadow comes with it.
       out = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy))
       // Two shapes laid over each other, with a clean edge where they meet; gooey only if asked for.
       blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r, k: MORPH.gooey > 0.5 ? Math.max(MORPH.softness, 0.05) : 0.05, material: surfaceGlass() }
-      const fx = hx / (c.width / 2)
-      const fy = hy / (c.height / 2)
-      const even = Math.sqrt(fx * fy)
       morph = {
         cx,
         cy,
@@ -699,10 +763,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         hy,
         r,
         n,
-        // The content is as large as the glass is far along (MORPH.zoom of that: 0 keeps it full size),
-        // side by side: it takes the swing of each, as far as its text can stretch without showing it.
-        zoomX: lerp(1, clamp(even * clamp(fx / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
-        zoomY: lerp(1, clamp(even * clamp(fy / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
+        zoomX,
+        zoomY,
         list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight },
       }
     }
@@ -779,8 +841,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         : undefined
     // Borders, read here with the rest: after this, a frame only writes.
     const edge = { hostLeft: host.clientLeft, hostTop: host.clientTop, left: content?.clientLeft ?? 0, top: content?.clientTop ?? 0 }
+    // (t3code) While the trigger's label blurs back in during a morph close, split the glass across
+    // both canvases so the trigger's canvas draws beneath its label and the popup's draws outside it.
+    const split = !!morph && panelDrawn && !isOpen() && label === 'in' && t >= 0.004
     // Once the surface's canvas has drawn, it carries the whole body: the control's own canvas rests.
-    const onPanel = !!morph && panelDrawn && (t >= 0.004 || isOpen())
+    const onPanel = !!morph && panelDrawn && (t >= 0.004 || isOpen()) && !split
     // Where the two canvases meet: the control's box, on whole device pixels. One draws inside
     // it and the other outside, with nothing drawn twice: a shadow drawn twice shows as a square.
     const dpr = window.devicePixelRatio || 1
@@ -790,7 +855,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // label is still there to lie on the glass. Once the label has gone and the glass is the card's,
     // the surface's canvas draws it whole and the control's rests.
     const whole = !!grown && card >= 0.999 && t >= MENU.labelTo
-    return { a, c, sc, stretch, seam, body, blob, t, card, out, sway, ride, lit, edge, morph, grow: grown, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined }
+    return { a, c, sc, stretch, seam, body, blob, t, card, out, sway, ride, lit, edge, morph, grow: grown, split, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined }
   }
   // One measurement per frame. Both canvases draw the same shape, and each writes styles as
   // it draws: a second measurement after those writes would lay the page out again.
@@ -850,7 +915,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     if (!morphs) return set(list, '--glass-ride-y', `${s.ride.toFixed(2)}px`, '0.00px')
     // The control's label leaves as its glass does: softer, then gone.
-    const gone = smooth(0, MORPH.labelOut, s.t)
+    // (t3code) Once the closing blur-in begins, lift the morph hide so each glyph's animation shows.
+    const gone = label === 'in' && !isOpen() ? 0 : smooth(0, MORPH.labelOut, s.t)
     if (host && gone > 0 !== 'glassMorphing' in host.dataset) {
       if (gone > 0) host.dataset.glassMorphing = ''
       else delete host.dataset.glassMorphing
@@ -871,8 +937,31 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     set(host, '--glass-lit', litAt(0, 0), '')
     // (A light kept to the control never reaches the surface's content.)
     set(list, '--glass-list-lit', m && s.lit?.blob ? litAt(m.cx - s.body.cx, m.cy - s.body.cy) : '', '')
+    if (resize && m && l && s.c) {
+      // (t3code) Clip the laid-out content to the animating glass card's concentric inner edge on every frame.
+      const padTop = l.T - s.c.top
+      const padRight = s.c.right - (l.L + l.W)
+      const padBottom = s.c.bottom - (l.T + l.H)
+      const padLeft = l.L - s.c.left
+      const top = Math.max(0, m.cy - m.hy + padTop - l.T)
+      const right = Math.max(0, l.L + l.W - (m.cx + m.hx - padRight))
+      const bottom = Math.max(0, l.T + l.H - (m.cy + m.hy - padBottom))
+      const left = Math.max(0, m.cx - m.hx + padLeft - l.L)
+      const cut = top > 0.5 || right > 0.5 || bottom > 0.5 || left > 0.5
+      const cr = Math.min(listRadius || (SQUIRCLE ? circularRadius(m.r, m.n) : m.r), m.hx, m.hy)
+      set(list, '--glass-ride-x', '', '')
+      set(list, '--glass-ride-y', '', '')
+      set(list, '--glass-zoom', '', '')
+      set(list, '--glass-soft', '', '')
+      set(list, '--glass-clip', cut ? `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${cr.toFixed(1)}px)` : '', '')
+      const rider = content?.querySelector<HTMLElement>('[data-glass-resize-ride]') ?? null // (t3code)
+      if (rider) write(rider, 'transform', top > 0.5 ? `translate3d(0, ${top.toFixed(1)}px, 0)` : '')
+      return
+    }
     if (!m || !l || !s.c || (Math.abs(open.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995)) {
       for (const name of RIDE) set(list, name, '', '')
+      const rider = content?.querySelector<HTMLElement>('[data-glass-resize-ride]') ?? null // (t3code)
+      if (rider) write(rider, 'transform', '')
       return
     }
     // While the glass is still round, the list's corners would stick out of it and be cut: the
@@ -941,10 +1030,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           const fill = rgbCss(surface)
           const recoloured = fill !== page.fill
           page.fill = fill
-          back.fillStyle = fill
-          back.fillRect(0, 0, box.W, box.H)
           const target = back.canvas
-          const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`
+          const sizeKey = `${target.width}:${target.height}`
+          const boxKey = `${box.W}:${box.H}`
+          const key = `${sizeKey}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`
           const now = performance.now()
           if (!page.ctx) page.ctx = page.canvas.getContext('2d')
           const region = { left: box.L, top: box.T, right: box.L + box.W, bottom: box.T + box.H }
@@ -953,7 +1042,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // the viewport (a sticky header) and touches the glass, now or when it was painted.
           const rides =
             page.rigid &&
-            page.size === `${target.width}:${target.height}` &&
+            page.size === sizeKey &&
             Math.abs(box.L - page.left + scrollX - page.sx) < 0.05 &&
             Math.abs(box.T - page.top + scrollY - page.sy) < 0.05 &&
             !page.pinned.some((el) => {
@@ -984,11 +1073,16 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
               },
             )
           }
+          // (t3code) Nothing changed and the picture already matches the engine's texture: skip copying `page.canvas` into `back`.
+          if (!again && !recoloured && page.at > 0 && page.size === sizeKey && page.box === boxKey) return false
+          back.fillStyle = fill
+          back.fillRect(0, 0, box.W, box.H)
           if (page.ctx && again) {
             page.stale = false
             page.key = key
             page.at = now
-            page.size = `${target.width}:${target.height}`
+            page.size = sizeKey
+            page.box = boxKey
             page.left = box.L
             page.top = box.T
             page.sx = scrollX
@@ -1152,12 +1246,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     host = el
     el.dataset.glassAnchor = ''
     if (tempo) el.dataset.glassTempo = tempo
-    const page = newPage()
+    const page = (triggerPage = newPage()) // (t3code)
     const pages = [page]
     const advance = (dt: number, still: boolean): boolean => {
       const goal = isOpen() ? 1 : 0
       const live = !!panelRect()
       if (still) {
+        resize = null // (t3code)
         open.x = cross.x = calm.x = drop.x = goal
         open.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0
         for (const sp of shapeSprings) (sp.x = goal), (sp.v = 0)
@@ -1288,7 +1383,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             recoil.v += MORPH.kick / heavy
           }
         }
-        if (!goal) pushed = false
+        if (!goal) {
+          pushed = false
+          resize = null // (t3code)
+        }
         // The surface waits for the throw (MORPH.openDelay), then opens out of the control.
         const held = goal === 1 && waited < MORPH.openDelay
         if (goal) waited += dt
@@ -1302,6 +1400,17 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         if (m4 && Math.abs(recoil.x) < 0.006 && Math.abs(recoil.v) < 0.02) {
           recoil.x = recoil.v = 0
           m4 = false
+        }
+        // (t3code) Step the GPU resize spring when open.
+        let m6 = false
+        if (goal && resize) {
+          const mr = stepSpring(resize.spring, 1, { omega: resize.omega, zeta: resize.zeta }, dt)
+          if (!mr || (Math.abs(resize.spring.x - 1) < 0.0015 && Math.abs(resize.spring.v) < 0.01)) {
+            resize = null
+            if (panelView) panelView.repaint = true
+          } else {
+            m6 = true
+          }
         }
         stepItems(goal, dt, false)
         if (!goal && Math.max(open.x, cross.x, calm.x) < 0.004) {
@@ -1324,7 +1433,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           return (moving = rebounding)
         }
         landed = false
-        moving = m1 || m2 || m3 || m4 || m5
+        moving = m1 || m2 || m3 || m4 || m5 || m6
         if (goal && moving && rec.length < 1500) {
           recT += dt
           rec.push({ t: recT, open: open.x, bridge: 0, rc: recoil.x, reveal, snapped: false, cross: cross.x, calm: calm.x, drop: drop.x })
@@ -1418,10 +1527,33 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         write(
           canvas,
           'clip-path',
-          s.c && panelDrawn && !s.parted
+          s.c && panelDrawn && (s.split || !s.parted)
             ? `inset(${s.seam.top - box.T - o}px ${box.L + box.W - s.seam.right - o}px ${box.T + box.H - s.seam.bottom - o}px ${s.seam.left - box.L - o}px)`
             : '',
         )
+        if (s.split && s.blob) {
+          // (t3code) Match `panelView`'s exact glass field inside the trigger box so no seam shows while the label blurs in above it.
+          const alone = s.parted
+            ? {
+                cx: s.body.cx + s.blob.x - box.L,
+                cy: s.body.cy + s.blob.y - box.T,
+                hx: s.blob.hx,
+                hy: s.blob.hy,
+                radius: s.blob.r,
+                exponent: s.morph?.n,
+                blob: undefined,
+                glow: s.lit && s.lit.blob ? { ...s.lit, x: s.lit.x - s.blob.x, y: s.lit.y - s.blob.y, halo: { around: 'body' as const, amount: s.out * s.lit.spill } } : undefined,
+                screenX: s.body.cx + s.blob.x,
+                screenY: s.body.cy + s.blob.y,
+              }
+            : {}
+          return {
+            ...lensFor(box, s, page, dirty, s.parted ? 1 : s.card, false),
+            ...alone,
+            left: box.L - a.left - s.edge.hostLeft,
+            top: box.T - a.top - s.edge.hostTop,
+          }
+        }
         return {
           ...lensFor(box, s, page, dirty, s.grow ? s.card : 0, true),
           // What the control's rim mirrors while it is clear glass: the page around it. (Painted in its own fill it mirrors nothing, and neither does the surface: it is unlit.)
@@ -1601,6 +1733,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       delete el.dataset.glassReady
       delete el.dataset.glassTone
       triggerView = null
+      triggerPage = null // (t3code)
       host = null
     }
   }
@@ -1618,6 +1751,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     engine = e
     content = el
     holdEl = hold
+    panelCanvas = canvas // (t3code)
+    panelShadow = cardShadow // (t3code)
     const page = (panelPage = newPage())
     const view: GlassView = {
       canvas,
@@ -1636,29 +1771,49 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           panelDrawn = false
           return null
         }
+        if (resize) carry(s) // (t3code) keep content clip-path frame-locked even if triggerView is offscreen
         const { a, c } = s
-        const L = Math.floor(Math.min(a.left, c.left) - PAD)
+        const cover = resize?.cover // (t3code) union box keeps canvas & page texture constant throughout resize
+        const L = Math.floor(Math.min(a.left, c.left, cover?.left ?? Infinity) - PAD)
         // A morphing surface is carried MORPH.drop px off its place on the way out: its canvas leaves room for that.
         const carried = morphs ? way * MORPH.drop : 0
-        const T = Math.floor(Math.min(a.top, c.top) - PAD - Math.max(carried, 0))
-        const box = { L, T, W: Math.ceil(Math.max(a.right, c.right) + PAD - L), H: Math.ceil(Math.max(a.bottom, c.bottom) + PAD_BOTTOM + Math.max(-carried, 0) - T) }
+        const T = Math.floor(Math.min(a.top, c.top, cover?.top ?? Infinity) - PAD - Math.max(carried, 0))
+        const box = {
+          L,
+          T,
+          W: Math.ceil(Math.max(a.right, c.right, cover?.right ?? -Infinity) + PAD - L),
+          H: Math.ceil(Math.max(a.bottom, c.bottom, cover?.bottom ?? -Infinity) + PAD_BOTTOM + Math.max(-carried, 0) - T),
+        }
         // Everything but the trigger's box, which its own canvas draws beneath the label.
         const x0 = s.seam.left - L
         const y0 = s.seam.top - T
-        // (A morphing surface lies over the control and draws it too: nothing is cut out.)
-        write(canvas, 'clip-path', s.parted || s.morph ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
+        // (A morphing surface lies over the control and draws it too, except while its label blurs back in on close.)
+        write(canvas, 'clip-path', !s.split && (s.parted || s.morph) ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
         // The surface's drop shadow is CSS, the card's own from the start: it follows the surface
         // as it swells out of the control.
         if (cardShadow && s.blob) {
           const bx = s.body.cx + s.blob.x
           const by = s.body.cy + s.blob.y
-          write(
-            cardShadow,
-            'inset',
-            `${(by - s.blob.hy - c.top - s.edge.top).toFixed(1)}px ${(c.right - bx - s.blob.hx - s.edge.left).toFixed(1)}px ${(c.bottom - by - s.blob.hy - s.edge.top).toFixed(1)}px ${(bx - s.blob.hx - c.left - s.edge.left).toFixed(1)}px`,
-          )
-          write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
-          write(cardShadow, 'opacity', s.out.toFixed(3))
+          if (resize) {
+            // (t3code) Composite shadow via transform during resize so box-shadow is never re-rasterized per frame.
+            const sx = (2 * s.blob.hx) / Math.max(c.width, 1)
+            const sy = (2 * s.blob.hy) / Math.max(c.height, 1)
+            const dx = bx - (c.left + c.width / 2)
+            const dy = by - (c.top + c.height / 2)
+            write(cardShadow, 'inset', '0px')
+            write(cardShadow, 'transform', `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`)
+            write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
+            write(cardShadow, 'opacity', s.out.toFixed(3))
+          } else {
+            write(cardShadow, 'transform', '')
+            write(
+              cardShadow,
+              'inset',
+              `${(by - s.blob.hy - c.top - s.edge.top).toFixed(1)}px ${(c.right - bx - s.blob.hx - s.edge.left).toFixed(1)}px ${(c.bottom - by - s.blob.hy - s.edge.top).toFixed(1)}px ${(bx - s.blob.hx - c.left - s.edge.left).toFixed(1)}px`,
+            )
+            write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
+            write(cardShadow, 'opacity', s.out.toFixed(3))
+          }
         }
         // Parted, this canvas (above the control) draws the card alone: a control thrown past its
         // own box by the jolt must not show up here, on top of its glass.
@@ -1755,6 +1910,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       io.disconnect()
       delete el.dataset.glassTone
       panelView = null
+      panelCanvas = null // (t3code)
+      panelShadow = null // (t3code)
+      resize = null // (t3code)
       clearTimeout(page.timer)
       panelPage = null
       panelDrawn = false
@@ -1764,6 +1922,109 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
   }
 
+  /**
+   * (t3code) Animates an open morphing surface from a previous layout rect (`from`) to its new DOM
+   * rect on the GPU without animating DOM width/height. Returns false when WebGL glass is inactive.
+   */
+  const resizeFrom = (from: Edges): boolean => {
+    if (!morphs || !content || !engine || 'glassOff' in content.dataset || !isOpen()) return false
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+    const to = panelRect()
+    if (!to) return false
+    let start: Edges = { left: from.left, top: from.top, right: from.right, bottom: from.bottom }
+    let cover: Edges = {
+      left: Math.min(start.left, to.left),
+      top: Math.min(start.top, to.top),
+      right: Math.max(start.right, to.right),
+      bottom: Math.max(start.bottom, to.bottom),
+    }
+    if (resize) {
+      const p = resize.spring.x
+      start = {
+        left: lerp(resize.from.left, start.left, p),
+        top: lerp(resize.from.top, start.top, p),
+        right: lerp(resize.from.right, start.right, p),
+        bottom: lerp(resize.from.bottom, start.bottom, p),
+      }
+      cover = {
+        left: Math.min(resize.cover.left, to.left),
+        top: Math.min(resize.cover.top, to.top),
+        right: Math.max(resize.cover.right, to.right),
+        bottom: Math.max(resize.cover.bottom, to.bottom),
+      }
+    } else if (open.x < 0.99 || cross.x < 0.99 || calm.x < 0.99) {
+      const prev = measured?.morph
+      if (prev) {
+        start = {
+          left: prev.cx - prev.hx,
+          top: prev.cy - prev.hy,
+          right: prev.cx + prev.hx,
+          bottom: prev.cy + prev.hy,
+        }
+        cover = {
+          left: Math.min(start.left, to.left),
+          top: Math.min(start.top, to.top),
+          right: Math.max(start.right, to.right),
+          bottom: Math.max(start.bottom, to.bottom),
+        }
+      }
+      open.x = cross.x = calm.x = drop.x = 1
+      open.v = cross.v = calm.v = drop.v = 0
+    }
+    const expanding = to.height > start.bottom - start.top + 1
+    resize = {
+      from: start,
+      cover,
+      spring: { x: 0, v: 0 },
+      omega: expanding ? 26 : 30,
+      zeta: expanding ? 0.92 : 1,
+    }
+    // Synchronize frame 0 before paint: keep the existing glass canvas & shadow locked to `from`
+    // and clip the newly laid-out list to `start`, preventing any 1-frame flash before rAF draws.
+    if (panelCanvas && panelCanvas.style.top) {
+      const curLeft = Number.parseFloat(panelCanvas.style.left) || 0
+      const curTop = Number.parseFloat(panelCanvas.style.top) || 0
+      panelCanvas.style.left = `${curLeft + (from.left - to.left)}px`
+      panelCanvas.style.top = `${curTop + (from.top - to.top)}px`
+    }
+    if (panelShadow) {
+      const sw = start.right - start.left
+      const sh = start.bottom - start.top
+      const sx = sw / Math.max(to.width, 1)
+      const sy = sh / Math.max(to.height, 1)
+      const dx = (start.left + start.right) / 2 - (to.left + to.width / 2)
+      const dy = (start.top + start.bottom) / 2 - (to.top + to.height / 2)
+      write(panelShadow, 'inset', '0px')
+      write(panelShadow, 'transform', `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`)
+    }
+    const list = listOf()
+    if (list) {
+      const lL = to.left + content.clientLeft + list.offsetLeft
+      const lT = to.top + content.clientTop + list.offsetTop
+      const lW = list.offsetWidth
+      const lH = list.offsetHeight
+      const padTop = lT - to.top
+      const padRight = to.right - (lL + lW)
+      const padBottom = to.bottom - (lT + lH)
+      const padLeft = lL - to.left
+      const top = Math.max(0, start.top + padTop - lT)
+      const right = Math.max(0, lL + lW - (start.right - padRight))
+      const bottom = Math.max(0, lT + lH - (start.bottom - padBottom))
+      const left = Math.max(0, start.left + padLeft - lL)
+      const cut = top > 0.5 || right > 0.5 || bottom > 0.5 || left > 0.5
+      const cr = Math.min(listRadius || (SQUIRCLE ? circularRadius(panelRadius, 4) : panelRadius), (start.right - start.left) / 2, (start.bottom - start.top) / 2)
+      if (cut) list.style.setProperty('--glass-clip', `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${cr.toFixed(1)}px)`)
+      else list.style.removeProperty('--glass-clip')
+      const rider = content.querySelector<HTMLElement>('[data-glass-resize-ride]')
+      if (rider) write(rider, 'transform', top > 0.5 ? `translate3d(0, ${top.toFixed(1)}px, 0)` : '')
+    }
+    fresh = false
+    moving = true
+    if (panelView) panelView.repaint = true
+    engine.wake()
+    return true
+  }
+
   /** Its own tempo, or `undefined` for the page's. Marked on the control too, for its label's CSS. */
   const setTempo = (next: GlassTempo | undefined) => {
     tempo = next
@@ -1771,7 +2032,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (next) host.dataset.glassTempo = next
     else delete host.dataset.glassTempo
   }
-  return { setTrigger, setPanel, setTempo }
+  return { setTrigger, setPanel, setTempo, resizeFrom }
 }
 
 export type GlassPopup = ReturnType<typeof createMorph>

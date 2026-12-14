@@ -1824,7 +1824,7 @@ function createEngine(): GlassEngine | null {
     return tex
   }
   /** A picture on the GPU, and the size its storage was made for (0 = none yet). */
-  type Picture = { tex: WebGLTexture | null; w: number; h: number }
+  type Picture = { tex: WebGLTexture | null; w: number; h: number; ver?: number } // (t3code) ver tracks uploads for separableFrost reuse
   /** A part of a picture, in its px, the top row first. */
   type Part = { x: number; y: number; w: number; h: number }
   /** The part to upload, copied out of its canvas pixel for pixel (see `upload`). */
@@ -1879,6 +1879,7 @@ function createEngine(): GlassEngine | null {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, from)
     }
     if (mipmapped) gl.generateMipmap(gl.TEXTURE_2D)
+    to.ver = (to.ver ?? 0) + 1 // (t3code)
     return part ?? null
   }
   const back = layer()
@@ -2155,9 +2156,12 @@ function createEngine(): GlassEngine | null {
   const SEPARABLE_FROST = { texel: 6, most: 4, reach: 48 }
   const halfFloat = !!gl.getExtension('EXT_color_buffer_float')
   const sepPic = { a: null as WebGLTexture | null, b: null as WebGLTexture | null, fa: null as WebGLFramebuffer | null, fb: null as WebGLFramebuffer | null, w: 0, h: 0, broken: false }
+  // (t3code) Last blurred page picture kept in `sepPic.a`, so frames over an unchanged page skip both blur passes.
+  let sepHeld: { tex: WebGLTexture | null; ver: number; w: number; h: number; rx: number; ry: number } | null = null
   const sepRoom = (w: number, h: number) => {
     if (sepPic.broken) return false
     if (sepPic.a && sepPic.w >= w && sepPic.h >= h) return true
+    sepHeld = null // (t3code)
     const tw = Math.max(sepPic.w, w)
     const th = Math.max(sepPic.h, h)
     gl.activeTexture(gl.TEXTURE6)
@@ -2210,6 +2214,23 @@ function createEngine(): GlassEngine | null {
     const fh = back ? back.h : Math.ceil(devH / texel) + 1
     const b = Math.max(reachX, reachY) * 3 <= SEPARABLE_FROST.reach && (!back || back.tex) ? blurrerOf() : null
     if (!b || !sepRoom(fw, fh)) return false
+    // (t3code) Reuse `sepPic.a` when the same page texture and blur radius are already blurred in it.
+    if (
+      back &&
+      sepHeld &&
+      sepHeld.tex === back.tex &&
+      sepHeld.ver === (back.ver ?? 0) &&
+      sepHeld.w === fw &&
+      sepHeld.h === fh &&
+      Math.abs(sepHeld.rx - reachX) < 1e-4 &&
+      Math.abs(sepHeld.ry - reachY) < 1e-4
+    ) {
+      gl.activeTexture(gl.TEXTURE3)
+      gl.bindTexture(gl.TEXTURE_2D, sepPic.a)
+      gl.uniform4f(frostPassAt, 5, texel, fw / sepPic.w, fh / sepPic.h)
+      frostPassHeld = 4
+      return true
+    }
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, blank.front)
     gl.viewport(0, 0, fw, fh)
@@ -2238,6 +2259,7 @@ function createEngine(): GlassEngine | null {
     gl.bindTexture(gl.TEXTURE_2D, sepPic.a)
     if (back) gl.uniform4f(frostPassAt, 5, texel, fw / sepPic.w, fh / sepPic.h)
     else gl.uniform4f(frostPassAt, 4, texel, 1 / (texel * sepPic.w), 1 / (texel * sepPic.h))
+    sepHeld = back ? { tex: back.tex, ver: back.ver ?? 0, w: fw, h: fh, rx: reachX, ry: reachY } : null // (t3code)
     frostPassHeld = 4
     return true
   }

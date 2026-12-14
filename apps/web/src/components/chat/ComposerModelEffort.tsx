@@ -41,6 +41,7 @@ import {
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { getGlassEngine } from "../liquid-glass/engine";
 import { GlassLens } from "../liquid-glass/glass-lens";
+import { GlassPopupText } from "../liquid-glass/glass-popup";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 type BooleanDescriptor = Extract<ProviderOptionDescriptor, { type: "boolean" }>;
@@ -176,10 +177,11 @@ export function describeComposerEffort(
             {word ? (
               <span
                 data-composer-control-label
+                data-glass-char={spectrum ? "" : undefined}
                 className={cn("max-w-24 truncate", spectrum && SPECTRUM_TEXT)}
                 style={toneStyle}
               >
-                {word}
+                {spectrum ? word : <GlassPopupText>{word}</GlassPopupText>}
               </span>
             ) : glyph ? (
               <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} tone={tone} />
@@ -209,7 +211,7 @@ export function describeComposerEffort(
             data-composer-secondary-trait
             className="max-w-24 truncate text-xs"
           >
-            {contextWindow}
+            <GlassPopupText>{contextWindow}</GlassPopupText>
           </span>
         ) : null}
       </span>
