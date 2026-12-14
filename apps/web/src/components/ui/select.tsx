@@ -3,10 +3,13 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { use } from "react";
 import type * as React from "react";
 
 import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { GlassLayer } from "~/components/liquid-glass/glass-layer";
 import { cn } from "~/lib/utils";
+import { GlassButtons } from "./button";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 import { usePortalContainer } from "./portal-container";
 
@@ -32,6 +35,8 @@ const selectTriggerVariants = cva(
       variant: {
         default:
           "w-full min-w-36 border-input bg-background not-dark:bg-clip-padding text-foreground shadow-xs/5 ring-ring/24 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] not-data-disabled:not-focus-visible:not-aria-invalid:not-data-pressed:before:shadow-[0_1px_--theme(--color-black/4%)] pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-inset aria-invalid:border-destructive/36 focus-visible:aria-invalid:border-destructive/64 focus-visible:aria-invalid:ring-destructive/16 dark:bg-input/32 dark:aria-invalid:ring-destructive/24 dark:not-data-disabled:not-focus-visible:not-aria-invalid:not-data-pressed:before:shadow-[0_-1px_--theme(--color-white/6%)] [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='text-'])]:text-icon-muted [[data-disabled],:focus-visible,[aria-invalid=true],[data-pressed]]:shadow-none",
+        glass:
+          "w-full min-w-36 rounded-full! border border-border bg-background/60 text-foreground shadow-sm backdrop-blur-md dark:bg-input/32 data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_svg:not([class*='text-'])]:text-current",
         ghost:
           "border-transparent text-secondary-label focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-pressed:bg-accent [:hover,[data-pressed]]:bg-accent [:hover,[data-pressed]]:text-foreground",
       },
@@ -56,12 +61,15 @@ function SelectTrigger({
   ...props
 }: SelectPrimitive.Trigger.Props &
   VariantProps<typeof selectTriggerVariants> & { icon?: React.ReactNode }) {
+  const glass = use(GlassButtons);
   return (
     <SelectPrimitive.Trigger
-      className={cn(selectTriggerVariants({ size, variant }), className)}
+      className={cn(selectTriggerVariants({ size, variant: glass ? "glass" : variant }), className)}
       data-slot="select-trigger"
+      {...(glass ? { "data-glass-host": "" } : {})}
       {...props}
     >
+      {glass ? <GlassLayer material="clear" /> : null}
       {children}
       <SelectPrimitive.Icon data-slot="select-icon">
         {icon ?? <ChevronDownIcon className="-me-1 size-3.5 opacity-70" />}
@@ -77,9 +85,11 @@ function SelectButton({
   render,
   ...props
 }: useRender.ComponentProps<"button"> & Pick<VariantProps<typeof selectTriggerVariants>, "size">) {
+  const glass = use(GlassButtons);
   const defaultProps = {
-    className: cn(selectTriggerVariants({ size }), className),
+    className: cn(selectTriggerVariants({ size, variant: glass ? "glass" : "default" }), className),
     "data-slot": "select-trigger",
+    ...(glass ? { "data-glass-host": "" } : {}),
     type: render ? undefined : ("button" as const),
   };
   return useRender({
@@ -88,6 +98,7 @@ function SelectButton({
       ...mergeProps<"button">(defaultProps, props),
       children: (
         <>
+          {glass ? <GlassLayer material="clear" /> : null}
           <span className="min-w-0 flex-1 truncate text-left">{children}</span>
           <ChevronDownIcon aria-hidden className="-me-1 size-3.5 shrink-0 opacity-70" />
         </>
