@@ -587,6 +587,8 @@ export function GlassLayer({
     if (!clear) host.dataset.glassTinted = ''
     let w = 0
     let h = 0
+    // (t3code) High-water quantized canvas width for `slack` hosts that shrink and grow across GROW_WIDE.
+    let slackW = 0
     let hasDroplet = false
     /** The host's own corner radius in px; null = a pill. */
     let corner: number | null = null
@@ -942,7 +944,14 @@ export function GlassLayer({
         // Glass that grows keeps its canvas to steps of GROW: the rest of a step is spare room above it.
         const padTop = above + (roomX > 0 || roomY > 0 ? (GROW - ((Math.ceil(h) + above + padBottom) % GROW)) % GROW : 0)
         // Glass that grows sideways keeps its canvas's width to steps of GROW_WIDE: the rest of a step is spare room past its right edge.
-        const spare = roomX > 0 && !fixedWidth ? (GROW_WIDE - ((Math.ceil(w) + 2 * padX) % GROW_WIDE)) % GROW_WIDE : 0
+        // (t3code) Keep the high-water step while mounted so shrinking back across GROW_WIDE (e.g. a button group collapsing a slot) does not reallocate the canvas or break `holds`.
+        let spare = 0
+        if (roomX > 0 && !fixedWidth) {
+          const need = Math.ceil(w) + 2 * padX
+          const stepped = Math.ceil(need / GROW_WIDE) * GROW_WIDE
+          if (stepped > slackW) slackW = stepped
+          spare = Math.max(0, slackW - need)
+        }
         const origin = `${padX + w / 2}px ${padTop + h / 2}px`
         const undo = px === 1 && py === 1 ? '' : `${(1 / px).toFixed(6)} ${(1 / py).toFixed(6)}`
         if (undo !== unstretched || (undo && origin !== unstretchedAt)) {
@@ -1052,6 +1061,7 @@ export function GlassLayer({
               drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach * sa, {
                 skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
                 under: host, // (t3code)
+                keepBlurs: true, // (t3code) around canvas is cleared before each paint
                 onStale: dirty,
               })
               around.restore()
@@ -1321,6 +1331,8 @@ export function GlassLayer({
     target.addEventListener('pointerenter', onEnter)
     target.addEventListener('pointerleave', onLeave)
     const io = new IntersectionObserver(([entry]) => {
+      // (t3code) Skip redundant dirty when an already-visible host re-delivers (e.g. position absolute <-> fixed).
+      if (view.visible === entry.isIntersecting) return
       view.visible = entry.isIntersecting
       dirty()
     })
@@ -1329,6 +1341,13 @@ export function GlassLayer({
     ro.observe(host)
     // The host's owner resized it by hand and says so (see the top of this file).
     host.addEventListener('glass-measure', dirty)
+    // (t3code) Backdrop-only refresh after a pure-transform move: repaints refraction without re-reading styles or surroundings.
+    const repaintBackdrop = () => {
+      page.stale = true
+      view.repaint = true
+      engine.wake()
+    }
+    host.addEventListener('glass-repaint', repaintBackdrop)
     // (t3code) A neighbour that changes colour (a send button lighting up) is in what the rim
     // mirrors: glass that changes tells the clear glass near it to look around again.
     const NEAR = 48
@@ -1378,9 +1397,9 @@ export function GlassLayer({
     // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
-      // (t3code) Nothing a scroll does reaches glass hidden under an inert page, glass whose own
-      // content scrolls (it is left out of its picture), or glass that is `still`.
-      if (host.closest('[inert]') || (box && (host.contains(box) || (stillRef.current && !box.contains(host))))) return
+      // (t3code) Nothing a scroll does reaches glass hidden under an inert page, paused inside a sliding
+      // container, glass whose own content scrolls (it is left out of its picture), or glass that is `still`.
+      if (host.closest('[inert], [data-glass-pause]') || (box && (host.contains(box) || (stillRef.current && !box.contains(host))))) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {
@@ -1401,6 +1420,7 @@ export function GlassLayer({
       io.disconnect()
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
+      host.removeEventListener('glass-repaint', repaintBackdrop)
       mo.disconnect()
       removeEventListener('glass-recolour', onRecolour)
       clearTimeout(lookAgain)

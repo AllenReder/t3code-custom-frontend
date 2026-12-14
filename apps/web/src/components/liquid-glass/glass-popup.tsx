@@ -1173,6 +1173,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
         skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
         under: (own ? host : content ?? host) ?? undefined, // (t3code)
+        keepBlurs: true, // (t3code) around canvas is cleared before each paint
         onStale: dirty,
       })
     },
@@ -1670,12 +1671,21 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     el.addEventListener('pointerenter', onEnter)
     el.addEventListener('pointerleave', onLeave)
     const io = new IntersectionObserver(([entry]) => {
+      // (t3code) Skip redundant dirty when visibility did not actually change.
+      if (view.visible === entry.isIntersecting) return
       view.visible = entry.isIntersecting
       dirty()
     })
     io.observe(el)
     const ro = new ResizeObserver(dirty)
     ro.observe(el)
+    // (t3code) Backdrop-only refresh after a pure-transform move without re-reading styles or surroundings.
+    const repaintBackdrop = () => {
+      page.stale = true
+      view.repaint = true
+      e.wake()
+    }
+    el.addEventListener('glass-repaint', repaintBackdrop)
     // (t3code) A tinting part that changes colour without changing size (an effort glyph's fill)
     // is in the control's own picture: that picture is taken again.
     const inTint = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest('[data-glass-tint]')
@@ -1699,7 +1709,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       const a = box && !box.contains(el) ? box.getBoundingClientRect() : null
       const b = a && el.getBoundingClientRect()
       const touches = !a || !b || (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
-      if (triggerView && touches && !el.closest('[inert]')) triggerView.repaint = true
+      if (triggerView && touches && !el.closest('[inert], [data-glass-pause]')) triggerView.repaint = true
       if (panelView) panelView.repaint = true
       e.wake()
     }
@@ -1725,6 +1735,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
       ro.disconnect()
+      el.removeEventListener('glass-repaint', repaintBackdrop)
       tints.disconnect()
       retint = null
       clearTimeout(retintTimer)

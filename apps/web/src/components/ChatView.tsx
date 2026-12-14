@@ -3961,7 +3961,12 @@ export default function ChatView(props: ChatViewProps) {
     />
   );
   const threadPanelHeaderControl = (
-    <ThreadPanelHeaderControl {...panelToggleControlProps} returning={!rightPanelOpen} />
+    <ThreadPanelHeaderControl
+      {...panelToggleControlProps}
+      returning={!rightPanelOpen}
+      animationsActive={panelAnimationsActive}
+      animationDurationMs={panelAnimationDurationMs}
+    />
   );
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
@@ -4003,8 +4008,9 @@ export default function ChatView(props: ChatViewProps) {
       <div
         className={cn(
           // Clip, not hidden: hidden makes the column a scroller, and the glass under the composer
-          // reaches past its bottom for its shadow.
-          "relative flex min-h-0 min-w-0 flex-col overflow-x-clip",
+          // reaches past its bottom for its shadow. Allow horizontal overflow while the chat lane
+          // glides on the GPU compositor alongside the right panel.
+          "relative flex min-h-0 min-w-0 flex-col overflow-x-clip data-[panel-sliding]:overflow-x-visible",
           rightPanelMaximized ? "w-0 flex-none" : "flex-1",
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
@@ -4612,6 +4618,7 @@ export default function ChatView(props: ChatViewProps) {
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
                   handle={threadPanelPopoverHandle}
+                  deferInline={rightPanelControlsAtRoot && !rightPanelOpen}
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}

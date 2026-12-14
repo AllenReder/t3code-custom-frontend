@@ -18,7 +18,10 @@ function Shell({
   useEffect(() => {
     const shell = shellRef.current;
     if (!shell) return;
-    return observeResize(shell, () => followGlass(shell));
+    return observeResize(shell, () => {
+      if (shell.closest("[data-panel-sliding]")) return;
+      followGlass(shell);
+    });
   }, []);
   return (
     <div
