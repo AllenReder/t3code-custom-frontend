@@ -1689,7 +1689,7 @@ export default function DiffPanel({
                               <Switch
                                 aria-label={gt`Use remote version of ${{ ref: choice.label }}`}
                                 checked={useRemote}
-                                className="[--thumb-size:--spacing(3)]"
+                                size="sm"
                                 onCheckedChange={(checked) => {
                                   const nextRef = checked
                                     ? choice.remote?.name

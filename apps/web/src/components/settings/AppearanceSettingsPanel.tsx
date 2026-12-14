@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
@@ -33,6 +32,7 @@ import { useTheme } from "../../hooks/useTheme";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { SettingSlider } from "./SettingSlider";
 import { ThemeLibrary } from "./ThemeSettings";
 import {
   SettingResetButton,
@@ -115,10 +115,6 @@ function GlassTintRow({
   const searchableSetting = useSearchableSetting();
   const [tint, setTint, fallback] = useGlassTintSetting(kind);
   const id = kind === "card" ? "glass-card-tint" : "glass-tint";
-  const sliderStyle = {
-    "--settings-slider-progress": `${tint * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - tint}rem`,
-  } as CSSProperties;
   return (
     <SettingsRow
       {...searchableSetting(id)}
@@ -136,16 +132,13 @@ function GlassTintRow({
           >
             {tint.toFixed(2)}
           </output>
-          <input
-            aria-label={label}
-            className="settings-slider min-w-0 flex-1"
+          <SettingSlider
             id={id}
+            label={label}
             max={1}
             min={0}
-            onChange={(event) => setTint(Number(event.currentTarget.value))}
+            onChange={setTint}
             step={0.05}
-            style={sliderStyle}
-            type="range"
             value={tint}
           />
         </div>
@@ -197,26 +190,6 @@ export function AppearanceSettingsPanel() {
     : environmentStageVariant
       ? gt`Choose how Dev and Nightly environments are identified.`
       : gt`Show Dev or Nightly artwork in the sidebar header.`;
-  const glassSpeedRatio = (glassSpeed - MIN_GLASS_SPEED) / (MAX_GLASS_SPEED - MIN_GLASS_SPEED);
-  const glassSpeedSliderStyle = {
-    "--settings-slider-progress": `${glassSpeedRatio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - glassSpeedRatio}rem`,
-  } as CSSProperties;
-  const appearanceContrastRatio =
-    (settings.appearanceContrast - MIN_APPEARANCE_CONTRAST) /
-    (MAX_APPEARANCE_CONTRAST - MIN_APPEARANCE_CONTRAST);
-  const appearanceContrastSliderStyle = {
-    "--settings-slider-progress": `${appearanceContrastRatio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - appearanceContrastRatio}rem`,
-  } as CSSProperties;
-  const panelAnimationDurationRatio =
-    (settings.panelAnimationDurationMs - MIN_PANEL_ANIMATION_DURATION_MS) /
-    (MAX_PANEL_ANIMATION_DURATION_MS - MIN_PANEL_ANIMATION_DURATION_MS);
-  const panelAnimationDurationSliderStyle = {
-    "--settings-slider-progress": `${panelAnimationDurationRatio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - panelAnimationDurationRatio}rem`,
-  } as CSSProperties;
-
   return (
     <SettingsPageContainer>
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
@@ -261,14 +234,12 @@ export function AppearanceSettingsPanel() {
               >
                 {settings.appearanceContrast}%
               </output>
-              <input
-                aria-label={gt`Contrast`}
-                className="settings-slider min-w-0 flex-1"
+              <SettingSlider
                 id="appearance-contrast"
+                label={gt`Contrast`}
                 max={MAX_APPEARANCE_CONTRAST}
                 min={MIN_APPEARANCE_CONTRAST}
-                onChange={(event) => {
-                  const appearanceContrast = Number(event.currentTarget.value);
+                onChange={(appearanceContrast) => {
                   if (
                     Number.isInteger(appearanceContrast) &&
                     appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
@@ -278,8 +249,6 @@ export function AppearanceSettingsPanel() {
                   }
                 }}
                 step={5}
-                style={appearanceContrastSliderStyle}
-                type="range"
                 value={settings.appearanceContrast}
               />
             </div>
@@ -305,16 +274,13 @@ export function AppearanceSettingsPanel() {
               >
                 {glassSpeed.toFixed(1)}×
               </output>
-              <input
-                aria-label={gt`Liquid glass animation speed`}
-                className="settings-slider min-w-0 flex-1"
+              <SettingSlider
                 id="glass-speed"
+                label={gt`Liquid glass animation speed`}
                 max={MAX_GLASS_SPEED}
                 min={MIN_GLASS_SPEED}
-                onChange={(event) => setGlassSpeed(Number(event.currentTarget.value))}
+                onChange={setGlassSpeed}
                 step={0.1}
-                style={glassSpeedSliderStyle}
-                type="range"
                 value={glassSpeed}
               />
             </div>
@@ -528,14 +494,12 @@ export function AppearanceSettingsPanel() {
                   >
                     {settings.panelAnimationDurationMs} ms
                   </output>
-                  <input
-                    aria-label={gt`Panel animation duration`}
-                    className="settings-slider min-w-0 flex-1"
+                  <SettingSlider
                     id="panel-animation-duration"
+                    label={gt`Panel animation duration`}
                     max={MAX_PANEL_ANIMATION_DURATION_MS}
                     min={MIN_PANEL_ANIMATION_DURATION_MS}
-                    onChange={(event) => {
-                      const panelAnimationDurationMs = Number(event.currentTarget.value);
+                    onChange={(panelAnimationDurationMs) => {
                       if (
                         Number.isInteger(panelAnimationDurationMs) &&
                         panelAnimationDurationMs >= MIN_PANEL_ANIMATION_DURATION_MS &&
@@ -545,8 +509,6 @@ export function AppearanceSettingsPanel() {
                       }
                     }}
                     step={25}
-                    style={panelAnimationDurationSliderStyle}
-                    type="range"
                     value={settings.panelAnimationDurationMs}
                   />
                 </div>

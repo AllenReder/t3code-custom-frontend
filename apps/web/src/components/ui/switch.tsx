@@ -1,38 +1,62 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import { useLayoutEffect, useRef } from "react";
 
+import { Switch as GlassSwitch } from "~/components/liquid-glass/controls/Switch";
 import { cn } from "~/lib/utils";
+
+type SwitchProps = Omit<SwitchPrimitive.Root.Props, "onCheckedChange"> & {
+  onCheckedChange?: (checked: boolean) => void;
+  size?: "default" | "sm";
+  mixed?: boolean;
+};
 
 function Switch({
   className,
-  size = "default",
   mixed = false,
-  ...props
-}: SwitchPrimitive.Root.Props & { size?: "default" | "sm"; mixed?: boolean }) {
+  checked,
+  onCheckedChange,
+  disabled,
+  id,
+  name,
+  onMouseDown,
+  "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
+}: SwitchProps) {
+  const hostRef = useRef<HTMLSpanElement>(null);
+  const mixedRef = useRef(false);
+
+  // UI SDK's switch keeps the button; the kit has no props for these, so pass them through the DOM.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the kit's button in step with the primitive's accessibility props.
+  useLayoutEffect(() => {
+    const button = hostRef.current?.querySelector<HTMLElement>('[role="switch"]');
+    if (!button) return;
+    if (id) button.id = id;
+    if (ariaLabel) button.setAttribute("aria-label", ariaLabel);
+    else button.removeAttribute("aria-label");
+    if (ariaDescribedBy) button.setAttribute("aria-describedby", ariaDescribedBy);
+    else button.removeAttribute("aria-describedby");
+    if (mixed) button.setAttribute("aria-checked", "mixed");
+    else if (mixedRef.current) button.setAttribute("aria-checked", String(Boolean(checked)));
+    mixedRef.current = mixed;
+  });
+
   return (
-    <SwitchPrimitive.Root
-      className={cn(
-        "inline-flex h-[calc(var(--thumb-size)+2px)] w-[calc(var(--thumb-size)*2-2px)] shrink-0 cursor-pointer items-center rounded-full p-[2px] outline-none transition-[background-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-64 data-[mixed]:bg-input forced-colors:border forced-colors:p-px forced-colors:data-checked:bg-[Highlight]",
-        size === "sm"
-          ? "[--thumb-size:--spacing(4)] sm:[--thumb-size:--spacing(3.5)]"
-          : "[--thumb-size:--spacing(5)] sm:[--thumb-size:--spacing(4)]",
-        className,
-      )}
-      data-size={size}
-      data-slot="switch"
+    <span
+      ref={hostRef}
+      className={cn("inline-flex shrink-0", className)}
       data-mixed={mixed ? "" : undefined}
-      // Base UI overwrites aria-checked even with undefined; pass it only for mixed state.
-      {...(mixed ? { "aria-checked": "mixed" as const } : {})}
-      {...props}
+      onMouseDown={onMouseDown}
     >
-      <SwitchPrimitive.Thumb
-        className={cn(
-          "pointer-events-none block size-[calc(var(--thumb-size)-2px)] shrink-0 origin-left in-[[role=switch]:active,[data-slot=label]:active,[data-slot=field-label]:active]:not-data-disabled:scale-x-110 in-[[role=switch]:active,[data-slot=label]:active,[data-slot=field-label]:active]:rounded-[var(--thumb-size)/calc(var(--thumb-size)*1.1)] rounded-(--thumb-size) bg-background shadow-sm/5 dark:data-unchecked:bg-muted-foreground [transition:translate_.15s,border-radius_.15s,scale_.1s_.1s,transform-origin_.15s] data-checked:origin-right data-checked:translate-x-[calc(var(--thumb-size)-4px)] forced-colors:bg-[CanvasText]! forced-colors:data-checked:bg-[HighlightText]!",
-          mixed &&
-            "translate-x-[calc((var(--thumb-size)-4px)/2)] opacity-70 data-checked:translate-x-[calc((var(--thumb-size)-4px)/2)]",
-        )}
-        data-slot="switch-thumb"
+      <GlassSwitch
+        checked={Boolean(checked)}
+        label=""
+        {...(disabled ? { disabled: true } : {})}
+        {...(name ? { name } : {})}
+        {...(onCheckedChange ? { onChange: onCheckedChange } : {})}
+        // The kit's 22px switch matches the app's previous control; 28px reads too large in rows.
+        size="sm"
       />
-    </SwitchPrimitive.Root>
+    </span>
   );
 }
 

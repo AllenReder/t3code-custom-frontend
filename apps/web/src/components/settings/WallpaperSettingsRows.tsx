@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { useRef } from "react";
 import { useGT } from "gt-react";
 
@@ -12,14 +11,9 @@ import {
 } from "../../wallpaper";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { SettingSlider } from "./SettingSlider";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-
-const sliderStyle = (ratio: number) =>
-  ({
-    "--settings-slider-progress": `${ratio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - ratio}rem`,
-  }) as CSSProperties;
 
 function WallpaperLookRow({
   name,
@@ -53,16 +47,13 @@ function WallpaperLookRow({
             {value}
             {unit}
           </output>
-          <input
-            aria-label={title}
-            className="settings-slider min-w-0 flex-1"
+          <SettingSlider
             id={id}
+            label={title}
             max={max}
             min={0}
-            onChange={(event) => setValue(Number(event.currentTarget.value))}
+            onChange={setValue}
             step={1}
-            style={sliderStyle(value / max)}
-            type="range"
             value={value}
           />
         </div>
