@@ -22,6 +22,8 @@ Only the web UI changes. The desktop app and server stay the official ones.
 
 ![The chat lane, composer and thread details card](docs/images/liquid-glass/overview.webp)
 
+![The same layout over a blurred wallpaper](docs/images/liquid-glass/overview-wallpaper.webp)
+
 ### Model picker
 
 ![The model picker opening on effort, then switching models](docs/images/liquid-glass/model-picker.gif)
