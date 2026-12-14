@@ -1169,6 +1169,7 @@ export function GlassLayer({
                     drawDom(pc2, root, {
                       origin: { left: lx, top: ly },
                       region: reach,
+                      keepBlurs: true, // (t3code) cleared above
                       // (What is pinned to the viewport is pictured where the glass itself is, not in the room around it.)
                       pinnedIn: region,
                       skip: (el) => el === host || el.hasAttribute('data-glass-skip') || !!view.near?.includes(el) || (!!except && el.matches(except)),
@@ -1213,6 +1214,14 @@ export function GlassLayer({
                         engine.wake()
                       },
                     )
+                  } else if (recoloured && !again) {
+                    // (t3code) A theme changed again within 120 ms of the last picture: read once that has
+                    // aged, or static glass keeps the theme before.
+                    page.timer = window.setTimeout(() => {
+                      page.stale = true
+                      view.repaint = true
+                      engine.wake()
+                    }, Math.max(0, 120 - (now - page.at)))
                   }
                   // The same picture of the page, read from the same place as last time: the engine keeps its texture.
                   const read = `${target.width}:${target.height}:${ox}:${oy}`

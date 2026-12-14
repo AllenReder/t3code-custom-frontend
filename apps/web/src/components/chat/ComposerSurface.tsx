@@ -1,18 +1,28 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { createContext, useRef, type ComponentProps, type RefObject } from "react";
+import { createContext, useEffect, useRef, type ComponentProps, type RefObject } from "react";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { useLiveWhileScrolledBehind } from "../../hooks/useLiveWhileScrolledBehind";
 import { GlassCard } from "../liquid-glass/glass-card";
+import { followGlass } from "../liquid-glass/glass-layer";
 
 function Shell({
   contextRow = false,
   className,
   ...props
 }: ComponentProps<"div"> & { contextRow?: boolean }) {
+  const shellRef = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- glass the card pushes as it grows (attached banners) moves without resizing, so nothing else tells its static glass
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    return observeResize(shell, () => followGlass(shell));
+  }, []);
   return (
     <div
+      ref={shellRef}
       data-slot="composer-shell"
       data-context-row={contextRow || undefined}
       className={cn(

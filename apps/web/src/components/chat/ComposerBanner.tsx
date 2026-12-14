@@ -12,23 +12,20 @@ import { HiddenThreadContext } from "./backgroundThread";
 
 export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "warning";
 
-/**
- * A liquid glass card. An attached one tucks under the composer with a tab's corner and is live, as
- * a popup is; a detached one, a notice apart, has a popover's corner and is live only while the
- * chat scrolls behind it.
- */
 function Surface({
   variant = "default",
   detached = false,
+  popup = false,
   className,
   ref,
   ...props
 }: ComponentProps<"div"> & {
   variant?: ComposerBannerVariant;
   detached?: boolean;
+  popup?: boolean;
 }) {
   const own = useRef<HTMLDivElement | null>(null);
-  const live = useLiveWhileScrolledBehind(own);
+  const scrolledBehind = useLiveWhileScrolledBehind(own);
   // Under Settings or Usage the thread stays mounted out of sight: nothing to repaint for.
   const hidden = use(HiddenThreadContext);
   const setRef = (node: HTMLDivElement | null) => {
@@ -40,7 +37,7 @@ function Surface({
     <GlassCard
       {...props}
       ref={setRef}
-      live={!hidden && (!detached || live)}
+      live={!hidden && (popup || scrolledBehind)}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
       className={cn(

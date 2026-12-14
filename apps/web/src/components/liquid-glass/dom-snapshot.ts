@@ -566,13 +566,14 @@ function drawText(
 }
 
 let scratch: HTMLCanvasElement | undefined
+let scratchBlurred: HTMLCanvasElement | undefined
 
 /**
  * Blurs a box of the canvas in place (the counterpart of `backdrop-filter: blur()`).
  * Like CSS, only what is inside the box is blurred and its edge pixels repeat outwards,
  * so content next to a frosted bar does not bleed into it.
  */
-function blurBackdrop(ctx: CanvasRenderingContext2D, box: Box, radius: Radius, blurPx: number) {
+function blurBackdrop(ctx: CanvasRenderingContext2D, box: Box, radius: Radius, blurPx: number, reuse?: { kept: KeptBlurs; element: Element; key: string }) {
   const matrix = ctx.getTransform()
   const scale = matrix.a
   // (A context may be scaled a hair differently each way: the engine fits a small picture to its canvas.)
@@ -582,27 +583,42 @@ function blurBackdrop(ctx: CanvasRenderingContext2D, box: Box, radius: Radius, b
   const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + matrix.e)) - left
   const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scaleY + matrix.f)) - top
   if (w < 1 || h < 1) return
-  const pad = Math.ceil(blurPx * scale * 3)
-  scratch ??= document.createElement('canvas')
-  scratch.width = w + 2 * pad
-  scratch.height = h + 2 * pad
-  const copy = scratch.getContext('2d')
-  if (!copy) return
-  copy.imageSmoothingEnabled = false
-  copy.drawImage(ctx.canvas, left, top, w, h, pad, pad, w, h)
-  copy.drawImage(scratch, pad, pad, 1, h, 0, pad, pad, h)
-  copy.drawImage(scratch, pad + w - 1, pad, 1, h, pad + w, pad, pad, h)
-  copy.drawImage(scratch, 0, pad, w + 2 * pad, 1, 0, 0, w + 2 * pad, pad)
-  copy.drawImage(scratch, 0, pad + h - 1, w + 2 * pad, 1, 0, pad + h, w + 2 * pad, pad)
+  // (t3code) The blur made the last time the same things lay beneath the box (see `keepBlurs`).
+  const known = reuse?.kept.get(reuse.element)
+  let blurred = known && known.key === reuse.key ? known.canvas : undefined
+  if (!blurred) {
+    const pad = Math.ceil(blurPx * scale * 3)
+    scratch ??= document.createElement('canvas')
+    scratch.width = w + 2 * pad
+    scratch.height = h + 2 * pad
+    const copy = scratch.getContext('2d')
+    if (!copy) return
+    copy.imageSmoothingEnabled = false
+    copy.drawImage(ctx.canvas, left, top, w, h, pad, pad, w, h)
+    copy.drawImage(scratch, pad, pad, 1, h, 0, pad, pad, h)
+    copy.drawImage(scratch, pad + w - 1, pad, 1, h, pad + w, pad, pad, h)
+    copy.drawImage(scratch, 0, pad, w + 2 * pad, 1, 0, 0, w + 2 * pad, pad)
+    copy.drawImage(scratch, 0, pad + h - 1, w + 2 * pad, 1, 0, pad + h, w + 2 * pad, pad)
+    // (t3code) Blurred on a canvas of its own whether it is kept or not: Chrome blurs a picture
+    // drawn straight through a clip a shade differently, and a kept blur must match a fresh one.
+    blurred = reuse ? (known?.canvas ?? document.createElement('canvas')) : (scratchBlurred ??= document.createElement('canvas'))
+    blurred.width = w
+    blurred.height = h
+    const own = blurred.getContext('2d')
+    if (!own) return
+    own.filter = `blur(${blurPx * scale}px)`
+    own.drawImage(scratch, -pad, -pad)
+    reuse?.kept.set(reuse.element, { key: reuse.key, canvas: blurred })
+  }
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(box.x, box.y, box.w, box.h, radius)
   ctx.clip()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = 1
+  ctx.filter = 'none'
   ctx.clearRect(left, top, w, h)
-  ctx.filter = `blur(${blurPx * scale}px)`
-  ctx.drawImage(scratch, left - pad, top - pad)
+  ctx.drawImage(blurred, left, top)
   ctx.restore()
 }
 
@@ -742,6 +758,13 @@ export type DomSnapshotOptions = {
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
+   * (t3code) Keep what each backdrop blur made (a frosted wallpaper layer's) and use it again while
+   * nothing painted beneath the box, nor the box, has changed: the blur is the dearest thing a walk
+   * does, and a chat scrolling over the wallpaper changes neither. Only for a canvas cleared before
+   * each walk, since what it held before is not part of the check.
+   */
+  keepBlurs?: boolean
+  /**
    * Filled in by the walk, for a caller that wants to know whether its picture survives a scroll:
    * `pinned` gets every fixed or sticky element met, `touched` says one of them reaches the region,
    * and `loose` that something painted may move by itself (an animation, an inline transform, a fixed background).
@@ -804,6 +827,22 @@ const stackZ = (style: CSSStyleDeclaration, inFlexOrGrid: boolean) =>
 const spills = (style: CSSStyleDeclaration) => style.overflowX === 'visible' && style.overflowY === 'visible' && style.clipPath === 'none'
 
 
+type KeptBlurs = WeakMap<Element, { key: string; canvas: HTMLCanvasElement }>
+/** (t3code) Kept backdrop blurs, by canvas and box (see `keepBlurs`). */
+const blurs = new WeakMap<HTMLCanvasElement, KeptBlurs>()
+
+/**
+ * (t3code) What a box paints of its own, as text a kept blur is checked against: every style the
+ * walk paints a box from. Null when that is not all it paints: an icon, a canvas, an image, a
+ * video, or a background image still loading.
+ */
+function signatureOf(element: Element, style: CSSStyleDeclaration, box: Box, opacity: number) {
+  if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return null
+  const backgrounds = style.backgroundImage
+  if (backgrounds !== 'none' && imagesOf(style).some((image) => image?.kind === 'url' && !(imageCopy(image.src).complete && imageCopy(image.src).naturalWidth > 0))) return null
+  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.clipPath, style.overflow].join('|')
+}
+
 let locale: { of: string; is: string | undefined } | undefined
 /** The page's language as a locale, worked out once for each value of `lang`. */
 function localeOf(lang: string) {
@@ -819,9 +858,19 @@ function localeOf(lang: string) {
 }
 
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
-  const { origin, region, pinnedIn, skip, under, onStale, cacheKey = document.documentElement.className, found } = options
+  const { origin, region, pinnedIn, skip, under, onStale, cacheKey = document.documentElement.className, found, keepBlurs } = options
   const originX = origin.left
   const originY = origin.top
+  // (t3code) All the walk has painted so far, as text, for a kept blur to be checked against (see
+  // `keepBlurs`): each box's signature, with what it holds in brackets after it, so that what clips
+  // or masks a box is part of the text. Null once something is painted the text does not describe.
+  let kept: KeptBlurs | undefined
+  let beneath: string | null = null
+  if (keepBlurs) {
+    kept = blurs.get(ctx.canvas) ?? blurs.set(ctx.canvas, new WeakMap()).get(ctx.canvas)
+    const m = ctx.getTransform()
+    beneath = [ctx.canvas.width, ctx.canvas.height, m.a, m.b, m.c, m.d, m.e, m.f, originX, originY, region?.left, region?.top, region?.right, region?.bottom, innerWidth, innerHeight, cacheKey].join('|')
+  }
   const deferred: { element: Element; opacity: number }[] = []
   // (t3code) Where the walk branches off `under`'s ancestors, a box is stacked against the z-index of the
   // outermost stacking context `under` lies in below that ancestor (`path`). A positioned or in-flow box
@@ -913,6 +962,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       for (const { node, childStyle, rect } of children) {
         if (childStyle) walk(node as Element, opacity, false, childStyle, rect)
         else if (node.nodeType === Node.TEXT_NODE) {
+          if ((node as Text).data.trim()) beneath = null // (t3code) see `keepBlurs`; blank text paints nothing
           ctx.globalAlpha = opacity
           drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)
         }
@@ -952,13 +1002,18 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     try {
       // A mask that is one gradient weighs the element against what is under it.
       const mask = maskOf(style, box)
-      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren))
-      else paintBox(element, style, rect, box, opacity, drawChildren)
+      // (t3code) What this box's backdrop blur is checked against (see `keepBlurs`).
+      const own = beneath === null ? null : signatureOf(element, style, box, opacity)
+      const blurKey = own === null ? null : `${beneath}#${own}`
+      beneath = blurKey === null ? null : `${blurKey}(`
+      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren, blurKey))
+      else paintBox(element, style, rect, box, opacity, drawChildren, blurKey)
+      if (beneath !== null) beneath += ')'
     } finally {
       if (shape) ctx.restore()
     }
   }
-  const paintBox = (element: Element, style: CSSStyleDeclaration, rect: DOMRect, box: Box, opacity: number, drawChildren: () => void) => {
+  const paintBox = (element: Element, style: CSSStyleDeclaration, rect: DOMRect, box: Box, opacity: number, drawChildren: () => void, blurKey: string | null) => {
     // The corners are read when something is first drawn to them: most boxes on the way down to
     // the region have no fill, no border and nothing to cut, and their corners were read for nothing.
     let corners: Radius | undefined
@@ -966,7 +1021,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     // Frosted veil (backdrop-filter: blur): blur what is already painted beneath it first,
     // otherwise text behind a translucent veil shows up sharp in the glass.
     const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter)
-    if (backdropBlur) blurBackdrop(ctx, box, rounded(), Number(backdropBlur[1]))
+    if (backdropBlur) blurBackdrop(ctx, box, rounded(), Number(backdropBlur[1]), blurKey === null ? undefined : { kept, element, key: blurKey }) // (t3code)
     ctx.globalAlpha = opacity
     // `background-clip: text` paints the background inside the letters only: no box.
     const hasBox = style.backgroundClip !== 'text'
