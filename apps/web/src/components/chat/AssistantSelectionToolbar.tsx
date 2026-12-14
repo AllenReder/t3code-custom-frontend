@@ -59,6 +59,7 @@ export function AssistantSelectionToolbar({
   } | null>(null);
   const [stacked, setStacked] = useState(false);
   const rowWidthRef = useRef(0);
+  const placedRef = useRef("");
   const toolbarRef = useRef<HTMLDivElement>(null);
   const citeButtonRef = useRef<HTMLButtonElement>(null);
   const actionsRef = useRef<ReturnType<typeof observeSelectionActions> | null>(null);
@@ -129,6 +130,12 @@ export function AssistantSelectionToolbar({
     });
     toolbar.style.left = `${position.x}px`;
     toolbar.style.top = `${position.y}px`;
+    // Its glass is not live: moved by hand, it is told to read the page where it now is.
+    const placed = `${position.x}|${position.y}`;
+    if (placedRef.current !== placed) {
+      placedRef.current = placed;
+      toolbar.dispatchEvent(new Event("glass-measure"));
+    }
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
@@ -264,8 +271,8 @@ export function AssistantSelectionToolbar({
       size="sm"
       material="clear"
       orientation={stacked ? "vertical" : "horizontal"}
-      // It comes and goes over the reply, which reads through it unless frosted as a field is.
-      live
+      // Not live: a scroll or drag in the timeline hides it until the page is still (observeSelectionActions).
+      // Frosted as a field is, or the reply reads through it.
       blur={GLASS_FIELD_FROST.blur}
       // Stacked, the actions line up at their icons, as a menu's do.
       className={cn("fixed z-50", stacked && "[&>button]:justify-start")}
