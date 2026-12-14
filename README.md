@@ -42,11 +42,11 @@ The conversation lane slides as the thread details card opens and closes.
 
 ![The thread details card sliding the chat lane](docs/images/liquid-glass/thread-details.gif)
 
-### Menus
-
-Right-clicking a thread morphs a glass menu open, and the snooze submenu grows out of its row.
+![The usage limits hover card](docs/images/liquid-glass/usage-limits.gif)
 
 ![A thread context menu and the snooze submenu](docs/images/liquid-glass/context-menu.gif)
+
+![The project switcher](docs/images/liquid-glass/project-switcher.gif)
 
 ## Install
 
