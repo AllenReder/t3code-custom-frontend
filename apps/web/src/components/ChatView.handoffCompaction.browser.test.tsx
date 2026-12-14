@@ -100,6 +100,8 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   await expect.element(compactAndSend).toBeVisible();
 
   await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
+  // A click opens on the effort levels; the row naming the model grows into the list.
+  await page.getByRole("button", { name: "Change model: Claude Opus 4.6" }).click();
   // The picker lists only the active provider's models until you search.
   await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");
   await page.getByRole("option", { name: "GPT-5.4", exact: false }).click();
