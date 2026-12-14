@@ -100,13 +100,16 @@ function paintOptions(
   } catch {
     // Not a language tag: the default locale's rules apply.
   }
-  const walk = (el: Element) => {
+  const walk = (el: Element, frontToo = false) => {
     if (el instanceof HTMLCanvasElement || el.hasAttribute('data-glass-highlight')) return
     const st = getComputedStyle(el)
     if (st.display === 'none' || st.visibility === 'hidden') return
     const r = el.getBoundingClientRect()
     const x = r.left - o.left
     const y = r.top - o.top
+    // (t3code) `data-glass-front` boxes are painted into the front layer too (with their opacity),
+    // so UI drawn as CSS boxes, like the effort bars, stays on the frosted pill alongside labels.
+    const inFront = frontToo || el.hasAttribute('data-glass-front')
     if (el instanceof SVGSVGElement) {
       if (r.width < 1 || r.height < 1) return
       drawSvg(back, el, through(st.color), x, y, r.width, r.height, redraw)
@@ -115,23 +118,39 @@ function paintOptions(
     }
     if (st.display !== 'contents' && r.width > 1 && r.height > 1) {
       const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, r.width / 2, r.height / 2)
-      if (visible(st.backgroundColor)) {
-        back.beginPath()
-        back.roundRect(x, y, r.width, r.height, radius)
-        back.fillStyle = st.backgroundColor
-        back.fill()
-      }
+      const fill = visible(st.backgroundColor)
       const bw = parseFloat(st.borderTopWidth) || 0
-      if (bw > 0 && st.borderTopStyle !== 'none' && visible(st.borderTopColor)) {
-        back.beginPath()
-        back.roundRect(x + bw / 2, y + bw / 2, r.width - bw, r.height - bw, Math.max(0, radius - bw / 2))
-        back.lineWidth = bw
-        back.strokeStyle = st.borderTopColor
-        back.stroke()
+      const stroke = bw > 0 && st.borderTopStyle !== 'none' && visible(st.borderTopColor)
+      if (fill || stroke) {
+        const paintBox = (ctx: CanvasRenderingContext2D) => {
+          if (fill) {
+            ctx.beginPath()
+            ctx.roundRect(x, y, r.width, r.height, radius)
+            ctx.fillStyle = st.backgroundColor
+            ctx.fill()
+          }
+          if (stroke) {
+            ctx.beginPath()
+            ctx.roundRect(x + bw / 2, y + bw / 2, r.width - bw, r.height - bw, Math.max(0, radius - bw / 2))
+            ctx.lineWidth = bw
+            ctx.strokeStyle = st.borderTopColor
+            ctx.stroke()
+          }
+        }
+        if (inFront) {
+          const opacity = parseFloat(st.opacity)
+          const alpha = Number.isFinite(opacity) ? opacity : 1
+          for (const ctx of [back, front]) {
+            ctx.save()
+            ctx.globalAlpha *= alpha
+            paintBox(ctx)
+            ctx.restore()
+          }
+        } else paintBox(back)
       }
     }
     for (const n of el.childNodes) {
-      if (n instanceof Element) walk(n)
+      if (n instanceof Element) walk(n, inFront)
       else if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) {
         const range = document.createRange()
         range.selectNodeContents(n)
