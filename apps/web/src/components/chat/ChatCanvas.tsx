@@ -20,9 +20,11 @@ import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore
 import { usePanelAnimationSettings } from "../../panelAnimations";
 import { observeResize } from "../../lib/observeResize";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-
-/** The details card's slide (`duration-200` in ThreadDetailsCard), which the chat lane follows. */
-const LANE_SLIDE_MS = 200;
+import {
+  CHAT_LANE_CLOSE_MS,
+  CHAT_LANE_OPEN_MS,
+  panelSlideMotionStyle,
+} from "../../panelSlideMotion";
 
 function panelWidthTransitions(element: HTMLElement) {
   const panels = element
@@ -215,7 +217,7 @@ export function ChatCanvas({
     if (!laneSlide.sliding) return;
     const timer = window.setTimeout(
       () => setLaneSlide((current) => ({ ...current, sliding: false })),
-      LANE_SLIDE_MS + 60,
+      (laneSlide.open ? CHAT_LANE_OPEN_MS : CHAT_LANE_CLOSE_MS) + 60,
     );
     return () => window.clearTimeout(timer);
   }, [laneSlide]);
@@ -342,10 +344,11 @@ export function ChatCanvas({
         ref={elementRef}
         data-chat-canvas
         data-preview-overlaps-chat={layout.overlapsChat || undefined}
-        data-lane-sliding={laneSlide.sliding || undefined}
+        data-lane-sliding={laneSlide.sliding ? (laneSlide.open ? "open" : "close") : undefined}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col"
         style={
           {
+            ...panelSlideMotionStyle,
             "--chat-timeline-gutter": `${measurements.timelineGutter}px`,
             "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
             "--chat-lane-inset-end": `${layout.chat.insetEnd}px`,
@@ -361,9 +364,12 @@ export function ChatCanvas({
                 ref={backdropRef}
                 aria-hidden
                 data-chat-backdrop
-                data-lane-sliding={laneSlide.sliding || undefined}
+                data-lane-sliding={
+                  laneSlide.sliding ? (laneSlide.open ? "open" : "close") : undefined
+                }
                 style={
                   {
+                    ...panelSlideMotionStyle,
                     "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
                     "--chat-lane-inset-end": `${layout.chat.insetEnd}px`,
                   } as CSSProperties
