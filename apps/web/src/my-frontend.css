@@ -405,9 +405,21 @@ html[data-wallpaper]
   );
 }
 
-/* A glass find bar's input sits in a wrapper, out of reach of the kit's focus ring for a field
-   (glass-layer.tsx), so the bar draws the same ring. */
-[data-slot="input-group"][data-glass-ready]:has(input:focus-visible) {
+/* A glass find bar or number field keeps its input in a wrapper, out of reach of the kit's focus
+   ring for a field (glass-layer.tsx), so the wrapper draws the same ring. */
+[data-slot="input-group"][data-glass-ready]:has(input:focus-visible),
+[data-glass-host][data-slot="number-field-group"][data-glass-ready]:has(input:focus-visible) {
   outline: 2px solid #3291ff;
+  outline-offset: 2px;
+}
+
+/* Glass draws its own border, so invalid fields keep the error tone as an outline. */
+[data-glass-host][data-slot="input-control"][data-glass-ready]:has(input[aria-invalid="true"]),
+[data-glass-host][data-slot="textarea-control"][data-glass-ready]:has(
+    textarea[aria-invalid="true"]
+  ),
+[data-glass-host][data-slot="number-field-group"][data-glass-ready]:has(input[aria-invalid="true"]),
+[data-glass-host][data-slot="input-group"][data-glass-ready]:has([aria-invalid="true"]) {
+  outline: 2px solid color-mix(in oklab, var(--destructive) 68%, transparent);
   outline-offset: 2px;
 }
