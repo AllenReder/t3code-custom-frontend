@@ -89,6 +89,17 @@ export function Switch({
   // One pointer at a time (a second finger changes nothing), and where it has been lately: a flick toggles whatever the knob's place.
   const drag = useRef<{ id: number; startX: number; startPos: number; moved: boolean; trail: { x: number; t: number }[] } | null>(null)
   const pointerToggled = useRef(false)
+  // (t3code) The click that echoes a pointer toggle comes before the next gesture starts, if it comes at all: a touch drag has none.
+  const awaitEcho = () => {
+    pointerToggled.current = true
+    const forget = () => {
+      pointerToggled.current = false
+      document.removeEventListener('pointerdown', forget, true)
+      document.removeEventListener('keydown', forget, true)
+    }
+    document.addEventListener('pointerdown', forget, true)
+    document.addEventListener('keydown', forget, true)
+  }
 
   const { canvasRef } = useGlassCanvas({
     width: (TRACK.w + MARGIN.x * 2) * unit,
@@ -141,8 +152,6 @@ export function Switch({
   const localX = (e: PointerEvent<HTMLElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (disabled || e.button !== 0 || drag.current) return
-    // (t3code) The click after the last pointer toggle may never have come (the switch was disabled by then, or a touch drag).
-    pointerToggled.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
     sim.current.pressed = true
     drag.current = { id: e.pointerId, startX: localX(e), startPos: rest, moved: false, trail: [{ x: localX(e), t: e.timeStamp }] }
@@ -164,8 +173,8 @@ export function Switch({
     const s = sim.current
     s.pressed = false
     if (!d) return
-    // Taken by the browser (a scroll, a system gesture): nothing is toggled.
-    if (e.type === 'pointercancel') {
+    // Taken by the browser (a scroll, a system gesture), or (t3code) disabled while held: nothing is toggled.
+    if (e.type === 'pointercancel' || disabled) {
       s.dragPos = null
       return
     }
@@ -174,8 +183,9 @@ export function Switch({
     const speed = span > 0 && span <= FLICK.window * 2 ? (localX(e) - first.x) / span : 0
     const next = !d.moved ? mixed || !on : Math.abs(speed) >= FLICK.speed ? speed > 0 : (s.dragPos ?? 0) > 0.5
     s.dragPos = null
-    pointerToggled.current = true
-    setOn(next)
+    awaitEcho()
+    // (t3code) A drag that ends where the switch already is changes nothing.
+    if (mixed || next !== on) setOn(next)
   }
 
   const control = (
@@ -203,8 +213,6 @@ export function Switch({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      // (t3code) See onPointerDown: a key press is never the click that follows a pointer toggle.
-      onKeyDown={() => (pointerToggled.current = false)}
       className={`relative shrink-0 cursor-pointer touch-none rounded-full data-disabled:cursor-not-allowed data-disabled:opacity-40 ${focusRing}`}
       style={{ width: w, height: h }}
     >

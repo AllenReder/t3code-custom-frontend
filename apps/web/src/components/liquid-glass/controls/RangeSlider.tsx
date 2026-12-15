@@ -185,6 +185,8 @@ export function RangeSlider({
     }
     drag.current = { id: e.pointerId, startX: x, startFraction: start, before: current, moved: false }
     e.preventDefault()
+    // (t3code) The cancelled press moves no focus, and the arrow keys should follow the pointer here.
+    inputRef.current?.focus({ preventScroll: true })
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
@@ -210,7 +212,8 @@ export function RangeSlider({
       min={min}
       max={max}
       step={step}
-      largeStep={(max - min) / 10}
+      // (t3code) A tenth of the range, on the step grid: the range input rounds anything else to its own steps.
+      largeStep={Math.max(step, Math.round((max - min) / 10 / step) * step)}
       name={name}
       className="flex w-full max-w-md flex-col gap-2"
     >
