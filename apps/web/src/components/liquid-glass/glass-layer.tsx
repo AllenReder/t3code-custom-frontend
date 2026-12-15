@@ -46,6 +46,7 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
+import { watchLiveScene } from './live-scene' // (t3code)
 import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import {
   BUD,
@@ -557,6 +558,8 @@ export function GlassLayer({
   stillRef.current = still
   const pokeRef = useRef<(() => void) | null>(null)
   useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight, live])
+  const syncLiveRef = useRef<(() => void) | null>(null) // (t3code)
+  useEffect(() => syncLiveRef.current?.(), [live])
   // A pulse plays when the value changes, never for the one the glass was mounted with.
   const pulseRef = useRef<(() => void) | null>(null)
   const pulseHoldRef = useRef(pulseHold)
@@ -714,6 +717,19 @@ export function GlassLayer({
       else host.style.removeProperty('--glass-bend')
     }
     const maxScale = () => 1 + (2 * MAX_GROW_PX) / Math.max(w, 1)
+    // (t3code) Live glass reads the page again only while something behind it may have changed (live-scene.ts).
+    const liveWatcher = clear
+      ? watchLiveScene(
+          () => [host],
+          () => {
+            view.repaint = true
+            engine.wake()
+          },
+        )
+      : null
+    const liveOn = () => liveRef.current && view.visible
+    const syncLive = () => liveWatcher?.setEnabled(liveOn())
+    syncLiveRef.current = syncLive
     const view: GlassView = {
       canvas,
       ctx,
@@ -779,7 +795,8 @@ export function GlassLayer({
         view.grow = scale.x
         const fading = 1 - colorT > 0.004
         colorT = fading ? colorT + (1 - colorT) * Math.min(1, dt * 14) : 1
-        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (clear && liveRef.current && view.visible)
+        syncLive()
+        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (!!liveWatcher && liveOn() && liveWatcher.active())
       },
       lens: (refresh) => {
         if (refresh) {
@@ -1139,7 +1156,7 @@ export function GlassLayer({
                   // phone. It takes one once the scroll has ended instead, for what the scroll brought in.
                   // (Glass inside its picture takes the next one where it comes to rest, or at once
                   // when the colour of the page itself has changed: a theme.)
-                  const aged = now - page.at > (liveRef.current ? 12 : 120)
+                  const aged = liveRef.current ? !!liveWatcher?.active(now) && now - page.at > 12 : now - page.at > 120
                   const carried = rides && byScroll
                   const again = !!page.ctx && (page.stale || (holds ? recoloured : (moved && !rides) || (aged && !carried)))
                   clearTimeout(page.timer)
@@ -1176,6 +1193,7 @@ export function GlassLayer({
                     pc2.setTransform(at.a, at.b, at.c, at.d, at.e + ex, at.f + ey)
                     if (sa !== 1) pc2.scale(1 / sa, 1 / sa) // (t3code)
                     const found = { pinned: [] as Element[], touched: false, loose: false }
+                    liveWatcher?.willPaint() // (t3code)
                     drawDom(pc2, root, {
                       origin: { left: lx, top: ly },
                       region: reach,
@@ -1189,6 +1207,7 @@ export function GlassLayer({
                         view.dirty = true
                         engine.wake()
                       },
+                      onDynamic: () => liveWatcher?.markDynamic(), // (t3code)
                       found,
                     })
                     page.pinned = found.pinned
@@ -1334,6 +1353,7 @@ export function GlassLayer({
       // (t3code) Skip redundant dirty when an already-visible host re-delivers (e.g. position absolute <-> fixed).
       if (view.visible === entry.isIntersecting) return
       view.visible = entry.isIntersecting
+      syncLive() // (t3code)
       dirty()
     })
     io.observe(host)
@@ -1414,6 +1434,8 @@ export function GlassLayer({
     engine.add(view)
 
     return () => {
+      liveWatcher?.stop() // (t3code)
+      syncLiveRef.current = null
       engine.remove(view)
       clearTimeout(page.timer)
       ctx.clearRect(0, 0, canvas.width, canvas.height)

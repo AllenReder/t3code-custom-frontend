@@ -17,6 +17,8 @@
 // COPY THIS FILE VERBATIM. Do not rewrite or "simplify" the shader: the look comes
 // from the exact constants below. MIT — https://github.com/bilalgursen/liquid-glass
 
+import { hasLiveWatchers, notifyLiveGlassDraw } from './live-scene' // (t3code)
+
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
 
@@ -3302,6 +3304,8 @@ function createEngine(): GlassEngine | null {
       gl.disable(gl.SCISSOR_TEST)
       v.ctx.drawImage(glCanvas, only.x, glCanvas.height - devH + only.y, only.w, only.h, only.x, only.y, only.w, only.h)
     } else v.ctx.drawImage(glCanvas, 0, glCanvas.height - devH, devW, devH, 0, 0, devW, devH)
+    // (t3code) Live glass over this one sees it in its picture: the frame just drawn may change that.
+    if (!kept && hasLiveWatchers()) notifyLiveGlassDraw(hostOf(v), { left: m.screenX - m.width / 2, top: m.screenY - m.height / 2, right: m.screenX + m.width / 2, bottom: m.screenY + m.height / 2 })
     v.drawn?.()
   }
 
