@@ -14,9 +14,9 @@ import {
 import { PasswordResponses, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
 import { msg, useGT, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { FindField } from "~/components/ui/find-field";
 import { cn } from "~/lib/utils";
 import { resolveShortcutCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
@@ -752,44 +752,39 @@ export default function PdfViewer(props: {
       ) : null}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {ready && findOpen ? (
-          <div className="absolute top-2 right-3 z-10 w-[min(18rem,calc(100%-1.5rem))]">
-            <InputGroup variant="popover" size="lg" role="search" aria-label={gt`Find in PDF`}>
-              <InputGroupInput
-                ref={find}
-                size="sm"
-                type="text"
-                role="searchbox"
-                aria-label={gt`Find in PDF`}
-                placeholder={gt`Find in PDF`}
-                spellCheck={false}
-                autoComplete="off"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setMatches([]);
-                  setFindError(null);
-                }}
-                onKeyDown={(event) => {
-                  if (
-                    event.key !== "Enter" ||
-                    event.nativeEvent.isComposing ||
-                    event.keyCode === 229
-                  )
-                    return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  nextMatch();
-                }}
-              />
-              <InputGroupAddon align="inline-end" inset="pill">
-                {query && !findError ? (
-                  <span role="status" className="pr-1 text-xs tabular-nums text-muted-foreground">
-                    {finding
-                      ? gt`Searching…`
-                      : `${matches.length ? match + 1 : 0}/${matches.length}`}
-                  </span>
-                ) : null}
-                {query ? (
+          <div
+            role="search"
+            aria-label={gt`Find in PDF`}
+            className="absolute top-2 right-3 z-10 w-[min(18rem,calc(100%-1.5rem))]"
+          >
+            <FindField
+              ref={find}
+              className="w-full"
+              aria-label={gt`Find in PDF`}
+              placeholder={gt`Find in PDF`}
+              value={query}
+              onValueChange={(next) => {
+                setQuery(next);
+                setMatches([]);
+                setFindError(null);
+              }}
+              onClose={closeFind}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
+                  return;
+                event.preventDefault();
+                event.stopPropagation();
+                nextMatch();
+              }}
+              end={
+                <>
+                  {!findError ? (
+                    <span role="status" className="pr-1 text-xs tabular-nums text-muted-foreground">
+                      {finding
+                        ? gt`Searching…`
+                        : `${matches.length ? match + 1 : 0}/${matches.length}`}
+                    </span>
+                  ) : null}
                   <Button
                     size="icon-xs"
                     variant="ghost"
@@ -799,17 +794,9 @@ export default function PdfViewer(props: {
                   >
                     <ChevronDownIcon />
                   </Button>
-                ) : null}
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={gt`Close find`}
-                  onClick={closeFind}
-                >
-                  <XIcon />
-                </Button>
-              </InputGroupAddon>
-            </InputGroup>
+                </>
+              }
+            />
             {findError ? (
               <p role="status" className="mt-1 rounded-md bg-popover p-2 text-xs text-destructive">
                 {findError}

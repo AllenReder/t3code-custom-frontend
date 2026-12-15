@@ -20,6 +20,7 @@ The upstream text below is kept as the usage reference. Where it conflicts with 
 - **Imports.** The app's alias is `~/`, not `@/`. There is no `index.ts`: import every component from its own file (`~/components/liquid-glass/glass-button`). The kit imports among itself relatively.
 - **Upstream source for comparison and porting:** the mirror at `~/code/liquid_glass` (same base commit). The docs site above matches it.
 - **Most glass reaches the app through `~/components/ui/*`.** Menus, selects, popovers, comboboxes, tooltips, toasts and previews in `components/ui` already draw liquid glass (via `glass-popup`). Use those before reaching into the kit; the `Button` has a `glass` variant and `GlassButtons` context.
+- **A standalone search box is `~/components/ui/search-field`** (`SearchField`, a `GlassInput` whose clear button is a droplet), never a plain `Input` or `InputGroup`. A find bar's close is the droplet of its own: `GlassInput` takes `droplet` (`FindField` in `~/components/ui/find-field`).
 - **Shared look values.** Frost, tint, light, shadow and card line come from `apps/web/src/liquidGlassTheme.ts` and the button/card tint settings (`liquidGlassSettings.ts`, `--app-glass-tint`, `--app-glass-card-tint`). Never hardcode a `tint`, `blur` or light per component; the upstream defaults quoted below (e.g. `GlassCard` tint `0.85`/`0.62`, `3px` blur) do not apply here.
 - **Icons** are `lucide-react`, not Hugeicons. Translate the examples' `<HugeiconsIcon icon={X} />` to the matching lucide icon.
 
@@ -46,7 +47,7 @@ Every component of the kit is listed here so it can be used later. "Not ported" 
 
 `RangeSlider`, `Switch` and `Checkbox` import from `~/components/liquid-glass/controls/<Name>`.
 
-Local additions to the ported components: `GlassButton`, `GlassCard` and `GlassButtonGroup` take `blur` (px) and `live`; `GlassButton` and `GlassSlideToConfirm` have an `xl` size; `GlassInput` has an `xs` size (28px); `Switch` has `mixed`, an `xs` size (18px) and `id`/`aria-*`; `RangeSlider` takes `id` and `aria-label`; `Switch`, `RangeSlider` and `Checkbox` take their accent from the `--glass-accent` CSS variable (`var(--primary)` in `my-frontend.css`), so no caller passes a colour. Read the component's file for its current props.
+Local additions to the ported components: `GlassButton`, `GlassCard` and `GlassButtonGroup` take `blur` (px) and `live`; `GlassButton` and `GlassSlideToConfirm` have an `xl` size; `GlassInput` has an `xs` size (28px), `droplet` (the droplet as a button of its own) and `endClassName`; `Switch` has `mixed`, an `xs` size (18px) and `id`/`aria-*`; `RangeSlider` takes `id` and `aria-label`; `Switch`, `RangeSlider` and `Checkbox` take their accent from the `--glass-accent` CSS variable (`var(--primary)` in `my-frontend.css`), so no caller passes a colour. Read the component's file for its current props.
 
 ### Rules learned here
 

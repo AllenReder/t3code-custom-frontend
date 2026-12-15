@@ -35,6 +35,7 @@ import { useViewportSize } from "../../hooks/useViewportSize";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { SearchField } from "../ui/search-field";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -1018,20 +1019,11 @@ export function ThemeEditorPanel({
       </div>
       <div className="flex min-w-0 items-start gap-3">
         {isAdvanced ? (
-          <Input
+          <SearchField
             aria-label={gt`Filter colors`}
-            className="min-w-0 flex-1"
-            onChange={(event) => setRoleQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || !roleQuery) return;
-              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              event.preventDefault();
-              event.stopPropagation();
-              setRoleQuery("");
-            }}
+            className="w-0 min-w-0 flex-1"
+            onValueChange={setRoleQuery}
             placeholder={gt`Filter colors`}
-            size="sm"
             value={roleQuery}
           />
         ) : null}

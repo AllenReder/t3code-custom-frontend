@@ -12,17 +12,12 @@ const inputGroupVariants = cva(
   {
     defaultVariants: {
       variant: "default",
-      size: "default",
     },
     variants: {
-      size: {
-        default: null,
-        lg: "h-9",
-      },
       variant: {
         default:
           "border-input bg-background not-dark:bg-clip-padding shadow-xs/5 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--control-radius)-1px)] not-has-[input:disabled,textarea:disabled]:not-has-[input:focus-visible,textarea:focus-visible]:not-has-[input[aria-invalid=true],textarea[aria-invalid=true]]:before:shadow-[0_1px_--theme(--color-black/4%)] dark:bg-input/32 dark:not-has-[input:disabled,textarea:disabled]:not-has-[input:focus-visible,textarea:focus-visible]:not-has-[input[aria-invalid=true],textarea[aria-invalid=true]]:before:shadow-[0_-1px_--theme(--color-white/6%)]",
-        popover:
+        glass:
           // A liquid glass field (InputGroup draws the glass), a capsule as every glass field is,
           // frosted until the glass draws.
           "rounded-full border-border bg-background/70 backdrop-blur-md **:[input]:ps-4 has-[input:focus-visible,textarea:focus-visible]:ring-0",
@@ -39,15 +34,13 @@ const FIELD_OPTICS = { dark: {} };
 function InputGroup({
   className,
   variant,
-  size,
   children,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof inputGroupVariants>) {
-  const controlsGlass = useGlassControls();
-  const glass = variant === "popover" || (controlsGlass && variant == null);
+}: React.ComponentProps<"div"> & { variant?: "default" | "ghost" | null }) {
+  const glass = useGlassControls() && variant == null;
   return (
     <div
-      className={cn(inputGroupVariants({ variant: glass ? "popover" : variant, size }), className)}
+      className={cn(inputGroupVariants({ variant: glass ? "glass" : variant }), className)}
       data-slot="input-group"
       role="group"
       {...(glass && { "data-glass-host": "" })}
@@ -73,23 +66,7 @@ const inputGroupAddonVariants = cva(
     defaultVariants: {
       align: "inline-start",
     },
-    compoundVariants: [
-      {
-        align: "inline-end",
-        inset: "pill",
-        className: "has-[>button]:me-0 pe-1 [[data-size=sm]+&]:pe-1 gap-0.5",
-      },
-      {
-        align: "inline-start",
-        inset: "pill",
-        className: "has-[>button]:ms-0 ps-1 [[data-size=sm]+&]:ps-1 gap-0.5",
-      },
-    ],
     variants: {
-      inset: {
-        default: null,
-        pill: "[&_button]:rounded-full",
-      },
       align: {
         "block-end":
           "order-last w-full justify-start px-[calc(--spacing(3)-1px)] pb-[calc(--spacing(3)-1px)] [.border-t]:pt-[calc(--spacing(3)-1px)] [[data-size=sm]+&]:px-[calc(--spacing(2.5)-1px)]",
@@ -107,12 +84,11 @@ const inputGroupAddonVariants = cva(
 function InputGroupAddon({
   className,
   align = "inline-start",
-  inset,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
     <div
-      className={cn(inputGroupAddonVariants({ align, inset }), className)}
+      className={cn(inputGroupAddonVariants({ align }), className)}
       data-align={align}
       data-slot="input-group-addon"
       onMouseDown={(e) => {

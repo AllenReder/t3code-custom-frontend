@@ -28,7 +28,6 @@ import {
   MaximizeIcon,
   MinusIcon,
   PlusIcon,
-  SearchIcon,
   TriangleAlertIcon,
   UnfoldVerticalIcon,
   FoldVerticalIcon,
@@ -71,7 +70,7 @@ import { accessConfig } from "../auth/ConnectAgentSurface";
 import { connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SearchField } from "../ui/search-field";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
@@ -888,41 +887,25 @@ function FleetCanvas({
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-xl border-b border-border/60 bg-background/50 px-3 py-1.5">
-        <div className="w-48">
-          <InputGroup>
-            <InputGroupAddon>
-              <SearchIcon aria-hidden />
-            </InputGroupAddon>
-            {/* Native search inputs clear on Escape even during IME composition. */}
-            <InputGroupInput
-              size="sm"
-              type="text"
-              role="searchbox"
-              enterKeyHint="search"
-              value={query}
-              aria-label={gt`Find a machine on the map`}
-              placeholder={gt`Find a machine`}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                // Enter and Escape that belong to an IME must not drive the map or close Settings.
-                if (event.nativeEvent.isComposing || event.keyCode === 229) {
-                  event.stopPropagation();
-                  return;
-                }
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  goToFirstMatch();
-                } else if (event.key === "Escape" && query !== "") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setQuery("");
-                }
-              }}
-            />
-          </InputGroup>
-        </div>
+        <SearchField
+          className="w-48"
+          enterKeyHint="search"
+          value={query}
+          aria-label={gt`Find a machine on the map`}
+          placeholder={gt`Find a machine`}
+          onValueChange={setQuery}
+          onKeyDown={(event) => {
+            // Enter that belongs to an IME must not drive the map.
+            if (event.nativeEvent.isComposing || event.keyCode === 229) {
+              event.stopPropagation();
+              return;
+            }
+            if (event.key === "Enter") {
+              event.preventDefault();
+              goToFirstMatch();
+            }
+          }}
+        />
         <p role="status" className="min-w-0 text-2xs text-muted-foreground">
           {matches === null
             ? null

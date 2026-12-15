@@ -1,10 +1,10 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { foldSearchText } from "@t3tools/shared/path";
-import { ArrowDownUpIcon, LanguagesIcon, SearchIcon } from "lucide-react";
+import { ArrowDownUpIcon, LanguagesIcon } from "lucide-react";
 import { T, useGT, useLocale } from "gt-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SearchField } from "../ui/search-field";
 import {
   Menu,
   MenuCheckboxItem,
@@ -58,30 +58,13 @@ export function ModelCatalogToolbar<Sort extends string>(props: {
       : selectedLanguages.map((code) => languageLabel(code, locale)).join(", ");
   return (
     <div className="mt-3 flex min-w-0 gap-2">
-      <InputGroup className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8">
-        <InputGroupAddon>
-          <SearchIcon aria-hidden />
-        </InputGroupAddon>
-        {/* Native search inputs clear on Escape even during IME composition. */}
-        <InputGroupInput
-          type="text"
-          role="searchbox"
-          aria-label={props.searchLabel}
-          placeholder={gt`Search models`}
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.defaultPrevented) return;
-            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-            if (!composing && !search && !event.repeat) return;
-            event.stopPropagation();
-            if (composing) return;
-            event.preventDefault();
-            onSearch("");
-          }}
-        />
-      </InputGroup>
+      <SearchField
+        className="w-0 min-w-0 flex-1"
+        aria-label={props.searchLabel}
+        placeholder={gt`Search models`}
+        value={search}
+        onValueChange={onSearch}
+      />
       <MenuPrimitive.FilterProvider filter={null}>
         <Menu onOpenChange={(open) => (open ? undefined : setLanguageSearch(""))}>
           <MenuTrigger

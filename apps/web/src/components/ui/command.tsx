@@ -178,45 +178,27 @@ function CommandInput({
   placeholder,
   ...props
 }: React.ComponentProps<typeof AutocompleteInput>) {
-  const glass = use(CommandGlassContext);
   const gt = useGT();
-  if (glass) {
-    const { startAddon, size: _size, showTrigger: _trigger, showClear, ...rest } = props;
-    return (
-      // With the card's 1px frame the 40px field sits 5px in, concentric with the corners. Its
-      // focus ring is drawn inside it, where it doesn't fill those 5px.
-      <div className="px-1 pt-1 pb-1">
-        <AutocompletePrimitive.Input
-          autoFocus
-          className={className}
-          placeholder={placeholder}
-          data-slot="autocomplete-input"
-          render={
-            <GlassInput
-              size="md"
-              className="w-full -outline-offset-2!"
-              start={startAddon ?? <SearchIcon />}
-              clearable={showClear ?? false}
-              clearLabel={gt`Clear search`}
-            />
-          }
-          {...rest}
-        />
-      </div>
-    );
-  }
+  const { startAddon, size: _size, showTrigger: _trigger, showClear, ...rest } = props;
   return (
-    <div className="px-[var(--command-shell-inset)] py-1.5 [&_[data-slot=autocomplete-start-addon]]:ps-[calc(var(--command-shell-inset)+0.0625rem)]">
-      <AutocompleteInput
+    // With the card's 1px frame the 40px field sits 5px in, concentric with the corners. Its
+    // focus ring is drawn inside it, where it doesn't fill those 5px.
+    <div className="px-1 pt-1 pb-1">
+      <AutocompletePrimitive.Input
         autoFocus
-        className={cn(
-          "border-transparent! bg-transparent! shadow-none before:hidden has-focus-visible:ring-0 placeholder:text-placeholder *:data-[slot=autocomplete-input]:ps-9! sm:*:data-[slot=autocomplete-input]:ps-[calc(var(--command-shell-inset)+1.5rem)]!",
-          className,
-        )}
+        className={className}
         placeholder={placeholder}
-        size="lg"
-        startAddon={<SearchIcon className="translate-x-0.5 text-icon-muted" />}
-        {...props}
+        data-slot="autocomplete-input"
+        render={
+          <GlassInput
+            size="md"
+            className="w-full -outline-offset-2!"
+            start={startAddon ?? <SearchIcon />}
+            clearable={showClear ?? false}
+            clearLabel={gt`Clear search`}
+          />
+        }
+        {...rest}
       />
     </div>
   );

@@ -101,7 +101,7 @@ it("keeps the query after opening a result on a wide layout and clears it when n
   };
   await search.fill("theme");
   await userEvent.keyboard("{Tab}");
-  await expect.element(page.getByRole("button", { name: "Clear settings search" })).toHaveFocus();
+  await expect.element(page.getByRole("button", { name: "Clear search" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
   await expect.element(search).toHaveFocus();

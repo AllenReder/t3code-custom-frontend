@@ -49,7 +49,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { SearchField } from "../ui/search-field";
 import { Kbd } from "../ui/kbd";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ScrollArea } from "../ui/scroll-area";
@@ -1122,26 +1122,25 @@ export function WorkflowInbox({
           className="flex min-h-0 w-full flex-col border-r md:w-[42%] md:max-w-[620px] md:min-w-[340px]"
         >
           <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
-            <div className="relative min-w-36 flex-1">
-              <Input
-                ref={filterInput}
-                size="sm"
-                type="search"
-                value={filter.text}
-                placeholder={gt`Filter`}
-                aria-label={allRuns ? gt`Filter runs` : gt`Filter questions`}
-                onChange={(event) => setFilter({ ...filter, text: event.currentTarget.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === "ArrowDown") {
-                    event.preventDefault();
-                    focusList();
-                  }
-                }}
-              />
-              {filter.text === "" ? (
-                <Kbd className="absolute top-1/2 right-1.5 -translate-y-1/2">/</Kbd>
-              ) : null}
-            </div>
+            <SearchField
+              ref={filterInput}
+              className="w-0 min-w-36 flex-1"
+              value={filter.text}
+              placeholder={gt`Filter`}
+              aria-label={allRuns ? gt`Filter runs` : gt`Filter questions`}
+              onValueChange={(text) => setFilter({ ...filter, text })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === "ArrowDown") {
+                  event.preventDefault();
+                  focusList();
+                } else if (event.key === "Escape") {
+                  // Esc goes back to the list and leaves the text; the droplet clears it.
+                  event.preventDefault();
+                  backToList();
+                }
+              }}
+              end={filter.text === "" ? <Kbd>/</Kbd> : undefined}
+            />
             {allRuns ? (
               workflowNames.length > 1 ? (
                 <Select

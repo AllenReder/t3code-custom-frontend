@@ -57,10 +57,17 @@ export type GlassInputProps = {
   start?: ReactNode
   /** Inside the glass, after the text (before the droplet): an icon, or text such as `.com`. */
   end?: ReactNode
+  /** (t3code) On the span around `end`, which is dimmed and not selectable: `opacity-100!` for content that must read at full strength. */
+  endClassName?: string
   /** A clear button that pinches off the field's end as a droplet while there is text. Default `true`. */
   clearable?: boolean
   /** The clear button's accessible name. Write it in the page's language. Default `'Clear'`. */
   clearLabel?: string
+  /**
+   * (t3code) The droplet as a button of your own (a find bar's close): it pinches off while
+   * there is text, as the clear button does. `clearable` does not apply.
+   */
+  droplet?: { label: string; onPress: () => void }
   /** Shake from side to side when the value fails its check (a submit, or a Field's `invalid`); inside a Field the whole Field shakes, its label and message too. Default `true`. */
   shake?: boolean
   /** Glass look. Default `clear`: frosts and bends what is behind. `tinted` takes the field's own `bg-*` class. */
@@ -168,6 +175,8 @@ export function GlassInput({
   end,
   clearable = true,
   clearLabel = 'Clear',
+  droplet,
+  endClassName = '',
   shake = true,
   material = 'clear',
   tint = 0.74,
@@ -188,7 +197,9 @@ export function GlassInput({
   // (read back from the field, so a change your `onValueChange` cancels changes nothing here).
   const [typed, setTyped] = useState(() => (defaultValue ?? '') !== '')
   const filled = value !== undefined ? value !== '' : typed
-  const out = clearable && filled && !disabled && !readOnly
+  // (t3code) A droplet of your own pinches off as the clear button does.
+  const dropped = droplet !== undefined || clearable
+  const out = (droplet ? true : clearable && !readOnly) && filled && !disabled
 
   const clear = (event: MouseEvent<HTMLButtonElement>) => {
     // The change says why, as UI SDK's clear part did, and the caret goes back to the field.
@@ -263,7 +274,7 @@ export function GlassInput({
       className={`group/glass relative inline-flex shrink-0 cursor-text items-center gap-2 rounded-full has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40 ${s.text} ${s.icon} ${width} ${fallback[material]} ${className}`}
     >
       {/* The glass layer must be the host's first child. Still under the pointer, as a field is. */}
-      <GlassLayer material={material} tint={tint} blur={blur} swell={false} droplet={clearable ? (out ? 'apart' : 'merged') : 'none'} optics={glass} />
+      <GlassLayer material={material} tint={tint} blur={blur} swell={false} droplet={dropped ? (out ? 'apart' : 'merged') : 'none'} optics={glass} />
       {start && <span className="flex shrink-0 items-center whitespace-nowrap opacity-60 select-none">{start}</span>}
       <Input
         value={value}
@@ -277,8 +288,8 @@ export function GlassInput({
         className={`h-full min-w-0 flex-1 bg-transparent font-medium outline-none placeholder:font-normal placeholder:text-current/50 disabled:cursor-not-allowed ${inputClassName}`}
         {...rest}
       />
-      {end && <span className="flex shrink-0 items-center whitespace-nowrap opacity-60 select-none">{end}</span>}
-      {clearable && (
+      {end && <span className={`flex shrink-0 items-center whitespace-nowrap opacity-60 select-none ${endClassName}`}>{end}</span>}
+      {dropped && (
         <>
           {/* The text's room closes as the body pulls back from the droplet (a child, so the glass
               re-reading the host's colours never cuts its transition). */}
@@ -288,10 +299,10 @@ export function GlassInput({
           <button
             type="button"
             data-glass-drop=""
-            aria-label={clearLabel}
+            aria-label={droplet ? droplet.label : clearLabel}
             aria-hidden={!out || undefined}
             tabIndex={out ? 0 : -1}
-            onClick={clear}
+            onClick={droplet ? () => droplet.onPress() : clear}
             style={{ width: s.h, height: s.h }}
             // The glass draws the droplet at the host's outer end; the button sits inside its border,
             // so it is moved out by the clear look's 1px border to keep the cross at the droplet's centre.

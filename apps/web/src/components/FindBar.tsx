@@ -1,8 +1,8 @@
 import { useGT } from "gt-react";
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Button } from "./ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "./ui/input-group";
+import { FindField } from "./ui/find-field";
 import { cn } from "~/lib/utils";
 
 interface FindBarProps {
@@ -57,58 +57,55 @@ export function FindBar({
 
   return (
     <div
+      role="search"
+      aria-label={label}
       className={cn(
         "pointer-events-auto absolute top-3 right-3 z-40 w-[min(22rem,calc(100%-1.5rem))]",
         className,
       )}
       onKeyDown={handleKeyDown}
     >
-      <InputGroup variant="popover" size="lg" role="search" aria-label={label} className="w-full">
-        <InputGroupInput
-          ref={inputRef}
-          type="search"
-          size="sm"
-          value={query}
-          aria-label={label}
-          placeholder={label}
-          maxLength={200}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => onQueryChange(event.target.value)}
-        />
-        <InputGroupAddon align="inline-end" inset="pill">
-          <span
-            aria-live="polite"
-            className={cn(
-              "min-w-10 text-center text-xs tabular-nums",
-              noResults ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {countLabel}
-          </span>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`Previous match`}
-            disabled={navigationDisabled}
-            onClick={() => onStep(false)}
-          >
-            <ChevronUpIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`Next match`}
-            disabled={navigationDisabled}
-            onClick={() => onStep(true)}
-          >
-            <ChevronDownIcon />
-          </Button>
-          <Button size="icon-xs" variant="ghost" aria-label={gt`Close find`} onClick={onClose}>
-            <XIcon />
-          </Button>
-        </InputGroupAddon>
-      </InputGroup>
+      <FindField
+        ref={inputRef}
+        className="w-full"
+        value={query}
+        onValueChange={onQueryChange}
+        onClose={onClose}
+        aria-label={label}
+        placeholder={label}
+        maxLength={200}
+        end={
+          <>
+            <span
+              aria-live="polite"
+              className={cn(
+                "min-w-10 text-center text-xs tabular-nums",
+                noResults ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {countLabel}
+            </span>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Previous match`}
+              disabled={navigationDisabled}
+              onClick={() => onStep(false)}
+            >
+              <ChevronUpIcon />
+            </Button>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Next match`}
+              disabled={navigationDisabled}
+              onClick={() => onStep(true)}
+            >
+              <ChevronDownIcon />
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

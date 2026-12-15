@@ -58,6 +58,7 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { Input } from "./ui/input";
+import { SearchField } from "./ui/search-field";
 import { Label } from "./ui/label";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
@@ -434,29 +435,18 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   ) : null}
                 </div>
                 {canSearchFiles && (allIgnoredFiles.data?.truncated || fileQuery.length > 0) ? (
-                  // Native search inputs clear on Escape even during IME composition.
-                  <Input
-                    size="sm"
-                    type="text"
-                    role="searchbox"
+                  <SearchField
+                    className="w-full"
                     enterKeyHint="search"
                     aria-label={gt`Search ignored files`}
                     placeholder={gt`Search ignored files`}
                     value={fileQuery}
                     maxLength={256}
-                    onChange={(event) => setFileQuery(event.target.value)}
+                    onValueChange={setFileQuery}
                     onKeyDown={(event) => {
                       // Enter would otherwise submit the clone.
                       if (event.key === "Enter") event.preventDefault();
-                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                      if (event.key === "Escape" && (fileQuery || event.repeat)) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setFileQuery("");
-                      }
                     }}
-                    spellCheck={false}
-                    autoComplete="off"
                   />
                 ) : null}
                 {ignoredFiles.error ? (
