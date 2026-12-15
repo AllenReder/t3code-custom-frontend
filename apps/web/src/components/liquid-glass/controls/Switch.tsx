@@ -141,6 +141,8 @@ export function Switch({
   const localX = (e: PointerEvent<HTMLElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (disabled || e.button !== 0 || drag.current) return
+    // (t3code) The click after the last pointer toggle may never have come (the switch was disabled by then, or a touch drag).
+    pointerToggled.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
     sim.current.pressed = true
     drag.current = { id: e.pointerId, startX: localX(e), startPos: rest, moved: false, trail: [{ x: localX(e), t: e.timeStamp }] }
@@ -201,6 +203,8 @@ export function Switch({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      // (t3code) See onPointerDown: a key press is never the click that follows a pointer toggle.
+      onKeyDown={() => (pointerToggled.current = false)}
       className={`relative shrink-0 cursor-pointer touch-none rounded-full data-disabled:cursor-not-allowed data-disabled:opacity-40 ${focusRing}`}
       style={{ width: w, height: h }}
     >

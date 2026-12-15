@@ -15,7 +15,8 @@ export function useSyncedState<T>(value: T, onChange?: (value: T) => void) {
     setState(next)
     onChange?.(next)
   }
-  return [state, update] as const
+  // (t3code) With a handler the parent owns the value: a change it declines (a confirm dialog, a failed save) is not shown.
+  return [onChange ? value : state, update] as const
 }
 
 export const focusRing =
