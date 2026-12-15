@@ -194,12 +194,12 @@ html[data-wallpaper]:not([data-wallpaper-chat="off"])
   transition-property: --chat-lane-inset-start, --chat-lane-inset-end;
 }
 [data-chat-backdrop][data-lane-sliding="open"] {
-  transition-duration: var(--panel-slide-open-duration);
-  transition-timing-function: var(--panel-slide-open-ease);
+  transition-duration: var(--chat-lane-open-duration);
+  transition-timing-function: var(--chat-lane-open-ease);
 }
 [data-chat-backdrop][data-lane-sliding="close"] {
-  transition-duration: var(--panel-slide-close-duration);
-  transition-timing-function: var(--panel-slide-close-ease);
+  transition-duration: var(--chat-lane-close-duration);
+  transition-timing-function: var(--chat-lane-close-ease);
 }
 @media (prefers-reduced-motion: reduce) {
   [data-chat-backdrop][data-lane-sliding] {

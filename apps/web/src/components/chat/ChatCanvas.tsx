@@ -21,8 +21,8 @@ import { usePanelAnimationSettings } from "../../panelAnimations";
 import { observeResize } from "../../lib/observeResize";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
-  PANEL_SLIDE_CLOSE_MS,
-  PANEL_SLIDE_OPEN_MS,
+  CHAT_LANE_CLOSE_MS,
+  CHAT_LANE_OPEN_MS,
   panelSlideMotionStyle,
 } from "../../panelSlideMotion";
 
@@ -217,7 +217,7 @@ export function ChatCanvas({
     if (!laneSlide.sliding) return;
     const timer = window.setTimeout(
       () => setLaneSlide((current) => ({ ...current, sliding: false })),
-      (laneSlide.open ? PANEL_SLIDE_OPEN_MS : PANEL_SLIDE_CLOSE_MS) + 60,
+      (laneSlide.open ? CHAT_LANE_OPEN_MS : CHAT_LANE_CLOSE_MS) + 60,
     );
     return () => window.clearTimeout(timer);
   }, [laneSlide]);

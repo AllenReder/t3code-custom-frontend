@@ -76,7 +76,7 @@ function PopoverPopup({
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
   const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
-  // `panel-slide` is the panel treatment plus a top-right reveal; the slide lives on the
+  // `panel-slide` is the panel treatment plus a top-right reveal; the reveal lives on the
   // popup itself because base-ui only waits for the popup's own animations before unmounting it.
   const isPanel = variant === "panel" || variant === "panel-slide";
   // Inside a liquid glass popup the trigger's glass becomes this popup's surface, in place of
@@ -143,11 +143,20 @@ function PopoverPopup({
               isPanel && "w-full overflow-visible rounded-none",
               variant === "panel-slide" &&
                 // `translate-*` and `scale-*` set individual transform properties, so `transform` would not transition them.
-                "origin-top-right transition-[width,height,opacity,translate,scale] duration-(--panel-slide-open-duration) ease-(--panel-slide-open-ease) data-ending-style:duration-(--panel-slide-close-duration) data-ending-style:ease-(--panel-slide-close-ease) data-ending-style:translate-x-2.5 data-ending-style:-translate-y-2 data-ending-style:scale-97 data-starting-style:translate-x-2.5 data-starting-style:-translate-y-2 data-starting-style:scale-97 motion-reduce:transition-none",
+                "origin-top-right transition-[translate,scale,width,height,opacity] duration-(--panel-reveal-open-duration) ease-(--panel-reveal-open-ease) data-ending-style:duration-(--panel-reveal-close-duration) data-ending-style:ease-(--panel-reveal-close-ease) data-ending-style:translate-x-2 data-ending-style:-translate-y-1.5 data-ending-style:scale-95 data-starting-style:translate-x-2 data-starting-style:-translate-y-1.5 data-starting-style:scale-95 motion-reduce:transition-none",
             ],
             className,
           )}
-          style={variant === "panel-slide" ? { ...panelSlideMotionStyle, ...style } : style}
+          style={
+            variant === "panel-slide"
+              ? (state) => ({
+                  ...panelSlideMotionStyle,
+                  ...(typeof style === "function" ? style(state) : style),
+                })
+              : style
+          }
+          // The reveal scales the popup's glass from its corner.
+          data-glass-scaled={variant === "panel-slide" || undefined}
           data-slot="popover-popup"
           {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
           // A liquid glass card in place of the fill, border and shadow; `live`, as every popup.

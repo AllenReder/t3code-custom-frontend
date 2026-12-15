@@ -21,7 +21,7 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
-import { PANEL_SLIDE_CLOSE_MS, panelSlideMotionStyle } from "../../panelSlideMotion";
+import { PANEL_SLIDE_CLOSE_MS } from "../../panelSlideMotion";
 
 export function ThreadDetailsCard({
   threadRef,
@@ -86,12 +86,15 @@ export function ThreadDetailsCard({
   });
   const [inlineElement, setInlineElement] = useState<HTMLElement | null>(null);
   const transferToInline = mode === "inline" && popoverOpen;
+  // "instant" only holds while the card renders this frame; once `deferInline` or a lost
+  // placement takes it out of the tree, its next mount is a real appearance.
+  const inlineCanRender = placement !== null && !deferInline;
   if (inlineState.threadKey !== threadKey) {
     setInlineState({
       threadKey,
       wasOpen: inlineOpen,
       mountedThreadKey: inlineOpen ? threadKey : null,
-      entry: inlineOpen || transferToInline ? "instant" : "animate",
+      entry: (inlineOpen || transferToInline) && inlineCanRender ? "instant" : "animate",
     });
   } else if (inlineState.wasOpen !== inlineOpen) {
     setInlineState({
@@ -100,8 +103,10 @@ export function ThreadDetailsCard({
       mountedThreadKey: inlineOpen ? threadKey : inlineState.mountedThreadKey,
       entry: inlineOpen ? inlineState.entry : "animate",
     });
-  } else if (transferToInline && inlineState.entry !== "instant") {
+  } else if (transferToInline && inlineCanRender && inlineState.entry !== "instant") {
     setInlineState({ ...inlineState, entry: "instant" });
+  } else if (!inlineCanRender && inlineState.entry === "instant") {
+    setInlineState({ ...inlineState, entry: "animate" });
   }
   // The mode derives from canvas measurements, the preview frame and the
   // inline flag, which live in three stores, so no single write site sees the
@@ -250,14 +255,13 @@ export function ThreadDetailsCard({
             "absolute z-20 transition-[translate,opacity] duration-(--panel-slide-open-duration) ease-(--panel-slide-open-ease) motion-reduce:transition-none",
             inlineOpen &&
               inlineState.entry === "animate" &&
-              "starting:translate-x-10 starting:opacity-0",
+              "starting:translate-x-12 starting:opacity-0",
             // Skip the return transition to avoid overlapping the rising preview.
             topInset > 0 && "transition-[translate,opacity,top]",
             !inlineOpen &&
-              "pointer-events-none translate-x-10 opacity-0 duration-(--panel-slide-close-duration) ease-(--panel-slide-close-ease)",
+              "pointer-events-none translate-x-12 opacity-0 duration-(--panel-slide-close-duration) ease-(--panel-slide-close-ease)",
           )}
           style={{
-            ...panelSlideMotionStyle,
             right: placement.right,
             top: placement.y,
             width: placement.width,
