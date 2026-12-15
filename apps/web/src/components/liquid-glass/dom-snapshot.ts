@@ -779,6 +779,8 @@ export type DomSnapshotOptions = {
   under?: Element
   /** Called when an image or an SVG that was not ready has loaded: draw again. */
   onStale?: () => void
+  /** (t3code) Called when a playing video or a canvas other than glass is drawn: it may change without a DOM change. */
+  onDynamic?: () => void
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
@@ -882,7 +884,7 @@ function localeOf(lang: string) {
 }
 
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
-  const { origin, region, pinnedIn, skip, under, onStale, cacheKey = document.documentElement.className, found, keepBlurs } = options
+  const { origin, region, pinnedIn, skip, under, onStale, onDynamic, cacheKey = document.documentElement.className, found, keepBlurs } = options
   const originX = origin.left
   const originY = origin.top
   // (t3code) All the walk has painted so far, as text, for a kept blur to be checked against (see
@@ -1122,7 +1124,10 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       return
     }
     if (element instanceof HTMLCanvasElement) {
-      if (element.width && element.height && isClean(element)) ctx.drawImage(element, box.x, box.y, box.w, box.h)
+      if (element.width && element.height && isClean(element)) {
+        if (!element.parentElement?.hasAttribute('data-glass-host')) onDynamic?.() // (t3code)
+        ctx.drawImage(element, box.x, box.y, box.w, box.h)
+      }
       return
     }
     if (element instanceof HTMLImageElement) {
@@ -1135,7 +1140,10 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     }
     if (element instanceof HTMLVideoElement) {
       // The current frame; `live` glass follows the playback.
-      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, rounded(), style)
+      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) {
+        if (!element.paused && !element.ended) onDynamic?.() // (t3code)
+        drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, rounded(), style)
+      }
       return
     }
     const clips = element !== root && style.overflow !== 'visible' && element !== document.body && element !== document.documentElement
