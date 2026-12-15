@@ -1744,7 +1744,7 @@ Source: https://liquidglass.onemorethink.dev/docs/card
 
 # RangeSlider
 
-> **Not ported in this project.** Upstream builds it on `@ui-sdk`. To use it, port it from `~/code/liquid_glass` onto Base UI and mark changes `(t3code)`. Until then use none.
+> **Ported in this project** onto Base UI: import `RangeSlider` from `~/components/liquid-glass/controls/RangeSlider`. Its accent comes from the `--glass-accent` CSS variable, so pass no `color`. The `@ui-sdk` notes below are upstream's.
 
 > A range slider with a glass thumb: a small pill at rest that opens into a wide lens while you hold it.
 
@@ -1849,7 +1849,7 @@ Source: https://liquidglass.onemorethink.dev/docs/slider
 
 # Switch
 
-> **Not ported in this project.** Upstream builds it on `@ui-sdk`. To use it, port it from `~/code/liquid_glass` onto Base UI and mark changes `(t3code)`. Until then use `~/components/ui/switch`.
+> **Ported in this project** onto Base UI: import `Switch` from `~/components/liquid-glass/controls/Switch`. Its accent comes from the `--glass-accent` CSS variable, so pass no `color`. The `@ui-sdk` notes below are upstream's.
 
 > An on/off toggle whose knob swells into a clear lens while it crosses the track.
 
@@ -1940,7 +1940,7 @@ Source: https://liquidglass.onemorethink.dev/docs/switch
 
 # Checkbox
 
-> **Not ported in this project.** Upstream builds it on `@ui-sdk`. To use it, port it from `~/code/liquid_glass` onto Base UI and mark changes `(t3code)`. Until then use `~/components/ui/checkbox`.
+> **Ported in this project** onto Base UI: import `Checkbox` from `~/components/liquid-glass/controls/Checkbox`. Its accent comes from the `--glass-accent` CSS variable, so pass no `color`. The `@ui-sdk` notes below are upstream's.
 
 > A checkbox under a cap of clear glass: the box and its mark are always seen through the lens.
 

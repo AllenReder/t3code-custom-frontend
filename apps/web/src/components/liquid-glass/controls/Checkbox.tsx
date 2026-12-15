@@ -19,7 +19,7 @@ export type CheckboxProps = {
   label?: string
   description?: string
   theme?: Theme
-  /** Colour of the box while checked: a hex, rgb() or named colour, not a CSS variable. Defaults to the kit's blue. */
+  /** Colour of the box while checked: a hex, rgb() or named colour, not a CSS variable. Defaults to the page's `--glass-accent` (t3code), else the kit's blue. */
   color?: string
   shape?: 'rounded' | 'circle'
   size?: 'sm' | 'md' | 'lg'

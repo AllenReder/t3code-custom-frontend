@@ -26,7 +26,6 @@ export function SettingSlider({
   id,
   className,
 }: SettingSliderProps) {
-  const hostRef = useRef<HTMLDivElement>(null);
   const latest = useRef(value);
   const lastSent = useRef(value);
   const timer = useRef<number | null>(null);
@@ -50,18 +49,11 @@ export function SettingSlider({
     [],
   );
 
-  // The kit's slider takes its accessible name from the field label; keep the settings row's
-  // visible title as the name instead, without adding a second label above the track.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the kit's hidden range input in step with the setting's accessible name.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resyncs the refs that dedupe emitted values with the setting after every commit outside a drag.
   useLayoutEffect(() => {
-    if (!dragging) {
-      latest.current = value;
-      lastSent.current = value;
-    }
-    const input = hostRef.current?.querySelector<HTMLInputElement>('input[type="range"]');
-    if (!input) return;
-    input.setAttribute("aria-label", label);
-    if (id) input.id = id;
+    if (dragging) return;
+    latest.current = value;
+    lastSent.current = value;
   });
 
   const emit = (next: number) => {
@@ -106,7 +98,6 @@ export function SettingSlider({
 
   return (
     <div
-      ref={hostRef}
       className={cn("min-w-0 flex-1", className)}
       onPointerDownCapture={() => {
         setDragging(true);
@@ -125,6 +116,8 @@ export function SettingSlider({
       }}
     >
       <RangeSlider
+        aria-label={label}
+        {...(id !== undefined ? { id } : {})}
         label=""
         max={max}
         min={min}

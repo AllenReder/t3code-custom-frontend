@@ -31,9 +31,9 @@ Every component of the kit is listed here so it can be used later. "Not ported" 
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------- |
 | `GlassButton`, `GlassActionButton`, `GlassTabs`, `GlassBadge`, `GlassSlideToConfirm`, `GlassCard`, `GlassButtonGroup`, `GlassInput`, `sweepPage` | ported     | —                                                           |
 | Building blocks `GlassLens`, `GlassPopup`, `GlassLayer`, `GlassCounter`                                                                          | ported     | —                                                           |
-| `RangeSlider`                                                                                                                                    | not ported | none                                                        |
-| `Switch`                                                                                                                                         | not ported | `~/components/ui/switch`                                    |
-| `Checkbox`                                                                                                                                       | not ported | `~/components/ui/checkbox`                                  |
+| `RangeSlider`                                                                                                                                    | ported     | —                                                           |
+| `Switch`                                                                                                                                         | ported     | —                                                           |
+| `Checkbox`                                                                                                                                       | ported     | —                                                           |
 | `GlassSelect`                                                                                                                                    | not ported | `~/components/ui/select` (glass)                            |
 | `GlassDropdownMenu`, `GlassMenu`                                                                                                                 | not ported | `~/components/ui/menu` (glass)                              |
 | `GlassPopover`                                                                                                                                   | not ported | `~/components/ui/popover` (glass)                           |
@@ -44,7 +44,9 @@ Every component of the kit is listed here so it can be used later. "Not ported" 
 | `GlassDateReel`                                                                                                                                  | not ported | `~/components/ui/calendar`                                  |
 | `GlassCarousel` (upstream only, undocumented here)                                                                                               | not ported | none                                                        |
 
-Local additions to the ported components: `GlassButton`, `GlassCard` and `GlassButtonGroup` take `blur` (px) and `live`; `GlassButton` and `GlassSlideToConfirm` have an `xl` size; `GlassInput` has an `xs` size (28px). Read the component's file for its current props.
+`RangeSlider`, `Switch` and `Checkbox` import from `~/components/liquid-glass/controls/<Name>`.
+
+Local additions to the ported components: `GlassButton`, `GlassCard` and `GlassButtonGroup` take `blur` (px) and `live`; `GlassButton` and `GlassSlideToConfirm` have an `xl` size; `GlassInput` has an `xs` size (28px); `Switch` has `mixed`, an `xs` size (18px) and `id`/`aria-*`; `RangeSlider` takes `id` and `aria-label`; `Switch`, `RangeSlider` and `Checkbox` take their accent from the `--glass-accent` CSS variable (`var(--primary)` in `my-frontend.css`), so no caller passes a colour. Read the component's file for its current props.
 
 ### Rules learned here
 

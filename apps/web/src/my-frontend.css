@@ -273,6 +273,12 @@ html[data-wallpaper]
   background: transparent;
 }
 
+/* The accent of the kit's glass controls (switch and checkbox fills, the slider's filled track).
+   The canvas reads its computed value, so a var() reference resolves here, at the root. */
+:root {
+  --glass-accent: var(--primary);
+}
+
 /* Liquid glass hosts. Layered, so a utility class on the host (absolute, fixed) still wins over
    relative. Kept here, not in the kit's <style>, which React hoists above this file: a layer named
    there first would put `components` before `base`, and the base reset would beat every component. */

@@ -1,60 +1,60 @@
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
-import { useLayoutEffect, useRef } from "react";
+import type { ComponentProps } from "react";
 
 import { Switch as GlassSwitch } from "~/components/liquid-glass/controls/Switch";
 import { cn } from "~/lib/utils";
 
-type SwitchProps = Omit<SwitchPrimitive.Root.Props, "onCheckedChange"> & {
-  onCheckedChange?: (checked: boolean) => void;
-  size?: "default" | "sm";
-  mixed?: boolean;
+type ControlProps = {
+  checked?: boolean | undefined;
+  onCheckedChange?: ((checked: boolean) => void) | undefined;
+  disabled?: boolean | undefined;
+  id?: string | undefined;
+  name?: string | undefined;
+  size?: "default" | "sm" | undefined;
+  mixed?: boolean | undefined;
+  "aria-label"?: string | undefined;
+  "aria-labelledby"?: string | undefined;
+  "aria-describedby"?: string | undefined;
 };
+
+// Everything else lands on the host span: a tooltip clones the switch with its pointer and focus
+// handlers and a ref, and those must reach the DOM.
+type SwitchProps = ControlProps & Omit<ComponentProps<"span">, keyof ControlProps | "children">;
+
+// The kit's 22px switch matches the app's previous control; 28px reads too large in rows.
+const glassSizes = { default: "sm", sm: "xs" } as const;
 
 function Switch({
   className,
-  mixed = false,
   checked,
   onCheckedChange,
+  size = "default",
   disabled,
   id,
   name,
-  onMouseDown,
+  mixed,
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
+  ...hostProps
 }: SwitchProps) {
-  const hostRef = useRef<HTMLSpanElement>(null);
-  const mixedRef = useRef(false);
-
-  // UI SDK's switch keeps the button; the kit has no props for these, so pass them through the DOM.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the kit's button in step with the primitive's accessibility props.
-  useLayoutEffect(() => {
-    const button = hostRef.current?.querySelector<HTMLElement>('[role="switch"]');
-    if (!button) return;
-    if (id) button.id = id;
-    if (ariaLabel) button.setAttribute("aria-label", ariaLabel);
-    else button.removeAttribute("aria-label");
-    if (ariaDescribedBy) button.setAttribute("aria-describedby", ariaDescribedBy);
-    else button.removeAttribute("aria-describedby");
-    if (mixed) button.setAttribute("aria-checked", "mixed");
-    else if (mixedRef.current) button.setAttribute("aria-checked", String(Boolean(checked)));
-    mixedRef.current = mixed;
-  });
-
   return (
     <span
-      ref={hostRef}
+      {...hostProps}
       className={cn("inline-flex shrink-0", className)}
       data-mixed={mixed ? "" : undefined}
-      onMouseDown={onMouseDown}
     >
       <GlassSwitch
         checked={Boolean(checked)}
         label=""
-        {...(disabled ? { disabled: true } : {})}
+        size={glassSizes[size]}
+        {...(mixed ? { mixed } : {})}
+        {...(disabled ? { disabled } : {})}
+        {...(id !== undefined ? { id } : {})}
         {...(name ? { name } : {})}
         {...(onCheckedChange ? { onChange: onCheckedChange } : {})}
-        // The kit's 22px switch matches the app's previous control; 28px reads too large in rows.
-        size="sm"
+        {...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : {})}
+        {...(ariaLabelledBy !== undefined ? { "aria-labelledby": ariaLabelledBy } : {})}
+        {...(ariaDescribedBy !== undefined ? { "aria-describedby": ariaDescribedBy } : {})}
       />
     </span>
   );

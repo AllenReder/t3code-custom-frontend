@@ -1,13 +1,12 @@
 // @ts-nocheck
 'use client'
 
-// Behaviour (keyboard steps, the label, screen-reader gestures, the hidden input a form
-// reads) comes from UI SDK's slider; the drag is the glass's own. Needs @ui-sdk/core and
-// @ui-sdk/react.
+// (t3code) Ported onto Base UI from the upstream UI SDK version.
+// Behaviour (keyboard steps, the label, screen-reader gestures, the range input a form
+// reads) comes from Base UI's slider; the drag is the glass's own, so Slider.Control is not used.
 
-import { Field, FieldLabel } from '@ui-sdk/react/field'
-import { Slider, SliderThumb, SliderTrack } from '@ui-sdk/react/slider'
-import { useRef, type PointerEvent } from 'react'
+import { Slider } from '@base-ui/react/slider'
+import { useLayoutEffect, useRef, type PointerEvent } from 'react'
 
 import { GlassCounter } from '../glass-counter'
 import { drawTrack, scaleOptics } from './glass/draw'
@@ -25,8 +24,12 @@ export type RangeSliderProps = {
   label?: string
   /** Submits the value with the form around it under this name. */
   name?: string
+  /** (t3code) Set on the range input, so a form label or `<output for>` can point at it. */
+  id?: string
+  /** (t3code) The range input's accessible name when there is no visible `label`. */
+  'aria-label'?: string
   theme?: Theme
-  /** Colour of the filled part of the track: a hex, rgb() or named colour, not a CSS variable. Defaults to the kit's blue. */
+  /** Colour of the filled part of the track: a hex, rgb() or named colour, not a CSS variable. Defaults to the page's `--glass-accent` (t3code), else the kit's blue. */
   color?: string
   size?: 'sm' | 'md' | 'lg' | 'xl'
   startIcon?: IconName | 'none'
@@ -64,6 +67,8 @@ export function RangeSlider({
   step = 1,
   label = 'Volume',
   name,
+  id,
+  'aria-label': ariaLabel,
   theme,
   color,
   size = 'md',
@@ -83,6 +88,11 @@ export function RangeSlider({
 }: RangeSliderProps) {
   const [current, setCurrent] = useSyncedState(value, onChange)
   const [areaRef, { width: areaW }] = useElementSize<HTMLDivElement>()
+  const inputRef = useRef<HTMLInputElement>(null)
+  // (t3code) Base UI generates the range input's id and has no prop to replace it.
+  useLayoutEffect(() => {
+    if (id && inputRef.current) inputRef.current.id = id
+  })
 
   const unit = trackHeights[size] / TRACK
   const length = Math.max(areaW / unit, 1)
@@ -193,25 +203,26 @@ export function RangeSlider({
   }
 
   return (
-    <Field data-theme={theme} className="flex w-full max-w-md flex-col gap-2">
+    <Slider.Root
+      data-theme={theme}
+      value={current}
+      onValueChange={(next) => setCurrent(next)}
+      min={min}
+      max={max}
+      step={step}
+      largeStep={(max - min) / 10}
+      name={name}
+      className="flex w-full max-w-md flex-col gap-2"
+    >
       {(label || showValue) && (
         <div className="flex items-center justify-between px-1 text-[13px] font-medium">
-          <FieldLabel className="text-neutral-900 dark:text-white">{label}</FieldLabel>
+          <Slider.Label className="text-neutral-900 dark:text-white">{label}</Slider.Label>
           {showValue && <GlassCounter value={Math.round(current)} follow className="text-neutral-500" />}
         </div>
       )}
-      <Slider
-        value={current}
-        onValueChange={(next) => setCurrent(next as number)}
-        min={min}
-        max={max}
-        step={step}
-        largeStep={(max - min) / 10}
-        name={name}
-        className="flex items-center gap-4 text-neutral-500"
-      >
+      <div className="flex items-center gap-4 text-neutral-500">
         {startIcon !== 'none' && <Icon name={startIcon} size={Math.max(14, trackHeights[size] + 4)} className="relative z-10" />}
-        <SliderTrack
+        <Slider.Track
           ref={areaRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -232,11 +243,11 @@ export function RangeSlider({
             }}
           />
           {/* The thumb carries the input that takes focus; the canvas draws the glass. */}
-          <SliderThumb className="pointer-events-none size-px" />
-        </SliderTrack>
+          <Slider.Thumb inputRef={inputRef} aria-label={ariaLabel} className="pointer-events-none size-px" />
+        </Slider.Track>
         {endIcon !== 'none' && <Icon name={endIcon} size={Math.max(14, trackHeights[size] + 4)} className="relative z-10" />}
-      </Slider>
-    </Field>
+      </div>
+    </Slider.Root>
   )
 }
 
