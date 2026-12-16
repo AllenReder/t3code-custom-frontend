@@ -156,7 +156,15 @@ function LiquidGlassButton({
   ...props
 }: ButtonProps) {
   const fill = glassFill[variant];
-  const classes = cn("font-medium", fill, glassInk[variant], size && glassSize[size], className);
+  const classes = cn(
+    "font-medium",
+    fill,
+    glassInk[variant],
+    // Clear glass has no fill to swap, so a toggle that is on shows it in its label and icon.
+    !fill && "aria-pressed:text-primary!",
+    size && glassSize[size],
+    className,
+  );
   if (isValidElement(render)) {
     const rendered = cloneElement(render, undefined, children);
     return (
