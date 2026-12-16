@@ -85,17 +85,23 @@ export function GlassButton({
   // (the stylesheet's order, not the class order, would otherwise decide which one wins).
   const own = asChild ? `${(Children.only(children) as ReactElement<{ className?: string }>).props.className ?? ''} ${className}` : className
   const corners = /(^|\s)!?rounded-/.test(own) ? '' : 'rounded-full'
-  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center ${corners} font-semibold whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0 ${sizes[size]} ${fallback[material]}`
+  // (t3code) Keep a caller's alignment (a wide trigger uses justify-between).
+  const justify = /(^|\s)!?justify-/.test(own) ? '' : 'justify-center'
+  const classes = `inline-flex shrink-0 cursor-pointer items-center ${justify} ${corners} font-semibold whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0 ${sizes[size]} ${fallback[material]}`
   // The glass layer must be the host's first child.
-  const content = (label: ReactNode) => (
-    <>
-      <GlassLayer material={material} tint={tint} blur={blur} pull={pull} live={live} />
-      {/* A label or an icon that changes comes in out of a blur, as in every glass button (GlassSwap). */}
-      {icon && iconPosition === 'start' && <GlassSwap>{icon}</GlassSwap>}
-      <GlassSwap>{label}</GlassSwap>
-      {icon && iconPosition === 'end' && <GlassSwap>{icon}</GlassSwap>}
-    </>
-  )
+  const content = (label: ReactNode) => {
+    // (t3code) A wide multi-part trigger keeps its flex children instead of wrapping them in swap spans.
+    const layoutChildren = /(^|\s)!?justify-between/.test(own) && Array.isArray(label)
+    return (
+      <>
+        <GlassLayer material={material} tint={tint} blur={blur} pull={pull} live={live} />
+        {/* A label or an icon that changes comes in out of a blur, as in every glass button (GlassSwap). */}
+        {icon && iconPosition === 'start' && (layoutChildren ? icon : <GlassSwap>{icon}</GlassSwap>)}
+        {layoutChildren ? label : <GlassSwap>{label}</GlassSwap>}
+        {icon && iconPosition === 'end' && (layoutChildren ? icon : <GlassSwap>{icon}</GlassSwap>)}
+      </>
+    )
+  }
   if (asChild) {
     const child = Children.only(children) as ReactElement<{ className?: string; children?: ReactNode }>
     return cloneElement(

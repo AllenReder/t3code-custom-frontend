@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Button } from "../ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { FindField } from "../ui/find-field";
 import { cn } from "~/lib/utils";
 import {
   formatThreadFindCount,
@@ -30,7 +30,7 @@ interface ThreadFindBarProps {
   readonly onClose: () => void;
 }
 
-export const THREAD_FIND_BAR_RESERVED_HEIGHT = 36 + THREAD_DETAILS_CARD_GAP;
+export const THREAD_FIND_BAR_RESERVED_HEIGHT = 32 + THREAD_DETAILS_CARD_GAP;
 
 export function ThreadFindBar(props: ThreadFindBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -81,76 +81,62 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
   return (
     <div
       data-thread-find-bar
+      onContextMenu={(event) => event.stopPropagation()}
+      role="search"
+      aria-label={gt`Find in thread`}
+      aria-busy={props.status === "loading" || props.counting === true}
       className="absolute top-3 right-3 z-40 w-[min(var(--thread-details-panel-width),calc(100%-1.5rem))] transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
     >
-      <InputGroup
-        variant="popover"
-        size="lg"
-        onContextMenu={(event) => event.stopPropagation()}
-        role="search"
-        aria-label={gt`Find in thread`}
-        aria-busy={props.status === "loading" || props.counting === true}
+      <FindField
+        ref={inputRef}
         className="w-full"
-      >
-        <InputGroupInput
-          ref={inputRef}
-          type="search"
-          size="sm"
-          value={props.query}
-          aria-label={gt`Find in thread`}
-          placeholder={gt`Find in thread`}
-          maxLength={200}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => props.onQueryChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <InputGroupAddon align="inline-end" inset="pill">
-          <span aria-live="polite" className="sr-only">
-            {announcement.text}
-          </span>
-          <span
-            aria-hidden
-            className={cn(
-              "min-w-10 text-center text-xs tabular-nums",
-              noResults ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {label}
-          </span>
-          {props.status === "error" ? (
-            <Button size="xs" variant="ghost" onClick={props.onRetry}>
-              <T>Retry</T>
+        value={props.query}
+        onValueChange={props.onQueryChange}
+        onClose={props.onClose}
+        aria-label={gt`Find in thread`}
+        placeholder={gt`Find in thread`}
+        maxLength={200}
+        onKeyDown={handleKeyDown}
+        end={
+          <>
+            <span aria-live="polite" className="sr-only">
+              {announcement.text}
+            </span>
+            <span
+              aria-hidden
+              className={cn(
+                "min-w-10 text-center text-xs tabular-nums",
+                noResults ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {label}
+            </span>
+            {props.status === "error" ? (
+              <Button size="xs" variant="ghost" onClick={props.onRetry}>
+                <T>Retry</T>
+              </Button>
+            ) : null}
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Previous match`}
+              disabled={navigationDisabled}
+              onClick={props.onPrevious}
+            >
+              <ChevronUpIcon />
             </Button>
-          ) : null}
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`Previous match`}
-            disabled={navigationDisabled}
-            onClick={props.onPrevious}
-          >
-            <ChevronUpIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`Next match`}
-            disabled={navigationDisabled}
-            onClick={props.onNext}
-          >
-            <ChevronDownIcon />
-          </Button>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`Close find`}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
-        </InputGroupAddon>
-      </InputGroup>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Next match`}
+              disabled={navigationDisabled}
+              onClick={props.onNext}
+            >
+              <ChevronDownIcon />
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

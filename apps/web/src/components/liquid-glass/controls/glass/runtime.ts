@@ -57,6 +57,8 @@ type View = {
   dirty: boolean
   visible: boolean
   surface: string
+  /** (t3code) --glass-accent as the canvas computes it, or '' when the page sets none; null until read. */
+  accent: string | null
   /** Last lens centre in design units, for aiming the cursor light. */
   lensX: number
   lensY: number
@@ -508,6 +510,16 @@ async function createRuntime() {
   })
   // class="dark" is only watched on <html> (a subtree class watch would fire on every re-render).
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  // (t3code) The app applies a theme through <html>'s inline style and data-theme-id, which the watches above miss.
+  // Those change often for other reasons, so views only repaint when --glass-accent itself moved.
+  const readRootAccent = () => getComputedStyle(document.documentElement).getPropertyValue('--glass-accent').trim()
+  let rootAccent = readRootAccent()
+  new MutationObserver(() => {
+    const next = readRootAccent()
+    if (next === rootAccent) return
+    rootAccent = next
+    themeChanged()
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme-id'] })
 
   function resizeLayers(v: View, spec: GlassViewSpec) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -734,7 +746,9 @@ async function createRuntime() {
     const spec = v.spec()
     resizeLayers(v, spec)
     const theme = themeOf(v.canvas)
-    const tokens = glassTokens[theme]
+    // (t3code) The page's --glass-accent replaces the kit blue, read like --glass-surface below.
+    if (refresh || v.accent === null) v.accent = getComputedStyle(v.canvas).getPropertyValue('--glass-accent').trim()
+    const tokens = v.accent ? { ...glassTokens[theme], accent: v.accent } : glassTokens[theme]
 
     const bg = v.bgCanvas.getContext('2d')!
     const fg = v.fgCanvas.getContext('2d')!
@@ -850,6 +864,7 @@ async function createRuntime() {
         dirty: true,
         visible: true,
         surface: '',
+        accent: null,
         lensX: 0,
         lensY: 0,
         aim: 9999,

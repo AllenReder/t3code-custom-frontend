@@ -1,38 +1,62 @@
-import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import type { ComponentProps } from "react";
 
+import { Switch as GlassSwitch } from "~/components/liquid-glass/controls/Switch";
 import { cn } from "~/lib/utils";
+
+type ControlProps = {
+  checked?: boolean | undefined;
+  onCheckedChange?: ((checked: boolean) => void) | undefined;
+  disabled?: boolean | undefined;
+  id?: string | undefined;
+  name?: string | undefined;
+  size?: "default" | "sm" | undefined;
+  mixed?: boolean | undefined;
+  "aria-label"?: string | undefined;
+  "aria-labelledby"?: string | undefined;
+  "aria-describedby"?: string | undefined;
+};
+
+// Everything else lands on the host span: a tooltip clones the switch with its pointer and focus
+// handlers and a ref, and those must reach the DOM.
+type SwitchProps = ControlProps & Omit<ComponentProps<"span">, keyof ControlProps | "children">;
+
+// The kit's 22px switch matches the app's previous control; 28px reads too large in rows.
+const glassSizes = { default: "sm", sm: "xs" } as const;
 
 function Switch({
   className,
+  checked,
+  onCheckedChange,
   size = "default",
-  mixed = false,
-  ...props
-}: SwitchPrimitive.Root.Props & { size?: "default" | "sm"; mixed?: boolean }) {
+  disabled,
+  id,
+  name,
+  mixed,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
+  ...hostProps
+}: SwitchProps) {
   return (
-    <SwitchPrimitive.Root
-      className={cn(
-        "inline-flex h-[calc(var(--thumb-size)+2px)] w-[calc(var(--thumb-size)*2-2px)] shrink-0 cursor-pointer items-center rounded-full p-[2px] outline-none transition-[background-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-64 data-[mixed]:bg-input forced-colors:border forced-colors:p-px forced-colors:data-checked:bg-[Highlight]",
-        size === "sm"
-          ? "[--thumb-size:--spacing(4)] sm:[--thumb-size:--spacing(3.5)]"
-          : "[--thumb-size:--spacing(5)] sm:[--thumb-size:--spacing(4)]",
-        className,
-      )}
-      data-size={size}
-      data-slot="switch"
+    <span
+      {...hostProps}
+      className={cn("inline-flex shrink-0", className)}
       data-mixed={mixed ? "" : undefined}
-      // Base UI overwrites aria-checked even with undefined; pass it only for mixed state.
-      {...(mixed ? { "aria-checked": "mixed" as const } : {})}
-      {...props}
     >
-      <SwitchPrimitive.Thumb
-        className={cn(
-          "pointer-events-none block size-[calc(var(--thumb-size)-2px)] shrink-0 origin-left in-[[role=switch]:active,[data-slot=label]:active,[data-slot=field-label]:active]:not-data-disabled:scale-x-110 in-[[role=switch]:active,[data-slot=label]:active,[data-slot=field-label]:active]:rounded-[var(--thumb-size)/calc(var(--thumb-size)*1.1)] rounded-(--thumb-size) bg-background shadow-sm/5 dark:data-unchecked:bg-muted-foreground [transition:translate_.15s,border-radius_.15s,scale_.1s_.1s,transform-origin_.15s] data-checked:origin-right data-checked:translate-x-[calc(var(--thumb-size)-4px)] forced-colors:bg-[CanvasText]! forced-colors:data-checked:bg-[HighlightText]!",
-          mixed &&
-            "translate-x-[calc((var(--thumb-size)-4px)/2)] opacity-70 data-checked:translate-x-[calc((var(--thumb-size)-4px)/2)]",
-        )}
-        data-slot="switch-thumb"
+      <GlassSwitch
+        checked={Boolean(checked)}
+        label=""
+        size={glassSizes[size]}
+        {...(mixed ? { mixed } : {})}
+        {...(disabled ? { disabled } : {})}
+        {...(id !== undefined ? { id } : {})}
+        {...(name ? { name } : {})}
+        {...(onCheckedChange ? { onChange: onCheckedChange } : {})}
+        {...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : {})}
+        {...(ariaLabelledBy !== undefined ? { "aria-labelledby": ariaLabelledBy } : {})}
+        {...(ariaDescribedBy !== undefined ? { "aria-describedby": ariaDescribedBy } : {})}
       />
-    </SwitchPrimitive.Root>
+    </span>
   );
 }
 

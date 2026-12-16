@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 import { hexToHsv, hsvToHex, type HsvColor } from "../../lib/color";
 import { ColorHueSlider, ColorSaturationValuePlane } from "../ui/color-picker";
 import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const THEME_ROLE_LABELS: Partial<Record<ThemeColorRole, string>> = {
@@ -196,14 +197,16 @@ function ThemeColorPickerPanel({
             <span className="px-1 text-3xs font-semibold uppercase tracking-widest text-muted-foreground">
               HEX
             </span>
-            <span className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2 focus-within:border-ring">
-              <span
-                className="size-3.5 shrink-0 rounded-full"
-                style={{ backgroundColor: currentColor }}
-              />
-              <input
+            <InputGroup className="min-w-0">
+              <InputGroupAddon>
+                <span
+                  className="size-3.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: currentColor }}
+                />
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-label={gt`${{ label }} picker hex value`}
-                className="h-8 min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
+                font="mono"
                 onBlur={() => {
                   setIsEditingText(false);
                   setHexDraft(currentColor);
@@ -213,32 +216,33 @@ function ThemeColorPickerPanel({
                 onFocus={() => {
                   setIsEditingText(true);
                 }}
+                size="compact"
                 spellCheck={false}
                 value={hexDraft}
               />
-            </span>
+            </InputGroup>
           </label>
           <label className="grid min-w-0 gap-1">
             <span className="px-1 text-3xs font-semibold uppercase tracking-widest text-muted-foreground">
               RGB
             </span>
-            <span className="flex min-w-0 items-center rounded-lg border border-input bg-background px-2 focus-within:border-ring">
-              <input
-                aria-label={gt`${{ label }} picker RGB value`}
-                className="h-8 min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
-                onBlur={() => {
-                  setIsEditingText(false);
-                  setHexDraft(currentColor);
-                  setRgbDraft(currentRgb);
-                }}
-                onChange={(event) => handleRgbChange(event.currentTarget.value)}
-                onFocus={() => {
-                  setIsEditingText(true);
-                }}
-                spellCheck={false}
-                value={rgbDraft}
-              />
-            </span>
+            <Input
+              aria-label={gt`${{ label }} picker RGB value`}
+              className="min-w-0"
+              font="mono"
+              onBlur={() => {
+                setIsEditingText(false);
+                setHexDraft(currentColor);
+                setRgbDraft(currentRgb);
+              }}
+              onChange={(event) => handleRgbChange(event.currentTarget.value)}
+              onFocus={() => {
+                setIsEditingText(true);
+              }}
+              size="compact"
+              spellCheck={false}
+              value={rgbDraft}
+            />
           </label>
         </div>
       </div>

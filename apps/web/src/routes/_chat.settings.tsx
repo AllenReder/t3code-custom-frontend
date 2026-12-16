@@ -3,7 +3,8 @@ import { Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react
 import { useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button, GlassButtons } from "../components/ui/button";
+import { GlassControls } from "../components/ui/glass-controls";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
@@ -157,27 +158,34 @@ function SettingsContentLayout() {
 
   return (
     <AppRouteModal label={gt`Settings`}>
-      <div className="relative flex min-h-0 flex-1">
-        <SettingsSidebarNav pathname={navPathname} />
-        <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
-            <SettingsBreadcrumb pathname={pathname} />
-            <div className="ms-auto flex shrink-0 items-center gap-1">
-              {pathname === "/settings/general" ? (
-                <RestoreDeviceDefaultsButton
-                  onRestored={() => setRestoreSignal((value) => value + 1)}
-                />
-              ) : null}
-              <AppRouteModalClose />
+      <GlassControls value>
+        <GlassButtons value>
+          <div className="relative flex min-h-0 flex-1">
+            <SettingsSidebarNav pathname={navPathname} />
+            <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
+                <SettingsBreadcrumb pathname={pathname} />
+                <div className="ms-auto flex shrink-0 items-center gap-1">
+                  {pathname === "/settings/general" ? (
+                    <RestoreDeviceDefaultsButton
+                      onRestored={() => setRestoreSignal((value) => value + 1)}
+                    />
+                  ) : null}
+                  <AppRouteModalClose />
+                </div>
+              </header>
+              <div
+                key={`${contentScopeKey}:${restoreSignal}`}
+                className="min-h-0 flex flex-1 flex-col"
+              >
+                <SettingsScopeBoundary pathname={pathname}>
+                  <Outlet />
+                </SettingsScopeBoundary>
+              </div>
             </div>
-          </header>
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
-            <SettingsScopeBoundary pathname={pathname}>
-              <Outlet />
-            </SettingsScopeBoundary>
           </div>
-        </div>
-      </div>
+        </GlassButtons>
+      </GlassControls>
     </AppRouteModal>
   );
 }

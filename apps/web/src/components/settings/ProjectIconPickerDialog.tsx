@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { SearchField } from "../ui/search-field";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 
@@ -188,25 +189,12 @@ function ProjectIconPickerBody({
 
         {mode === "lucide" ? (
           <>
-            {/* Native search inputs clear on Escape even during IME composition. */}
-            <Input
-              type="text"
-              role="searchbox"
+            <SearchField
+              className="w-full"
               value={query}
               aria-label={gt`Search Lucide icons`}
               placeholder={gt`Search all Lucide icons`}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key !== "Escape" ||
-                  event.nativeEvent.isComposing ||
-                  event.keyCode === 229
-                )
-                  return;
-                if (!query && !event.repeat) return;
-                event.stopPropagation();
-                setQuery("");
-              }}
+              onValueChange={setQuery}
             />
             {/* A fixed height keeps the centered dialog still as results change; the wrapper
                 sizes it because ScrollArea's own `size-full` beats a height class. */}
