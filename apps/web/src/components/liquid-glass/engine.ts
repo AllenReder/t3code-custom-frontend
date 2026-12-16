@@ -3042,8 +3042,10 @@ function createEngine(): GlassEngine | null {
         const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach
         // (t3code) Skip synchronous GPU readback (glanceOf/getImageData) on first capture or resize,
         // where `same` is false and no cross-fade can start anyway.
-        const glanced = same && over > 0 ? glanceOf(around.canvas) : null
-        if (same && glanced && (!a.glance || unlike(glanced, a.glance)) && mixerOf()) {
+        // (t3code) Live glass is only drawing because the page behind it changes: its new picture fades
+        // in without the glance, whose read back of a GPU canvas stalls the main thread on the GPU.
+        const glanced = same && over > 0 && !f.live ? glanceOf(around.canvas) : null
+        if (same && (f.live ? over > 0 : !!glanced && (!a.glance || unlike(glanced, a.glance))) && mixerOf()) {
           begun = true
           a.since = now
           a.over = over
