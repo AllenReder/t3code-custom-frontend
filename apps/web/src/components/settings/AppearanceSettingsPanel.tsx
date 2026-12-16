@@ -21,6 +21,7 @@ import {
   DEFAULT_GLASS_SPEED,
   MAX_GLASS_SPEED,
   MIN_GLASS_SPEED,
+  useComposerGlassSetting,
   useGlassSpeedSetting,
   useGlassTintSetting,
 } from "../../liquidGlassSettings";
@@ -166,6 +167,7 @@ export function AppearanceSettingsPanel() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const [glassSpeed, setGlassSpeed] = useGlassSpeedSetting();
+  const [composerGlass, setComposerGlass] = useComposerGlassSetting();
   const [contextMenuStyle, setContextMenuStyle] = useContextMenuStyleSetting();
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
@@ -299,6 +301,26 @@ export function AppearanceSettingsPanel() {
           description={gt`Set how much tint covers glass menus, cards and popups. Higher makes their text easier to read.`}
           label={gt`Card glass tint`}
           resetLabel={gt`Reset card glass tint to default`}
+        />
+
+        <SettingsRow
+          {...searchableSetting("composer-glass")}
+          description={gt`Draw the message box as liquid glass. Off, it gets a plain frosted background and its buttons stay glass.`}
+          resetAction={
+            composerGlass ? null : (
+              <SettingResetButton
+                ariaLabel={gt`Reset glass message box to default`}
+                onClick={() => setComposerGlass(true)}
+              />
+            )
+          }
+          control={
+            <Switch
+              checked={composerGlass}
+              onCheckedChange={(checked) => setComposerGlass(Boolean(checked))}
+              aria-label={gt`Glass message box`}
+            />
+          }
         />
 
         {isElectron ? (

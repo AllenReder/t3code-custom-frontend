@@ -52,6 +52,13 @@ function applyGlassSpeed(speed: number) {
   setGlassTempo("quick");
 }
 
+const COMPOSER_GLASS_STORAGE_KEY = "t3code:composer-glass";
+
+/** Whether the composer's card is liquid glass, or the frosted CSS pane it falls back to. */
+export function useComposerGlassSetting() {
+  return useLocalStorage(COMPOSER_GLASS_STORAGE_KEY, true, Schema.Boolean);
+}
+
 /**
  * How much tint covers clear glass (0–1), set apart for controls (buttons, fields) and for card
  * and popup surfaces, whose text is read over the page. The kit's own run from 0.6 to 0.85.

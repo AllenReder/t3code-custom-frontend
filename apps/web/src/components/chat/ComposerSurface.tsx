@@ -7,6 +7,7 @@ import { cn } from "~/lib/utils";
 import { useLiveWhileScrolledBehind } from "../../hooks/useLiveWhileScrolledBehind";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { followGlass } from "../liquid-glass/glass-layer";
+import { useComposerGlassSetting } from "../../liquidGlassSettings";
 
 function Shell({
   contextRow = false,
@@ -69,7 +70,6 @@ function Host({ className, ...props }: ComponentProps<"div">) {
 
 function composerMainSurfaceClassName(className?: string) {
   return cn(
-    // The glass card brings a 1px border of its own, in place of the padding.
     "group relative z-10 rounded-composer",
     outlineClasses,
     "after:z-20 after:hidden group-has-data-[composer-banner-surface=attached]/composer-surface:after:block",
@@ -80,12 +80,11 @@ function composerMainSurfaceClassName(className?: string) {
   );
 }
 
-/** The composer's card, of liquid glass. */
-function MainSurface({
-  ref,
-  className,
-  ...props
-}: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
+type MainSurfaceProps = Omit<ComponentProps<"div">, "ref"> & {
+  ref: RefObject<HTMLDivElement | null>;
+};
+
+function GlassMainSurface({ ref, className, ...props }: MainSurfaceProps) {
   const live = useLiveWhileScrolledBehind(ref);
   return (
     <GlassCard
@@ -94,6 +93,30 @@ function MainSurface({
       ref={ref}
       live={live}
       className={composerMainSurfaceClassName(className)}
+    />
+  );
+}
+
+/**
+ * The composer's card: liquid glass, or with the setting off, frosted CSS. The frost is the card's
+ * own, not the shell's pane: glass controls on it see the page through dom-snapshot, which paints
+ * no ::before. The glass card brings a 1px border of its own; the frosted card keeps it as padding.
+ */
+function MainSurface({ className, ...props }: MainSurfaceProps) {
+  const [glass] = useComposerGlassSetting();
+  if (glass) return <GlassMainSurface {...props} className={className} />;
+  return (
+    <div
+      {...props}
+      data-composer-card="frosted"
+      className={composerMainSurfaceClassName(
+        cn(
+          "p-px shadow-lift after:block",
+          "bg-(--chat-composer-glass-surface)/(--glass-opacity) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturation)",
+          "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:bg-(--chat-composer-glass-surface)",
+          className,
+        ),
+      )}
     />
   );
 }

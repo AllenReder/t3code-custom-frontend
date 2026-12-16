@@ -404,6 +404,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency clear frost cover opacity")],
   },
   {
+    id: "composer-glass",
+    title: msg("Glass message box"),
+    to: "/settings/appearance",
+    searchTerms: [msg("composer input prompt liquid glass card background frost plain")],
+  },
+  {
     id: "context-menu-style",
     title: msg("Right-click menus"),
     to: "/settings/appearance",
