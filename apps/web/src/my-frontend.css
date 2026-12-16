@@ -208,8 +208,8 @@ html[data-wallpaper]:not([data-wallpaper-chat="off"])
 }
 /* Siblings, not nested: a backdrop filter under a masked parent would see only that parent.
    Each fades in from --ramp-from over --ramp-span on a smootherstep curve: a linear fade's kinks
-   read as lines where the wallpaper's colour and detail come back. The blur ramps in inside the
-   tint's ramp, so the sides blur progressively. */
+   read as lines where the wallpaper's colour and detail come back. The blur ramps in later,
+   further in than the tint, so the sides blur progressively. */
 html[data-wallpaper] [data-chat-backdrop] > * {
   position: absolute;
   inset: 0;
