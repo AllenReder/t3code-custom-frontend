@@ -454,7 +454,7 @@ export function SavedBackendListRow({
         >
           {environment.pinned ? (
             <>
-              <PinIcon className="size-3.5 fill-current text-foreground group-hover/pin:hidden" />
+              <PinIcon className="size-3.5 fill-current group-hover/pin:hidden" />
               <PinOffIcon className="hidden size-3.5 group-hover/pin:block" />
             </>
           ) : (
