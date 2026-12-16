@@ -80,43 +80,44 @@ function composerMainSurfaceClassName(className?: string) {
   );
 }
 
-type MainSurfaceProps = Omit<ComponentProps<"div">, "ref"> & {
-  ref: RefObject<HTMLDivElement | null>;
-};
+const frostedClasses = [
+  "p-px shadow-lift after:block",
+  "bg-(--chat-composer-glass-surface)/(--glass-opacity) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturation)",
+  "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:bg-(--chat-composer-glass-surface)",
+];
 
-function GlassMainSurface({ ref, className, ...props }: MainSurfaceProps) {
+/**
+ * The composer's card: liquid glass, or frosted CSS. One element either way, so the editor keeps
+ * its undo history and pending sends. The frost is the card's own, not the shell's pane: glass
+ * controls on it see the page through dom-snapshot, which paints no ::before.
+ */
+function MainSurface({
+  ref,
+  className,
+  ...props
+}: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
+  const [glass] = useComposerGlassSetting();
   const live = useLiveWhileScrolledBehind(ref);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks a capsule the way GlassLayer does for glass, from the card's measured size
+  useEffect(() => {
+    const card = ref.current;
+    if (glass || !card) return;
+    return observeResize(card, () => {
+      const radius = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0;
+      card.toggleAttribute(
+        "data-glass-pill",
+        radius >= Math.min(card.offsetWidth, card.offsetHeight) / 2 - 0.5,
+      );
+    });
+  }, [glass, ref]);
   return (
     <GlassCard
       {...props}
-      data-composer-card=""
+      data-composer-card={glass ? "" : "frosted"}
       ref={ref}
+      off={!glass}
       live={live}
-      className={composerMainSurfaceClassName(className)}
-    />
-  );
-}
-
-/**
- * The composer's card: liquid glass, or with the setting off, frosted CSS. The frost is the card's
- * own, not the shell's pane: glass controls on it see the page through dom-snapshot, which paints
- * no ::before. The glass card brings a 1px border of its own; the frosted card keeps it as padding.
- */
-function MainSurface({ className, ...props }: MainSurfaceProps) {
-  const [glass] = useComposerGlassSetting();
-  if (glass) return <GlassMainSurface {...props} className={className} />;
-  return (
-    <div
-      {...props}
-      data-composer-card="frosted"
-      className={composerMainSurfaceClassName(
-        cn(
-          "p-px shadow-lift after:block",
-          "bg-(--chat-composer-glass-surface)/(--glass-opacity) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturation)",
-          "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:bg-(--chat-composer-glass-surface)",
-          className,
-        ),
-      )}
+      className={composerMainSurfaceClassName(cn(!glass && frostedClasses, className))}
     />
   );
 }
