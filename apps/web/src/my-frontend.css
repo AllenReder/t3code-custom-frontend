@@ -174,7 +174,7 @@ html[data-wallpaper] [data-workspace-area="conversation"] {
 }
 html[data-wallpaper]:not([data-wallpaper-chat="off"])
   [data-chat-backdrop]:not([data-preview-panel-mode="inline"] *) {
-  --chat-backdrop-fade: 8rem;
+  --chat-backdrop-fade: 16rem;
   --chat-backdrop-solid: min(
     var(--chat-content-max-width) + 3rem,
     100% - var(--chat-lane-inset-start) - var(--chat-lane-inset-end)
@@ -206,23 +206,46 @@ html[data-wallpaper]:not([data-wallpaper-chat="off"])
     transition: none;
   }
 }
-/* Siblings, not nested: a backdrop filter under a masked parent would see only that parent. */
+/* Siblings, not nested: a backdrop filter under a masked parent would see only that parent.
+   Each fades in from --ramp-from over --ramp-span on a smootherstep curve: a linear fade's kinks
+   read as lines where the wallpaper's colour and detail come back. The blur ramps in later,
+   further in than the tint, so the sides blur progressively. */
 html[data-wallpaper] [data-chat-backdrop] > * {
   position: absolute;
   inset: 0;
+  mask-image: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0) calc(var(--ramp-from) + var(--ramp-span) * 0),
+    rgb(0 0 0 / 0.009) calc(var(--ramp-from) + var(--ramp-span) * 0.1),
+    rgb(0 0 0 / 0.058) calc(var(--ramp-from) + var(--ramp-span) * 0.2),
+    rgb(0 0 0 / 0.163) calc(var(--ramp-from) + var(--ramp-span) * 0.3),
+    rgb(0 0 0 / 0.317) calc(var(--ramp-from) + var(--ramp-span) * 0.4),
+    rgb(0 0 0 / 0.5) calc(var(--ramp-from) + var(--ramp-span) * 0.5),
+    rgb(0 0 0 / 0.683) calc(var(--ramp-from) + var(--ramp-span) * 0.6),
+    rgb(0 0 0 / 0.837) calc(var(--ramp-from) + var(--ramp-span) * 0.7),
+    rgb(0 0 0 / 0.942) calc(var(--ramp-from) + var(--ramp-span) * 0.8),
+    rgb(0 0 0 / 0.991) calc(var(--ramp-from) + var(--ramp-span) * 0.9),
+    rgb(0 0 0 / 1) calc(var(--ramp-from) + var(--ramp-span) * 1),
+    rgb(0 0 0 / 1) calc(100% - var(--ramp-from) - var(--ramp-span) * 1),
+    rgb(0 0 0 / 0.991) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.9),
+    rgb(0 0 0 / 0.942) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.8),
+    rgb(0 0 0 / 0.837) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.7),
+    rgb(0 0 0 / 0.683) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.6),
+    rgb(0 0 0 / 0.5) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.5),
+    rgb(0 0 0 / 0.317) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.4),
+    rgb(0 0 0 / 0.163) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.3),
+    rgb(0 0 0 / 0.058) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.2),
+    rgb(0 0 0 / 0.009) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.1),
+    rgb(0 0 0 / 0) calc(100% - var(--ramp-from) - var(--ramp-span) * 0)
+  );
 }
 html[data-wallpaper] [data-chat-backdrop] > :first-child {
+  --ramp-from: 0px;
+  --ramp-span: calc(var(--chat-backdrop-fade) * 0.75);
   backdrop-filter: var(--app-wallpaper-chat-soft-filter, none);
   background-color: color-mix(
     in srgb,
     var(--background) var(--app-wallpaper-chat-tint, 0%),
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black calc(var(--chat-backdrop-fade) / 2),
-    black calc(100% - var(--chat-backdrop-fade) / 2),
     transparent
   );
 }
@@ -230,14 +253,9 @@ html[data-wallpaper-chat="tint"] [data-chat-backdrop] > :last-child {
   display: none;
 }
 html[data-wallpaper] [data-chat-backdrop] > :last-child {
+  --ramp-from: calc(var(--chat-backdrop-fade) * 0.25);
+  --ramp-span: calc(var(--chat-backdrop-fade) * 0.75);
   backdrop-filter: var(--app-wallpaper-chat-filter, none);
-  mask-image: linear-gradient(
-    to right,
-    transparent calc(var(--chat-backdrop-fade) / 4),
-    black var(--chat-backdrop-fade),
-    black calc(100% - var(--chat-backdrop-fade)),
-    transparent calc(100% - var(--chat-backdrop-fade) / 4)
-  );
 }
 html[data-wallpaper] [data-slot="sidebar-inner"] {
   background: color-mix(in srgb, var(--sidebar) 45%, transparent);
