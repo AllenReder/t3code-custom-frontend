@@ -409,6 +409,25 @@ html[data-wallpaper]
 :where([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
   corner-shape: squircle;
 }
+/* Chromium clips by a continuous corner with one sheet-sized mask per composited layer inside it.
+   Settings holds dozens of glass canvases, so on a 2x screen the masks used up its tile memory and
+   the page drew only the glass. The sheet doesn't clip; what reaches its corners draws its own. */
+@media (min-width: 40rem) {
+  [data-app-modal] {
+    overflow: visible;
+  }
+  [data-app-modal] [data-workspace-area="settings-nav"] {
+    border-start-start-radius: calc(var(--radius-2xl) - 1px);
+    border-end-start-radius: calc(var(--radius-2xl) - 1px);
+    corner-shape: squircle;
+  }
+  /* Its search overlay spans the sheet below md. */
+  @media (width < 48rem) {
+    [data-app-modal] [data-workspace-area="settings-nav"][class~="max-md:absolute"] {
+      border-radius: calc(var(--radius-2xl) - 1px);
+    }
+  }
+}
 
 /* An attached composer card's tucked-in bottom is masked away: the composer's glass shows the chat
    there, not the card under it. One gradient, so glass behind it reads the mask too (dom-snapshot);
