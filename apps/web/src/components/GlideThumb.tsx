@@ -13,7 +13,13 @@ function runningAnimations(item: Element, box: Element) {
   const found: Animation[] = [];
   for (let node: Element | null = item; node && node !== box; node = node.parentElement) {
     for (const animation of node.getAnimations()) {
-      if (animation.playState === "running") found.push(animation);
+      if (
+        animation.playState === "running" &&
+        animation.effect instanceof KeyframeEffect &&
+        animation.effect.getKeyframes().some((frame) => "transform" in frame)
+      ) {
+        found.push(animation);
+      }
     }
   }
   return found;
@@ -145,12 +151,9 @@ function createGlide(
     thumb.style.width = `${item.offsetWidth}px`;
     if (matchCorners) thumb.style.borderRadius = view.getComputedStyle(item).borderRadius;
     const keyChanged = wantedKey !== placedKey;
-    // Nothing moved: leave a glide under way alone.
-    if (visible && !keyChanged && rest?.top === top && rest.bottom === bottom) return;
-    // The new choice has not reached the DOM yet; keep the glide for when it does.
-    if (keyChanged && item === placedItem && rest?.top === top) return;
-    // The chosen row is sliding to its new place (a reorder). Hand the fill back to the row until
-    // it lands, since the thumb cannot follow a transform it does not own.
+    // The chosen row is sliding to its place (a reorder, or rows riding a scroll the list clamped,
+    // which leaves its offset as it was). Hand the fill back to the row until it lands, since the
+    // thumb cannot follow a transform it does not own.
     const moving = keyChanged ? [] : runningAnimations(item, box);
     if (moving.length > 0) {
       yielding = true;
@@ -163,6 +166,10 @@ function createGlide(
       });
       return;
     }
+    // Nothing moved: leave a glide under way alone.
+    if (visible && !keyChanged && rest?.top === top && rest.bottom === bottom) return;
+    // The new choice has not reached the DOM yet; keep the glide for when it does.
+    if (keyChanged && item === placedItem && rest?.top === top) return;
     placedKey = wantedKey;
     placedItem = item;
     const glide =
