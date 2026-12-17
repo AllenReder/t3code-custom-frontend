@@ -29,6 +29,9 @@
   --radius-glass-card: calc(25 * var(--eq));
   /* What fills a glass-card corner inside its 1px frame (the Settings nav). */
   --radius-glass-card-inner: calc(24 * var(--eq));
+  /* A user message looks like a 17px circle: under half the height of two lines of text, so only a
+     one-line one is a capsule. */
+  --radius-message: calc(17 * var(--eq));
   --shadow-lift: var(--lift-shadow);
   --shadow-lift-row: var(--lift-row-shadow);
 }
@@ -176,7 +179,7 @@ html[data-wallpaper] [data-workspace-area="conversation"] {
 [data-chat-backdrop] {
   display: none;
 }
-html[data-wallpaper]:not([data-wallpaper-chat="off"])
+html[data-wallpaper]:not([data-wallpaper-chat="off"], [data-chat-surface="turn"])
   [data-chat-backdrop]:not([data-preview-panel-mode="inline"] *) {
   --chat-backdrop-fade: 16rem;
   --chat-backdrop-solid: min(
@@ -274,6 +277,86 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
   --ramp-from: calc(var(--chat-backdrop-fade) * 0.25);
   --ramp-span: calc(var(--chat-backdrop-fade) * 0.75);
   backdrop-filter: var(--app-wallpaper-chat-filter, none);
+}
+/* A user message has the continuous corner of the turn cards and the composer, grouped corners
+   included; capsuleRef marks a one-line one, drawn as a capsule. */
+[data-user-message-bubble] {
+  border-radius: var(--radius-message);
+  corner-shape: squircle;
+}
+[data-user-message-bubble][data-capsule] {
+  corner-shape: round;
+}
+/* Turn cards (Settings → Appearance → Chat backdrop): the same blur and tint as one card behind
+   each agent turn, in place of the band. turnBackdrops.ts draws the cards and marks the canvas. */
+[data-turn-cards] {
+  --turn-card-inset: 0.75rem;
+}
+[data-turn-cards] [data-turn] > .chat-content-lane {
+  padding-inline: var(--turn-card-inset);
+}
+/* ChatCanvas measures a wide HTML preview's offset from the unpadded lane. */
+[data-turn-cards] .html-preview-lane {
+  margin-inline-start: calc(
+    var(--html-preview-lane-offset, var(--turn-card-inset)) - var(--turn-card-inset)
+  );
+}
+[data-turn-cards] :is([data-turn-edge="start"], [data-turn-edge="both"]) > .chat-content-lane {
+  padding-top: 0.75rem;
+}
+[data-turn-cards] :is([data-turn-edge="end"], [data-turn-edge="both"]) > .chat-content-lane {
+  padding-bottom: 0.5rem;
+}
+[data-turn-cards] .messages-timeline-row-frame:not([data-turn]) [data-message-role="user"] {
+  padding-top: 1rem;
+}
+/* A masked ancestor is a backdrop root: under the timeline's top fade a card would see only the
+   scroller's own content, never the wallpaper. */
+[data-turn-cards] .messages-timeline-scroll {
+  mask-image: none;
+}
+[data-turn-cards] .legend-list-content-container > div {
+  isolation: isolate;
+}
+[data-turn-backdrops] {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+/* Not display: none. turnBackdrops.ts measures the cards, and an undrawn card measures 0px. */
+html[data-wallpaper-chat="off"] [data-turn-backdrops] {
+  visibility: hidden;
+}
+[data-turn-backdrops] > div {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  max-width: var(--chat-content-max-width);
+  background-color: color-mix(
+    in srgb,
+    var(--background) var(--app-wallpaper-chat-tint, 0%),
+    transparent
+  );
+  backdrop-filter: var(--app-wallpaper-chat-card-filter, none);
+  corner-shape: squircle;
+  transition: height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-turn-backdrops] > [data-instant] {
+  transition: none;
+}
+[data-turn-backdrops] > [data-open] {
+  border-start-start-radius: var(--radius-glass-card);
+  border-start-end-radius: var(--radius-glass-card);
+}
+[data-turn-backdrops] > [data-closed] {
+  border-end-start-radius: var(--radius-glass-card);
+  border-end-end-radius: var(--radius-glass-card);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-turn-backdrops] > div {
+    transition: none;
+  }
 }
 html[data-wallpaper] [data-slot="sidebar-inner"] {
   background: color-mix(in srgb, var(--sidebar) 45%, transparent);

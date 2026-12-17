@@ -19,6 +19,8 @@ import {
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { usePanelAnimationSettings } from "../../panelAnimations";
 import { observeResize } from "../../lib/observeResize";
+import { useChatSurface, useWallpaperRevision } from "../../wallpaper";
+import { startTurnBackdrops } from "./turnBackdrops";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   CHAT_LANE_CLOSE_MS,
@@ -106,6 +108,16 @@ export function ChatCanvas({
   useLayoutEffect(() => {
     setChatColumn(elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null);
   }, []);
+  const wallpaper = useWallpaperRevision();
+  const [chatSurface] = useChatSurface();
+  const turnCards = wallpaper !== null && chatSurface === "turn";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the turn cards, DOM outside React behind the timeline's rows
+  useEffect(() => {
+    const element = elementRef.current;
+    // Like the band: a side chat in the inline right panel sits on the panel's own tint.
+    if (!turnCards || !element || element.closest('[data-preview-panel-mode="inline"]')) return;
+    return startTurnBackdrops(element);
+  }, [turnCards]);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store

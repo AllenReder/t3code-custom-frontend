@@ -104,6 +104,7 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { capsuleRef } from "../../lib/capsule";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -437,6 +438,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
           expanded && "w-full",
         )}
         data-user-message-bubble=""
+        ref={capsuleRef}
       >
         <MessageAuthorHeading>{gt`Automation`}</MessageAuthorHeading>
         <FoldedMessageHeader
@@ -1094,6 +1096,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           folded && expanded && "w-full",
         )}
         data-user-message-bubble=""
+        ref={capsuleRef}
       >
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText || filesAboveText ? null : (
