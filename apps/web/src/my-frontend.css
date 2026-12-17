@@ -24,6 +24,8 @@
   --radius-glass-tab-inset: calc(9 * var(--eq));
   /* A whole surface, glass or solid: a dialog, a card popover. */
   --radius-glass-card: calc(25 * var(--eq));
+  /* What fills a glass-card corner inside its 1px frame (the Settings nav). */
+  --radius-glass-card-inner: calc(24 * var(--eq));
   --shadow-lift: var(--lift-shadow);
   --shadow-lift-row: var(--lift-row-shadow);
 }
@@ -413,20 +415,32 @@ html[data-wallpaper]
    Settings holds dozens of glass canvases, so on a 2x screen the masks used up its tile memory and
    the page drew only the glass. The sheet doesn't clip; what reaches its corners draws its own. */
 @media (min-width: 40rem) {
+  /* Concentric with the 32px search capsule and the 28px close button 9px inside it. */
   [data-app-modal] {
     overflow: visible;
+    border-radius: var(--radius-glass-card);
   }
   [data-app-modal] [data-workspace-area="settings-nav"] {
-    border-start-start-radius: calc(var(--radius-2xl) - 1px);
-    border-end-start-radius: calc(var(--radius-2xl) - 1px);
+    border-start-start-radius: var(--radius-glass-card-inner);
+    border-end-start-radius: var(--radius-glass-card-inner);
     corner-shape: squircle;
   }
   /* Its search overlay spans the sheet below md. */
   @media (width < 48rem) {
     [data-app-modal] [data-workspace-area="settings-nav"][class~="max-md:absolute"] {
-      border-radius: calc(var(--radius-2xl) - 1px);
+      border-radius: var(--radius-glass-card-inner);
     }
   }
+  /* The page scrollbar runs to the sheet's bottom edge and would cross its corner; stop it short
+     rather than clip the scroller (see above). */
+  [data-app-modal] [data-settings-page-scroll]::-webkit-scrollbar-track {
+    margin-block-end: calc(16 * var(--eq));
+  }
+}
+
+/* Settings sections are one line each, so their rows are capsules. */
+[data-workspace-area="settings-nav"] [data-slot="sidebar-menu-button"] {
+  border-radius: 9999px;
 }
 
 /* An attached composer card's tucked-in bottom is masked away: the composer's glass shows the chat
