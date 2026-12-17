@@ -271,21 +271,22 @@ export function ChatCanvas({
       for (const target of targets) target.style.willChange = "";
       if (lastStableRef.current) lastStableRef.current.centerX = readLaneCenterX(element);
       if (element.ownerDocument.documentElement.hasAttribute("data-wallpaper")) {
-        const shell = element.querySelector('[data-slot="composer-shell"]');
-        if (shell) {
-          const hosts = Array.from(
-            shell.querySelectorAll("[data-glass-host]:not([data-glass-tinted])"),
+        // The docked details card jumps to its place at once, so only this end of the glide
+        // tells its static glass that the backdrop behind it has stopped moving.
+        const hosts = Array.from(
+          element.querySelectorAll(
+            '[data-slot="composer-shell"] [data-glass-host]:not([data-glass-tinted]), [data-thread-details-panel="inline"] [data-glass-host]:not([data-glass-tinted])',
+          ),
+        );
+        hosts.forEach((glassHost, index) => {
+          const timer = window.setTimeout(
+            () => {
+              if (!disposed) glassHost.dispatchEvent(new Event("glass-repaint"));
+            },
+            60 + index * 50,
           );
-          hosts.forEach((glassHost, index) => {
-            const timer = window.setTimeout(
-              () => {
-                if (!disposed) glassHost.dispatchEvent(new Event("glass-repaint"));
-              },
-              60 + index * 50,
-            );
-            repaintTimers.push(timer);
-          });
-        }
+          repaintTimers.push(timer);
+        });
       }
     };
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
