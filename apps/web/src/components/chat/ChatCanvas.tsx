@@ -96,6 +96,7 @@ export function ChatCanvas({
   const detailsCardWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const [chatColumn, setChatColumn] = useState<HTMLElement | null>(null);
+  const [backdropHost, setBackdropHost] = useState<HTMLElement | null>(null);
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   const lastStableRef = useRef<{
@@ -104,19 +105,22 @@ export function ChatCanvas({
     centerX: number;
   } | null>(null);
   const panelSlidingRef = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the chat column in the DOM, which the wallpaper backdrop is portaled into
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the chat column in the DOM, and where the wallpaper backdrop is portaled
   useLayoutEffect(() => {
-    setChatColumn(elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null);
+    const column = elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null;
+    setChatColumn(column);
+    // A side chat's backdrop covers the whole right panel, its tabs and header too, as the main
+    // chat's reaches under the thread header.
+    setBackdropHost(
+      elementRef.current?.closest<HTMLElement>('[data-preview-panel-mode="inline"]') ?? column,
+    );
   }, []);
   const wallpaper = useWallpaperRevision();
   const [chatSurface] = useChatSurface();
   const turnCards = wallpaper !== null && chatSurface === "turn";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the turn cards, DOM outside React behind the timeline's rows
   useEffect(() => {
-    const element = elementRef.current;
-    // Like the band: a side chat in the inline right panel sits on the panel's own tint.
-    if (!turnCards || !element || element.closest('[data-preview-panel-mode="inline"]')) return;
-    return startTurnBackdrops(element);
+    if (turnCards && elementRef.current) return startTurnBackdrops(elementRef.current);
   }, [turnCards]);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
@@ -369,7 +373,7 @@ export function ChatCanvas({
           } as CSSProperties
         }
       >
-        {chatColumn
+        {backdropHost
           ? createPortal(
               // In the column, ahead of the header: liquid glass orders its picture per parent,
               // and would otherwise paint this over the header or leave it out above the canvas.
@@ -391,7 +395,7 @@ export function ChatCanvas({
                 <div />
                 <div />
               </div>,
-              chatColumn,
+              backdropHost,
             )
           : null}
         <div

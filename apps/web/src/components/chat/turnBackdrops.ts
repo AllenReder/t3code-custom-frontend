@@ -43,9 +43,12 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
     for (const element of instant) delete element.dataset.instant;
     instant = [];
 
+    // A row, not the list's header (a side chat's "Context from" line), which sits outside it.
     const found =
       canvas
-        .querySelector<HTMLElement>(".messages-timeline-scroll .messages-timeline-row-frame")
+        .querySelector<HTMLElement>(
+          ".messages-timeline-scroll .messages-timeline-row-frame [data-timeline-row-id]",
+        )
         ?.closest<HTMLElement>(".legend-list-content-container > div") ?? null;
     const replaced = found !== container;
     if (replaced) {
