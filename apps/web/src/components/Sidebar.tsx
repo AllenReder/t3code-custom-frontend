@@ -281,6 +281,7 @@ import {
 } from "../composerDraftStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { GlideThumb } from "./GlideThumb";
+import { SidebarBackdrop } from "./sidebar/SidebarBackdrop";
 import {
   SidebarSearchResultRow,
   SortableThreadRow,
@@ -3508,6 +3509,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"
+        backdrop={<SidebarBackdrop />}
         fixedHeader={
           <SidebarGroup className="z-[1]">
             <SidebarThreadHeader

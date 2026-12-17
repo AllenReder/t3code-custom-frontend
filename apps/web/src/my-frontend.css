@@ -260,12 +260,30 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 html[data-wallpaper] [data-slot="sidebar-inner"] {
   background: color-mix(in srgb, var(--sidebar) 45%, transparent);
 }
-/* The right panel is tinted like the left sidebar. Each of its views stacks more full-bleed layers
-   of the panel's colour, which are cleared. Kept: what covers scrolling content (overlays, sticky
-   headers), controls and cards (ui/ primitives carry data-slot, the rest are rounded), and a side
-   chat's own content, which follows the main chat's rules above. */
+/* The sidebar blur (added like the chat's) frosts the list behind its rows only; SidebarBackdrop
+   masks it to them. It reaches past the list by one fade, so a band at either end fades out over
+   the search row or the buttons below. Under the sidebar's tint (z-index -1), so the tint lies on
+   the blur as it does on the wallpaper elsewhere. */
+[data-sidebar-backdrop] {
+  display: none;
+}
+html[data-wallpaper][data-wallpaper-sidebar] [data-sidebar-backdrop] {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  inset-block: -3rem;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: var(--app-wallpaper-sidebar-filter);
+}
+/* The right panel is tinted like the left sidebar, and blurred as one surface by the sidebar blur.
+   Each of its views stacks more full-bleed layers of the panel's colour, which are cleared. Kept:
+   what covers scrolling content (overlays, sticky headers), controls and cards (ui/ primitives
+   carry data-slot, the rest are rounded), and a side chat's own content, which follows the main
+   chat's rules above. */
 html[data-wallpaper] [data-preview-panel-mode="inline"] {
   background: color-mix(in srgb, var(--background) 45%, transparent);
+  backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
 }
 html[data-wallpaper]
   [data-preview-panel-mode="inline"]
