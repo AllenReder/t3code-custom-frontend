@@ -698,6 +698,8 @@ function Toasts({ position }: { position: ToastPosition }) {
                 "data-expanded:data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+100%+var(--toast-inset)))]",
               )}
               data-position={position}
+              // Toasts behind the front one scale from their top edge, not their centre.
+              data-glass-scaled
               key={toast.id}
               onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
               // A transform moves the glass without resizing it, so it is followed while it slides.
