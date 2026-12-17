@@ -162,6 +162,8 @@ function createGlide(
       visible &&
       keyChanged &&
       rest !== null &&
+      // Glass drawn on a thumb stretched across a long list would need a canvas just as tall.
+      !(stretchBy === "height" && Math.abs(top - rest.top) > view.innerHeight) &&
       !view.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (glide) glideTo(top, bottom);
     else settle(top, bottom);
@@ -247,6 +249,7 @@ export function GlideThumb(props: {
 }) {
   const thumbRef = useRef<HTMLSpanElement & HTMLLIElement & HTMLDivElement>(null);
   const glideRef = useRef<ReturnType<typeof createGlide> | null>(null);
+  const choiceRef = useRef<{ key: string | null; off: boolean } | null>(null);
   const observeStyle = props.observeStyle ?? false;
   const onMove = props.onMove;
   const stretchBy = props.stretchBy ?? "scale";
@@ -257,15 +260,18 @@ export function GlideThumb(props: {
     if (!thumb) return;
     const glide = createGlide(thumb, observeStyle, stretchBy, matchCorners, () => onMove?.(thumb));
     glideRef.current = glide;
+    // A glide made again for new options picks up the choice the last one had.
+    if (choiceRef.current) glide.choose(choiceRef.current.key, choiceRef.current.off);
     return () => {
       glide.dispose();
       glideRef.current = null;
     };
-  }, [observeStyle, stretchBy, matchCorners, onMove, thumbRef, glideRef]);
+  }, [observeStyle, stretchBy, matchCorners, onMove, thumbRef, glideRef, choiceRef]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands a new choice to the DOM-driven glide before paint, so it springs from where the thumb stood.
   useLayoutEffect(() => {
-    glideRef.current?.choose(props.chosenKey, props.disabled ?? false);
-  }, [props.chosenKey, props.disabled, glideRef]);
+    choiceRef.current = { key: props.chosenKey, off: props.disabled ?? false };
+    glideRef.current?.choose(choiceRef.current.key, choiceRef.current.off);
+  }, [props.chosenKey, props.disabled, glideRef, choiceRef]);
   const Tag = props.as ?? "span";
   return (
     <Tag
