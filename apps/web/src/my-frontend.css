@@ -411,18 +411,22 @@ html[data-wallpaper]
 :where([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
   corner-shape: squircle;
 }
-/* Chromium clips by a continuous corner with one sheet-sized mask per composited layer inside it.
-   Settings holds dozens of glass canvases, so on a 2x screen the masks used up its tile memory and
-   the page drew only the glass. The sheet doesn't clip; what reaches its corners draws its own. */
 @media (min-width: 40rem) {
   /* Concentric with the 32px search capsule and the 28px close button 9px inside it. */
   [data-app-modal] {
-    overflow: visible;
     border-radius: var(--radius-glass-card);
   }
   [data-app-modal] [data-workspace-area="settings-nav"] {
     border-start-start-radius: var(--radius-glass-card-inner);
     border-end-start-radius: var(--radius-glass-card-inner);
+    corner-shape: squircle;
+  }
+  /* The nav's scroll area clips by the nav's corners (rounded-[inherit]); corner-shape doesn't
+     inherit, and a round arc that large cuts into the search field. */
+  [data-app-modal]
+    [data-workspace-area="settings-nav"]
+    > :has(> [data-slot="scroll-area-viewport"]),
+  [data-app-modal] [data-workspace-area="settings-nav"] [data-slot="scroll-area-viewport"] {
     corner-shape: squircle;
   }
   /* Its search overlay spans the sheet below md. */
@@ -431,15 +435,28 @@ html[data-wallpaper]
       border-radius: var(--radius-glass-card-inner);
     }
   }
-  /* The page scrollbar runs to the sheet's bottom edge and would cross its corner; stop it short
-     rather than clip the scroller (see above). */
-  [data-app-modal] [data-settings-page-scroll]::-webkit-scrollbar-track {
-    margin-block-end: calc(16 * var(--eq));
+  /* Chromium clips by a continuous corner with one sheet-sized mask per composited layer inside it.
+     Settings holds dozens of glass canvases, so on a 2x screen the masks used up its tile memory and
+     the page drew only the glass. There the sheet doesn't clip; what reaches its corners draws its
+     own. Without continuous corners the sheet keeps its plain clip. */
+  @supports (corner-shape: squircle) {
+    [data-app-modal] {
+      overflow: visible;
+    }
+    /* The Settings page scrollbar and the Usage page's run to the sheet's bottom edge: stop them
+       short of its corner. */
+    [data-app-modal] [data-settings-page-scroll]::-webkit-scrollbar-track {
+      margin-block-end: calc(16 * var(--eq));
+    }
+    [data-app-modal] > * > * > [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+      margin-block-end: calc(16 * var(--eq));
+    }
   }
 }
 
-/* Settings sections are one line each, so their rows are capsules. */
-[data-workspace-area="settings-nav"] [data-slot="sidebar-menu-button"] {
+/* Settings sections are one line each, so their rows are capsules; search results have two. */
+[data-workspace-area="settings-nav"]
+  [data-slot="sidebar-menu-button"]:not(:has([data-slot="picker-row-description"])) {
   border-radius: 9999px;
 }
 
