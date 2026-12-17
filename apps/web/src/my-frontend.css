@@ -289,6 +289,11 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-user-message-bubble][data-capsule] {
   corner-shape: round;
 }
+/* A thread's hover card takes the corners of the sidebar thread card it opens beside. */
+[data-slot="tooltip-popup"]:has(> [data-slot="tooltip-viewport"] > [data-thread-hover-card]) {
+  border-radius: var(--radius-thread-card);
+  corner-shape: squircle;
+}
 /* Turn cards (Settings → Appearance → Chat backdrop): the same blur and tint as one card behind
    each agent turn, in place of the band. turnBackdrops.ts draws the cards and marks the canvas. */
 [data-turn-cards] {
