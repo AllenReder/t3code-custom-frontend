@@ -4,6 +4,8 @@ import { observeResize } from "~/lib/observeResize";
 
 import { type Band, bandMask, bandsOf } from "./SidebarBackdrop.logic";
 
+const ROWS = '[data-sidebar-row], [role="option"]';
+
 /**
  * The sidebar list's wallpaper blur, drawn only behind its rows: one band per run of rows, each
  * fading out beyond its ends, and runs closer than two fades merged into one. It sits outside the
@@ -18,32 +20,42 @@ export function SidebarBackdrop() {
       ":scope > [data-slot=scroll-area-viewport]",
     );
     if (!layer || !viewport) return;
-    // Rows in the list's content, px from its top: read only when rows change, not on scroll.
-    let rows: Band[] = [];
+    // Runs of rows in the list's content, px from its top: read only when rows change, not on scroll.
+    let runs: Band[] = [];
     let stale = true;
     let frame = 0;
     let shownMask = "";
-    const measure = () => {
+    const measure = (fade: number) => {
       const origin = viewport.getBoundingClientRect().top - viewport.scrollTop;
-      rows = Array.from(viewport.querySelectorAll("[data-sidebar-row]"), (row) => {
-        const box = row.getBoundingClientRect();
+      const rows = Array.from(viewport.querySelectorAll(ROWS), (row) => {
+        // A thread's list item skips laying out its row while offscreen; its own box is cheap.
+        const box = (row.closest("[data-thread-item]") ?? row).getBoundingClientRect();
         return { top: box.top - origin, bottom: box.bottom - origin };
       })
         .filter((row) => row.bottom > row.top)
         .toSorted((a, b) => a.top - b.top);
+      runs = bandsOf(rows, 2 * fade);
+      // Rows sliding into place (a reorder) were read mid-slide: read them again where they land.
+      const moving = viewport
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        );
+      if (moving.length > 0) {
+        void Promise.allSettled(moving.map((animation) => animation.finished)).then(onChange);
+      }
     };
     const paint = () => {
       frame = 0;
       // Hidden (no wallpaper, or no sidebar blur): nothing to mask until it shows and resizes.
       if (layer.offsetHeight === 0) return;
-      if (stale) measure();
-      stale = false;
       const fade = viewport.offsetTop - layer.offsetTop;
+      if (stale) measure(fade);
+      stale = false;
       const shift = fade - viewport.scrollTop;
-      const bands = bandsOf(rows, 2 * fade).map((band) => ({
-        top: band.top + shift,
-        bottom: band.bottom + shift,
-      }));
+      const bands = runs.map((run) => ({ top: run.top + shift, bottom: run.bottom + shift }));
       const mask = bandMask(bands, { top: fade, bottom: fade + viewport.clientHeight }, fade);
       if (mask === shownMask) return;
       shownMask = mask;
@@ -58,7 +70,11 @@ export function SidebarBackdrop() {
     const stopResizes = [layer, viewport, ...viewport.children].map((element) =>
       observeResize(element, onChange),
     );
-    const mutations = new MutationObserver(onChange);
+    // Rows coming, going or reordering; not what changes inside one (a title, a status).
+    const mutations = new MutationObserver((records) => {
+      const inRow = (node: Node) => node instanceof Element && node.closest(ROWS) !== null;
+      if (!records.every((record) => inRow(record.target))) onChange();
+    });
     mutations.observe(viewport, { childList: true, subtree: true });
     viewport.addEventListener("scroll", onScroll, { passive: true });
     paint();
