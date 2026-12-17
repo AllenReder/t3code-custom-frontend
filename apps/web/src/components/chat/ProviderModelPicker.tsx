@@ -340,7 +340,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const expanding = !compact;
     const timing = {
-      duration: expanding ? 280 : 240,
+      duration: expanding ? 450 : 240,
       easing: "cubic-bezier(0.22, 1, 0.36, 1)",
     };
     const onGlass = glass.resizeFrom(from);
@@ -367,7 +367,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     }
     frame
       .querySelector("[data-model-picker-top]")
-      ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: expanding ? 220 : 180 });
+      ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: expanding ? 350 : 180 });
     if (morph) {
       stopMorph.current = morphInto(morph, frame, timing, rise);
     }
