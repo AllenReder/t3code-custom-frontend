@@ -548,12 +548,14 @@ export type TimelineTurnEdge = "start" | "middle" | "end" | "both";
 
 /**
  * Agent rows between two user messages form one turn, named after the user message before it
- * (`null` before the first). The name holds while the turn's own rows fold or regroup.
+ * (`null` before the first). The name holds while the turn's own rows fold or regroup. The
+ * latest turn is the one the timeline ends with, if any.
  */
 export function timelineTurnSlots(rows: ReadonlyArray<MessagesTimelineRow>) {
-  const slots = new Map<string, { turn: string; edge: TimelineTurnEdge }>();
+  const slots = new Map<string, { turn: string; edge: TimelineTurnEdge; latest: boolean }>();
   const isUser = (row: MessagesTimelineRow | undefined) =>
     row?.kind === "message" && row.message.role === "user";
+  const latestFrom = rows.findLastIndex(isUser) + 1;
   let turn = "null";
   rows.forEach((row, index) => {
     if (isUser(row)) {
@@ -565,6 +567,7 @@ export function timelineTurnSlots(rows: ReadonlyArray<MessagesTimelineRow>) {
     slots.set(row.id, {
       turn,
       edge: start && end ? "both" : start ? "start" : end ? "end" : "middle",
+      latest: index >= latestFrom,
     });
   });
   return slots;

@@ -277,8 +277,17 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 }
 /* Turn cards (Settings → Appearance → Chat backdrop): the same blur and tint as one card behind
    each agent turn, in place of the band. turnBackdrops.ts draws the cards and marks the canvas. */
+[data-turn-cards] {
+  --turn-card-inset: 0.75rem;
+}
 [data-turn-cards] [data-turn] > .chat-content-lane {
-  padding-inline: 0.75rem;
+  padding-inline: var(--turn-card-inset);
+}
+/* ChatCanvas measures a wide HTML preview's offset from the unpadded lane. */
+[data-turn-cards] .html-preview-lane {
+  margin-inline-start: calc(
+    var(--html-preview-lane-offset, var(--turn-card-inset)) - var(--turn-card-inset)
+  );
 }
 [data-turn-cards] :is([data-turn-edge="start"], [data-turn-edge="both"]) > .chat-content-lane {
   padding-top: 0.75rem;
@@ -303,8 +312,9 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
   inset: 0;
   pointer-events: none;
 }
+/* Not display: none. turnBackdrops.ts measures the cards, and an undrawn card measures 0px. */
 html[data-wallpaper-chat="off"] [data-turn-backdrops] {
-  display: none;
+  visibility: hidden;
 }
 [data-turn-backdrops] > div {
   position: absolute;

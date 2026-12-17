@@ -1633,6 +1633,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         className="messages-timeline-row-frame"
         data-turn={turnSlots.get(item.id)?.turn}
         data-turn-edge={turnSlots.get(item.id)?.edge}
+        data-turn-latest={turnSlots.get(item.id)?.latest || undefined}
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
         onPauseCapture={(event) => onAudioPlaybackChange(item.id, event)}
         onEndedCapture={(event) => onAudioPlaybackChange(item.id, event)}

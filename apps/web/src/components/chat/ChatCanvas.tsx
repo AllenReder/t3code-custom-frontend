@@ -113,7 +113,10 @@ export function ChatCanvas({
   const turnCards = wallpaper !== null && chatSurface === "turn";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the turn cards, DOM outside React behind the timeline's rows
   useEffect(() => {
-    if (turnCards && elementRef.current) return startTurnBackdrops(elementRef.current);
+    const element = elementRef.current;
+    // Like the band: a side chat in the inline right panel sits on the panel's own tint.
+    if (!turnCards || !element || element.closest('[data-preview-panel-mode="inline"]')) return;
+    return startTurnBackdrops(element);
   }, [turnCards]);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
