@@ -31,6 +31,8 @@ export type GlassCardProps = {
   live?: boolean
   /** (t3code) Nothing scrolls behind the card (see GlassLayer's `still`). */
   still?: boolean
+  /** (t3code) No glass: a plain box of yours around the same children, so turning the glass on or off keeps them mounted. */
+  off?: boolean
   /** Fine-tuning of the glass: tint colour, a rim line, frost mix, bend, light and shadow. Merged over the card's own. */
   optics?: GlassOptics
   className?: string
@@ -84,7 +86,7 @@ const fallback: Record<GlassMaterial, string> = {
   tinted: '',
 }
 
-export function GlassCard({ children, material = 'clear', tint, blur = BLUR, live = false, still = false, optics, className = '', style, ...rest }: GlassCardProps) {
+export function GlassCard({ children, material = 'clear', tint, blur = BLUR, live = false, still = false, off = false, optics, className = '', style, ...rest }: GlassCardProps) {
   // Rounded unless you bring your own corners: any `rounded-*` class replaces the default
   // (the stylesheet's order, not the class order, would otherwise decide which one wins).
   const corners = /(^|\s)!?rounded-/.test(className) ? '' : 'rounded-[28px]'
@@ -111,12 +113,13 @@ export function GlassCard({ children, material = 'clear', tint, blur = BLUR, liv
     }),
     [optics, tint],
   )
+  // (t3code) Off, the glass and its shadow leave empty slots, so the children keep their place.
   return (
-    <div data-glass-host="" className={`${corners} ${fallback[material]} ${className}`} style={{ ...look, ...style }} {...rest}>
+    <div data-glass-host={off ? undefined : ''} className={off ? `${corners} ${className}` : `${corners} ${fallback[material]} ${className}`} style={off ? style : { ...look, ...style }} {...rest}>
       {/* The glass layer must be the host's first child. */}
-      <GlassLayer material={material} tint={tint ?? TINT} blur={blur} live={live} still={still} swell={false} optics={glass} />
+      {off ? null : <GlassLayer material={material} tint={tint ?? TINT} blur={blur} live={live} still={still} swell={false} optics={glass} />}
       {/* The drop shadow, under the glass: an outer box-shadow never paints inside its own box. */}
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ zIndex: -2, boxShadow: SHADOW }} />
+      {off ? null : <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ zIndex: -2, boxShadow: SHADOW }} />}
       {children}
     </div>
   )

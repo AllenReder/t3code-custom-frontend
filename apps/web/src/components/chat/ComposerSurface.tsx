@@ -7,6 +7,7 @@ import { cn } from "~/lib/utils";
 import { useLiveWhileScrolledBehind } from "../../hooks/useLiveWhileScrolledBehind";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { followGlass } from "../liquid-glass/glass-layer";
+import { useComposerGlassSetting } from "../../liquidGlassSettings";
 
 function Shell({
   contextRow = false,
@@ -69,7 +70,6 @@ function Host({ className, ...props }: ComponentProps<"div">) {
 
 function composerMainSurfaceClassName(className?: string) {
   return cn(
-    // The glass card brings a 1px border of its own, in place of the padding.
     "group relative z-10 rounded-composer",
     outlineClasses,
     "after:z-20 after:hidden group-has-data-[composer-banner-surface=attached]/composer-surface:after:block",
@@ -80,20 +80,44 @@ function composerMainSurfaceClassName(className?: string) {
   );
 }
 
-/** The composer's card, of liquid glass. */
+const frostedClasses = [
+  "p-px shadow-lift after:block",
+  "bg-(--chat-composer-glass-surface)/(--glass-opacity) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturation)",
+  "not-supports-[((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:bg-(--chat-composer-glass-surface)",
+];
+
+/**
+ * The composer's card: liquid glass, or frosted CSS. One element either way, so the editor keeps
+ * its undo history and pending sends. The frost is the card's own, not the shell's pane: glass
+ * controls on it see the page through dom-snapshot, which paints no ::before.
+ */
 function MainSurface({
   ref,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
+  const [glass] = useComposerGlassSetting();
   const live = useLiveWhileScrolledBehind(ref);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks a capsule the way GlassLayer does for glass, from the card's measured size
+  useEffect(() => {
+    const card = ref.current;
+    if (glass || !card) return;
+    return observeResize(card, () => {
+      const radius = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0;
+      card.toggleAttribute(
+        "data-glass-pill",
+        radius >= Math.min(card.offsetWidth, card.offsetHeight) / 2 - 0.5,
+      );
+    });
+  }, [glass, ref]);
   return (
     <GlassCard
       {...props}
-      data-composer-card=""
+      data-composer-card={glass ? "" : "frosted"}
       ref={ref}
+      off={!glass}
       live={live}
-      className={composerMainSurfaceClassName(className)}
+      className={composerMainSurfaceClassName(cn(!glass && frostedClasses, className))}
     />
   );
 }

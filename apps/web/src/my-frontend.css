@@ -291,12 +291,14 @@ html[data-wallpaper]
 
 /* Liquid glass and everything on it has continuous corners, the curve the glass itself draws
    (engine.ts roundRect); a capsule keeps its semicircles. The composer's pane and outline sit
-   around its glass, so they follow it too. */
+   around its glass, so they follow it too, and so does its card with the glass turned off. */
 :where(
   [data-glass-host],
   [data-glass-popup],
   [data-glass-host] *,
   [data-glass-popup] *,
+  [data-composer-card],
+  [data-composer-card] *,
   [data-slot="composer-shell"],
   [data-slot="composer-host"]
 ),
@@ -305,6 +307,8 @@ html[data-wallpaper]
   [data-glass-popup],
   [data-glass-host] *,
   [data-glass-popup] *,
+  [data-composer-card],
+  [data-composer-card] *,
   [data-slot="composer-shell"],
   [data-slot="composer-host"]
 )::before,
@@ -313,6 +317,8 @@ html[data-wallpaper]
   [data-glass-popup],
   [data-glass-host] *,
   [data-glass-popup] *,
+  [data-composer-card],
+  [data-composer-card] *,
   [data-slot="composer-shell"],
   [data-slot="composer-host"]
 )::after {
@@ -322,7 +328,8 @@ html[data-wallpaper]
   [data-glass-host],
   [data-glass-popup],
   [data-glass-host] *,
-  [data-glass-popup] *
+  [data-glass-popup] *,
+  [data-composer-card] *
 ).rounded-full {
   corner-shape: round;
 }
@@ -362,11 +369,14 @@ html[data-wallpaper]
 
 /* The composer's CSS pane and outlines (the card's own, under an attached banner) are only its
    look until its glass draws: once it has, the glass draws the edge, and no backdrop blur is
-   computed beneath it. */
+   computed beneath it. A frosted card (glass turned off) draws its own frost and edge the same way. */
 [data-slot="composer-shell"]:has([data-composer-card][data-glass-ready])::before,
 [data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::before,
 [data-slot="composer-host"]:has([data-composer-card][data-glass-ready])::after,
-[data-composer-card][data-glass-ready]::after {
+[data-composer-card][data-glass-ready]::after,
+[data-slot="composer-shell"]:has([data-composer-card="frosted"])::before,
+[data-slot="composer-host"]:has([data-composer-card="frosted"])::before,
+[data-slot="composer-host"]:has([data-composer-card="frosted"])::after {
   display: none;
 }
 
