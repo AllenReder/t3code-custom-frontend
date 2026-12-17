@@ -956,13 +956,20 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       set(list, '--glass-soft', '', '')
       set(list, '--glass-clip', cut ? `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${cr.toFixed(1)}px)` : '', '')
       const rider = content?.querySelector<HTMLElement>('[data-glass-resize-ride]') ?? null // (t3code)
-      if (rider) write(rider, 'transform', top > 0.5 ? `translate3d(0, ${top.toFixed(1)}px, 0)` : '')
+      if (rider) {
+        write(rider, 'transform', top > 0.5 ? `translate3d(0, ${top.toFixed(1)}px, 0)` : '')
+        // (t3code) The same offset as a variable, so a child can cancel the ride in the same frame.
+        write(rider, '--glass-resize-ride-y', top > 0.5 ? `${top.toFixed(1)}px` : '')
+      }
       return
     }
     if (!m || !l || !s.c || (Math.abs(open.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995)) {
       for (const name of RIDE) set(list, name, '', '')
       const rider = content?.querySelector<HTMLElement>('[data-glass-resize-ride]') ?? null // (t3code)
-      if (rider) write(rider, 'transform', '')
+      if (rider) {
+        write(rider, 'transform', '')
+        write(rider, '--glass-resize-ride-y', '')
+      }
       return
     }
     // While the glass is still round, the list's corners would stick out of it and be cut: the

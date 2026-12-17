@@ -117,7 +117,6 @@ function morphInto(
   { parts, into }: Morph,
   frame: HTMLElement,
   timing: KeyframeAnimationOptions,
-  rise: number,
 ): () => void {
   const view = frame.ownerDocument.defaultView ?? window;
   const startedAt = performance.now();
@@ -140,12 +139,15 @@ function morphInto(
     frame.ownerDocument.body.append(clone);
   }
   const slides: Animation[] = [];
+  const riders: HTMLElement[] = [];
   let stopped = false;
   let rafId = 0;
+  const unride = (target: HTMLElement) => () => target.style.removeProperty("translate");
   const stop = () => {
     stopped = true;
     view.cancelAnimationFrame(rafId);
     for (const slide of slides) slide.cancel();
+    for (const target of riders) unride(target)();
     for (const { clone } of parts) clone.remove();
   };
   const remove = (clone: HTMLElement) => () => clone.remove();
@@ -161,7 +163,8 @@ function morphInto(
       return;
     }
     const rider = frame.querySelector<HTMLElement>("[data-glass-resize-ride]");
-    const shift = rider ? Number.parseFloat(rider.style.transform.split(",")[1] ?? "") || 0 : 0;
+    const shift =
+      Number.parseFloat(rider?.style.getPropertyValue("--glass-resize-ride-y") ?? "") || 0;
     parts.forEach(({ rect, clone }, index) => {
       const target = targets[index];
       if (!target || elapsed >= duration) {
@@ -174,10 +177,15 @@ function morphInto(
       const to = target.getBoundingClientRect();
       const dx = to.left - rect.left;
       const dy = to.top - shift - rect.top;
+      // The list rides the growing glass on a spring of its own; cancelling that ride keeps the
+      // target on the snapshot's path instead of drifting over the rows above its own.
+      target.style.translate = "0 calc(-1 * var(--glass-resize-ride-y, 0px))";
+      riders.push(target);
       const slide = target.animate(
-        [{ transform: `translate(${-dx}px, ${-dy - rise}px)` }, { transform: "translate(0, 0)" }],
+        [{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "translate(0, 0)" }],
         timing,
       );
+      slide.finished.then(unride(target), unride(target));
       const flight = clone.animate(
         // Crossfades into the target's own text, which differs in weight, once it is revealed.
         [
@@ -345,7 +353,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     };
     const onGlass = glass.resizeFrom(from);
     const to = popup.getBoundingClientRect();
-    const rise = onGlass ? Math.max(0, from.top - to.top) : 0;
     if (!onGlass) {
       // Without WebGL glass, clip-path reveals the new size on the compositor with zero layout reflow.
       const topInset = Math.max(0, from.top - to.top);
@@ -369,7 +376,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       .querySelector("[data-model-picker-top]")
       ?.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: expanding ? 350 : 180 });
     if (morph) {
-      stopMorph.current = morphInto(morph, frame, timing, rise);
+      stopMorph.current = morphInto(morph, frame, timing);
     }
   }, [
     compact,
