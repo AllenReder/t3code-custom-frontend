@@ -314,7 +314,8 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-turn-cards] :is([data-turn-edge="end"], [data-turn-edge="both"]) > .chat-content-lane {
   padding-bottom: 0.5rem;
 }
-[data-turn-cards] .messages-timeline-row-frame:not([data-turn]) [data-message-role="user"] {
+[data-turn-cards] .messages-timeline-row-frame:not([data-turn]) [data-message-role="user"],
+[data-turn-cards] [data-thread-queue] {
   padding-top: 1rem;
 }
 /* A masked ancestor is a backdrop root: under the timeline's top fade a card would see only the
@@ -335,17 +336,71 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 html[data-wallpaper-chat="off"] [data-turn-backdrops] {
   visibility: hidden;
 }
-[data-turn-backdrops] > div {
-  position: absolute;
-  inset-inline: 0;
-  margin-inline: auto;
-  max-width: var(--chat-content-max-width);
+/* A queued message sits in the list's footer, past every turn's card: its bubble takes the blur. */
+[data-turn-backdrops] > div,
+[data-turn-cards] [data-queued-message-bubble] {
   background-color: color-mix(
     in srgb,
     var(--background) var(--app-wallpaper-chat-tint, 0%),
     transparent
   );
   backdrop-filter: var(--app-wallpaper-chat-card-filter, none);
+}
+/* A user message's hover actions on the wallpaper: a soft elliptical blur behind them. A backdrop
+   filter under an ancestor below opacity 1 sees nothing, so the row stays opaque and its content
+   and blur fade in on their own, on the row's own triggers. */
+[data-turn-cards] [data-user-message-actions] {
+  opacity: 1;
+  isolation: isolate;
+}
+[data-turn-cards] [data-user-message-actions="below"] {
+  position: relative;
+  width: fit-content;
+}
+[data-turn-cards] [data-user-message-actions]::before {
+  content: "";
+  position: absolute;
+  inset: -0.375rem -1.25rem;
+  z-index: -1;
+  pointer-events: none;
+  background-color: color-mix(
+    in srgb,
+    var(--background) var(--app-wallpaper-chat-tint, 0%),
+    transparent
+  );
+  backdrop-filter: var(--app-wallpaper-chat-card-filter, none);
+  mask-image: radial-gradient(closest-side, #000 45%, transparent);
+}
+/* Beside a grouped bubble the blur stops at the gap rather than crossing the bubble. */
+[data-turn-cards] [data-user-message-actions="beside"]::before {
+  inset-inline-end: -0.5rem;
+}
+[data-turn-cards] [data-user-message-actions] > *,
+[data-turn-cards] [data-user-message-actions]::before {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+[data-turn-cards] [data-user-message-actions]:focus-within > *,
+[data-turn-cards] [data-user-message-actions]:focus-within::before {
+  opacity: 1;
+}
+@media (hover: hover) {
+  [data-turn-cards] .group:hover [data-user-message-actions] > *,
+  [data-turn-cards] .group:hover [data-user-message-actions]::before {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  [data-turn-cards] [data-user-message-actions] > *,
+  [data-turn-cards] [data-user-message-actions]::before {
+    opacity: 1;
+  }
+}
+[data-turn-backdrops] > div {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  max-width: var(--chat-content-max-width);
   corner-shape: squircle;
   transition: height 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

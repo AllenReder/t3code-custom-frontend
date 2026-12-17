@@ -641,6 +641,7 @@ function QueuedMessage(props: {
       )}
       {/* Dashed and unfilled: a turn that has not been sent yet. */}
       <div
+        data-queued-message-bubble
         className={cn(
           "flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-dashed text-sm",
           props.isEditing
