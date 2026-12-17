@@ -2009,7 +2009,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       from: start,
       cover,
       spring: { x: 0, v: 0 },
-      omega: expanding ? 26 : 30,
+      omega: expanding ? 16 : 30,
       zeta: expanding ? 0.92 : 1,
     }
     // Synchronize frame 0 before paint: keep the existing glass canvas & shadow locked to `from`
