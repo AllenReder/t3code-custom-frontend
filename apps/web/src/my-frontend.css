@@ -176,13 +176,13 @@ html[data-wallpaper] [data-workspace-area="conversation"] {
   background: transparent;
 }
 /* The wallpaper is tinted and blurred more behind the conversation lane, easing out to its sides.
-   ChatCanvas portals it into the chat column with the lane's insets. It sits under the content
-   (z-index -1), so it never blurs the header. The right panel has its own tint. */
+   ChatCanvas portals it into the chat column with the lane's insets, or a side chat's into the
+   whole right panel. It sits under the content (z-index -1), so it never blurs the header. */
 [data-chat-backdrop] {
   display: none;
 }
 html[data-wallpaper]:not([data-wallpaper-chat="off"], [data-chat-surface="turn"])
-  [data-chat-backdrop]:not([data-preview-panel-mode="inline"] *) {
+  [data-chat-backdrop] {
   --chat-backdrop-fade: 16rem;
   --chat-backdrop-solid: min(
     var(--chat-content-max-width) + 3rem,
@@ -387,11 +387,16 @@ html[data-wallpaper][data-wallpaper-sidebar] [data-sidebar-backdrop] {
 /* The right panel is tinted like the left sidebar, and blurred as one surface by the sidebar blur.
    Each of its views stacks more full-bleed layers of the panel's colour, which are cleared. Kept:
    what covers scrolling content (overlays, sticky headers), controls and cards (ui/ primitives
-   carry data-slot, the rest are rounded), and a side chat's own content, which follows the main
-   chat's rules above. */
+   carry data-slot, the rest are rounded), and a side chat's own content. */
 html[data-wallpaper] [data-preview-panel-mode="inline"] {
   background: color-mix(in srgb, var(--background) 45%, transparent);
   backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+}
+/* A side chat or subagent follows the main chat's backdrop (the band or turn cards) instead. The
+   panel's own blur would be a backdrop root, which the chat's blur could not see past. */
+html[data-wallpaper] [data-preview-panel-mode="inline"]:has([data-side-chat-pane]) {
+  background: transparent;
+  backdrop-filter: none;
 }
 html[data-wallpaper]
   [data-preview-panel-mode="inline"]
