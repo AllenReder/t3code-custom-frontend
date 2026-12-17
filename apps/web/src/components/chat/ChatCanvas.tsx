@@ -19,6 +19,8 @@ import {
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { usePanelAnimationSettings } from "../../panelAnimations";
 import { observeResize } from "../../lib/observeResize";
+import { useChatSurface, useWallpaperRevision } from "../../wallpaper";
+import { startTurnBackdrops } from "./turnBackdrops";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   CHAT_LANE_CLOSE_MS,
@@ -106,6 +108,16 @@ export function ChatCanvas({
   useLayoutEffect(() => {
     setChatColumn(elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null);
   }, []);
+  const wallpaper = useWallpaperRevision();
+  const [chatSurface] = useChatSurface();
+  const turnCards = wallpaper !== null && chatSurface === "turn";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- draws the turn cards, DOM outside React behind the timeline's rows
+  useEffect(() => {
+    const element = elementRef.current;
+    // Like the band: a side chat in the inline right panel sits on the panel's own tint.
+    if (!turnCards || !element || element.closest('[data-preview-panel-mode="inline"]')) return;
+    return startTurnBackdrops(element);
+  }, [turnCards]);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
@@ -271,21 +283,22 @@ export function ChatCanvas({
       for (const target of targets) target.style.willChange = "";
       if (lastStableRef.current) lastStableRef.current.centerX = readLaneCenterX(element);
       if (element.ownerDocument.documentElement.hasAttribute("data-wallpaper")) {
-        const shell = element.querySelector('[data-slot="composer-shell"]');
-        if (shell) {
-          const hosts = Array.from(
-            shell.querySelectorAll("[data-glass-host]:not([data-glass-tinted])"),
+        // The docked details card jumps to its place at once, so only this end of the glide
+        // tells its static glass that the backdrop behind it has stopped moving.
+        const hosts = Array.from(
+          element.querySelectorAll(
+            '[data-slot="composer-shell"] [data-glass-host]:not([data-glass-tinted]), [data-thread-details-panel="inline"] [data-glass-host]:not([data-glass-tinted])',
+          ),
+        );
+        hosts.forEach((glassHost, index) => {
+          const timer = window.setTimeout(
+            () => {
+              if (!disposed) glassHost.dispatchEvent(new Event("glass-repaint"));
+            },
+            60 + index * 50,
           );
-          hosts.forEach((glassHost, index) => {
-            const timer = window.setTimeout(
-              () => {
-                if (!disposed) glassHost.dispatchEvent(new Event("glass-repaint"));
-              },
-              60 + index * 50,
-            );
-            repaintTimers.push(timer);
-          });
-        }
+          repaintTimers.push(timer);
+        });
       }
     };
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);

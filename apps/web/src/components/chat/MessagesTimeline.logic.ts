@@ -544,6 +544,34 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly historyEndOrdinal?: number | undefined;
 };
 
+export type TimelineTurnEdge = "start" | "middle" | "end" | "both";
+
+/**
+ * Agent rows between two user messages form one turn, named after the user message before it
+ * (`null` before the first). The name holds while the turn's own rows fold or regroup.
+ * `latest` names the turn the timeline ends with, if any.
+ */
+export function timelineTurns(rows: ReadonlyArray<MessagesTimelineRow>) {
+  const slots = new Map<string, { turn: string; edge: TimelineTurnEdge }>();
+  const isUser = (row: MessagesTimelineRow | undefined) =>
+    row?.kind === "message" && row.message.role === "user";
+  let turn = "null";
+  rows.forEach((row, index) => {
+    if (isUser(row)) {
+      turn = row.id;
+      return;
+    }
+    const start = index === 0 || isUser(rows[index - 1]);
+    const end = index === rows.length - 1 || isUser(rows[index + 1]);
+    slots.set(row.id, {
+      turn,
+      edge: start && end ? "both" : start ? "start" : end ? "end" : "middle",
+    });
+  });
+  const latest = rows.length === 0 || isUser(rows.at(-1)) ? null : turn;
+  return { slots, latest };
+}
+
 export function timelineRowHistoryEndOrdinal(row: MessagesTimelineRow): number | undefined {
   switch (row.kind) {
     case "message":

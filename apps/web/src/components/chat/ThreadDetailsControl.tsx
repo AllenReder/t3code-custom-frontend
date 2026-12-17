@@ -3,6 +3,7 @@ import { useRender } from "@base-ui/react/use-render";
 import { T, Var } from "gt-react";
 import type { ComponentProps } from "react";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
@@ -31,6 +32,20 @@ const parts = {
   meta: THREAD_DETAILS_PANEL_META_ACTION_CLASS,
 };
 
+// Only its height tells whether a title wrapped: wrapped, my-frontend.css draws it as a rectangle.
+function markTitleWrap(element: HTMLElement | null) {
+  if (!element) return;
+  const stop = observeResize(element, () => {
+    const wrapped = element.offsetHeight > parseFloat(getComputedStyle(element).minHeight);
+    element.dataset.threadDetailsTitle = wrapped ? "wrapped" : "line";
+  });
+  // React can keep the same button when the row changes to another part.
+  return () => {
+    stop();
+    delete element.dataset.threadDetailsTitle;
+  };
+}
+
 export function ThreadDetailsControl({
   panel = true,
   part = "row",
@@ -51,6 +66,7 @@ export function ThreadDetailsControl({
   const control = useRender({
     defaultTagName: "button",
     render,
+    ref: part === "title" ? markTitleWrap : undefined,
     props: mergeProps<"button">(
       {
         type: render ? undefined : "button",

@@ -1,6 +1,6 @@
-# t3code-custom-frontend
+# Liquid Glass
 
-A custom frontend for the T3 Code desktop app, loaded through **View → Use Custom Frontend…**
+An unofficial liquid glass frontend for the T3 Code desktop app, loaded through **View → Use Custom Frontend…**
 
 **Unofficial.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. It is built from the [T3 Code source](https://github.com/pingdotgg/t3code) (MIT). "T3 Code" is a trademark of T3 Tools, Inc.; see [TRADEMARK.md](TRADEMARK.md).
 
@@ -51,8 +51,8 @@ Only the web UI changes. The desktop app and server stay the official ones.
 ## Install
 
 1. Check your version in **About T3 Code**.
-2. From [Releases](https://github.com/AllenReder/t3code-custom-frontend/releases), download the zip whose title starts with that version. Builds follow T3 Code Nightly until custom frontends reach a stable release.
-3. Unzip it into a folder you keep, such as `~/t3code-custom-frontend`.
+2. From [Releases](https://github.com/AllenReder/t3code-liquid-glass-frontend/releases), download the zip from the newest release whose title starts with that version, such as `0.1.16-custom.7` for T3 Code 0.1.16. Builds follow T3 Code's stable releases.
+3. Unzip it into a folder you keep, such as `~/t3code-liquid-glass-frontend`.
 4. In the desktop app, open **View → Use Custom Frontend…** (on Windows and Linux, tap **Alt** to show the menu), choose that folder, then **Trust and Use**.
 
 When T3 Code updates, replace the folder's contents with the matching release. The window reloads on its own. **View → Restore Bundled Frontend** switches back to the official UI at any time.
@@ -62,8 +62,8 @@ When T3 Code updates, replace the folder's contents with the matching release. T
 Check out the release tag for your version and build it. Needs [Vite+](docs/operations/00_development.md).
 
 ```sh
-git clone https://github.com/AllenReder/t3code-custom-frontend.git
-cd t3code-custom-frontend
+git clone https://github.com/AllenReder/t3code-liquid-glass-frontend.git
+cd t3code-liquid-glass-frontend
 git checkout <release tag>
 scripts/custom-frontend.sh build
 ```

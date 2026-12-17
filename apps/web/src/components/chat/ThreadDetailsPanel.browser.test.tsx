@@ -188,7 +188,7 @@ const threadRef: ScopedThreadRef = {
   threadId: ThreadId.make("thread"),
 };
 const container = { width: 1200, height: 800 };
-const placement = { x: 908, y: 0, right: 12, width: 280, height: 400 } as const;
+const placement = { x: 911, y: 0, right: 9, width: 280, height: 400 } as const;
 
 function setup(input: {
   workspaceRoot: string;

@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { GlassCard } from "../liquid-glass/glass-card";
+import { followGlass } from "../liquid-glass/glass-layer";
 import { ScrollArea } from "../ui/scroll-area";
 import { cn } from "../../lib/utils";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
@@ -147,6 +148,14 @@ export function ThreadDetailsCard({
       ownerWindow.clearTimeout(timer);
     };
   }, [inlineOpen, inlineElement, inlineState.mountedThreadKey, ownerWindow, threadKey]);
+  // The docked card's glass is static, and the card moves without resizing: it slides in and
+  // out, the find bar pushes it down (and back up without a transition), and a narrowing canvas
+  // pushes it sideways. Each move is followed, or the glass keeps the page it read before.
+  const dockedAt = placement ? `${placement.x}:${placement.y}:${inlineOpen}` : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the glass engine the docked card is moving
+  useLayoutEffect(() => {
+    if (inlineElement && dockedAt !== null) followGlass(inlineElement);
+  }, [inlineElement, dockedAt]);
   // Re-measures when the density or measurement key changes, so each density's
   // height is measured once it renders.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the card's DOM height via ResizeObserver and reports it to the canvas
@@ -286,11 +295,11 @@ export function ThreadDetailsCard({
         }}
         anchor={anchor}
         align="end"
-        // Account for the find panel's 8px card padding.
+        // Account for the panel popup's 8px padding around the card.
         alignOffset={THREAD_DETAILS_CARD_GAP - 8}
         collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
         side="bottom"
-        sideOffset={topInset}
+        sideOffset={topInset - 8}
         variant="panel-slide"
         padding="none"
       >

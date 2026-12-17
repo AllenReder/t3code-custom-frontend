@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { followGlass } from "~/components/liquid-glass/glass-layer";
 import { cn } from "~/lib/utils";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -697,8 +698,20 @@ function Toasts({ position }: { position: ToastPosition }) {
                 "data-expanded:data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+100%+var(--toast-inset)))]",
               )}
               data-position={position}
+              // Toasts behind the front one scale from their top edge, not their centre.
+              data-glass-scaled
               key={toast.id}
               onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
+              // A transform moves the glass without resizing it, so it is followed while it slides.
+              // React leaves `propertyName` null on transitionrun; the native event carries it.
+              onTransitionRun={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  event.nativeEvent.propertyName === "transform"
+                ) {
+                  followGlass(event.currentTarget);
+                }
+              }}
               // A liquid glass card with a tooltip's corner. Not `live`: a toast can stay up for
               // long, and still glass takes its picture again whenever something scrolls under it.
               render={<GlassCard />}

@@ -4,6 +4,7 @@ import { useRender } from "@base-ui/react/use-render";
 import { use, type ComponentType, type ReactNode, type SVGProps } from "react";
 
 import { cn } from "~/lib/utils";
+import { GLASS_FIELD_FROST } from "~/liquidGlassTheme";
 import { GlassLayer } from "../liquid-glass/glass-layer";
 import { ContextStripGlassLive } from "./ComposerSurface";
 
@@ -27,8 +28,8 @@ type ComposerControlProps = useRender.ComponentProps<"button"> & {
 };
 
 // The extra-small controls of the composer's context row (environment, workspace, branch) are
-// capsules of clear liquid glass, live while the chat scrolls behind the row (`live` is null
-// outside the row). The glass layer must be the host's first child.
+// capsules of liquid glass with the field frost, live while the chat scrolls behind the row
+// (`live` is null outside the row). The glass layer must be the host's first child.
 const isGlass = (size: ComposerControlSize, live: boolean | null): live is boolean =>
   size === "xs" && live !== null;
 const glassProps = (size: ComposerControlSize, children: ReactNode, live: boolean | null) =>
@@ -37,7 +38,7 @@ const glassProps = (size: ComposerControlSize, children: ReactNode, live: boolea
         "data-glass-host": "",
         children: (
           <>
-            <GlassLayer material="clear" live={live} />
+            <GlassLayer material="clear" blur={GLASS_FIELD_FROST.blur} live={live} />
             {children}
           </>
         ),

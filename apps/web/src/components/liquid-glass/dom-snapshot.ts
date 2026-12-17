@@ -642,22 +642,28 @@ function blurBackdrop(ctx: CanvasRenderingContext2D, box: Box, radius: Radius, b
  * An element's mask when it is one gradient laid over its whole box (`mask-image` with the size,
  * place and repeat it has unless told otherwise): a fade at an edge, a band of a progressive
  * blur. Null for no mask and for every other kind, which is left unseen as before.
+ * (t3code) Also one that doesn't repeat, set in px along the width (`<w>px 100%` placed at
+ * `<x>px 0px`): the chat backdrop's, wider than the box it is cut down to. `area` is its box.
  */
-function maskOf(style: CSSStyleDeclaration, box: Box): Gradient | null {
+function maskOf(style: CSSStyleDeclaration, box: Box): { image: Gradient; area: Box } | null {
   const value = style.maskImage || style.webkitMaskImage
   if (!value || value === 'none' || !value.includes('gradient(')) return null
   if (splitTop(value, ',').length !== 1) return null
   const size = style.maskSize || 'auto'
   const place = style.maskPosition || '0% 0%'
-  if ((size !== 'auto' && size !== 'auto auto') || !/^(0%|0px) (0%|0px)$/.test(place)) return null
+  const sized = /^([\d.]+)px 100%$/.exec(size)
+  const placed = /^(-?[\d.]+)px (0%|0px)$/.exec(place)
+  const plain = (size === 'auto' || size === 'auto auto') && /^(0%|0px) (0%|0px)$/.test(place)
+  if (!plain && !(sized && placed && style.maskRepeat === 'no-repeat')) return null
+  const area = sized && placed ? { ...box, x: box.x + Number(placed[1]), w: Number(sized[1]) } : box
   // A stop written from the far end stays `calc(100% - 12px)` in the computed value: it is
   // worked out here, along the width for a gradient that runs sideways and the height otherwise.
   const sideways = /gradient\(\s*(to\s+(left|right)\s*,|(90|270|-90)deg)/.test(value)
-  const span = sideways ? box.w : box.h
+  const span = sideways ? area.w : area.h
   const text = value.replace(/calc\(\s*(-?[\d.]+)%\s*([+-])\s*([\d.]+)px\s*\)/g, (_, share, sign, px) => `${(span * Number(share)) / 100 + (sign === '-' ? -1 : 1) * Number(px)}px`)
   if (text.includes('calc(')) return null
   const image = parseImage(text, style.color)
-  return image && image.kind !== 'url' ? image : null
+  return image && image.kind !== 'url' ? { image, area } : null
 }
 
 /** Two canvases for each mask inside another: what was there before the element, and the element. */
@@ -670,7 +676,7 @@ let maskDepth = 0
  * outside its box. The two are weighed pixel by pixel (before × (1 − mask) + after × mask), so a
  * backdrop blur under a mask blurs only where its mask lets it.
  */
-function paintMasked(ctx: CanvasRenderingContext2D, box: Box, mask: Gradient, paint: () => void) {
+function paintMasked(ctx: CanvasRenderingContext2D, box: Box, mask: { image: Gradient; area: Box }, paint: () => void) {
   const matrix = ctx.getTransform()
   const left = Math.max(0, Math.floor(box.x * matrix.a + matrix.e))
   const top = Math.max(0, Math.floor(box.y * matrix.d + matrix.f))
@@ -715,8 +721,8 @@ function paintMasked(ctx: CanvasRenderingContext2D, box: Box, mask: Gradient, pa
       [after, 'destination-in'],
     ] as const) {
       side.globalCompositeOperation = mode
-      side.setTransform(matrix.a, 0, 0, matrix.d, matrix.e - left + box.x * matrix.a, matrix.f - top + box.y * matrix.d)
-      fillGradient(side, mask, box.w, box.h)
+      side.setTransform(matrix.a, 0, 0, matrix.d, matrix.e - left + mask.area.x * matrix.a, matrix.f - top + mask.area.y * matrix.d)
+      fillGradient(side, mask.image, mask.area.w, mask.area.h)
       side.setTransform(1, 0, 0, 1, 0, 0)
       side.globalCompositeOperation = 'source-over'
     }
@@ -866,7 +872,7 @@ function signatureOf(element: Element, style: CSSStyleDeclaration, box: Box, opa
   if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return null
   const backgrounds = style.backgroundImage
   if (backgrounds !== 'none' && imagesOf(style).some((image) => image?.kind === 'url' && !(imageCopy(image.src).complete && imageCopy(image.src).naturalWidth > 0))) return null
-  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.clipPath, style.overflow].join('|')
+  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.maskRepeat, style.clipPath, style.overflow].join('|')
 }
 
 let locale: { of: string; is: string | undefined } | undefined
