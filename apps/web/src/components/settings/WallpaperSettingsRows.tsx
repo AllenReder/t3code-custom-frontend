@@ -189,6 +189,12 @@ export function WallpaperSettingsRows() {
             description={gt`Blur the wallpaper behind the conversation to at least this much.`}
             resetLabel={gt`Reset chat backdrop blur to default`}
           />
+          <WallpaperLookRow
+            name="sidebarBlur"
+            title={gt`Sidebar blur`}
+            description={gt`Blur the wallpaper behind the left sidebar and the right panel to at least this much.`}
+            resetLabel={gt`Reset sidebar blur to default`}
+          />
         </>
       ) : null}
     </>

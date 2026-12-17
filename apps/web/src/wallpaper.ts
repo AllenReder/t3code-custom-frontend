@@ -19,12 +19,16 @@ const NumberSchema = Schema.Number;
 
 export const WALLPAPER_MAX_BYTES = 16 * 1024 * 1024;
 
-/** The sliders under the wallpaper: dim and blur cover the whole window, chat ones the conversation. */
+/**
+ * The sliders under the wallpaper: dim and blur cover the whole window, chat ones the
+ * conversation, sidebar blur the left sidebar and the right panel.
+ */
 export const WALLPAPER_LOOK = {
   dim: { key: "t3code:wallpaper-dim", max: 90, fallback: 40, unit: "%" },
   blur: { key: "t3code:wallpaper-blur", max: 40, fallback: 0, unit: "px" },
   chatBlur: { key: "t3code:wallpaper-chat-blur", max: 40, fallback: 20, unit: "px" },
   chatTint: { key: "t3code:wallpaper-chat-tint", max: 90, fallback: 30, unit: "%" },
+  sidebarBlur: { key: "t3code:wallpaper-sidebar-blur", max: 40, fallback: 20, unit: "px" },
 } as const;
 export type WallpaperLook = keyof typeof WALLPAPER_LOOK;
 
@@ -145,6 +149,9 @@ export function startWallpaper() {
       filter(Math.sqrt(chatBlur ** 2 - soft ** 2)),
     );
     root.style.setProperty("--app-wallpaper-chat-tint", `${readLook("chatTint")}%`);
+    const sidebarBlur = Math.sqrt(Math.max(0, readLook("sidebarBlur") ** 2 - blur ** 2));
+    root.style.setProperty("--app-wallpaper-sidebar-filter", filter(sidebarBlur));
+    root.toggleAttribute("data-wallpaper-sidebar", sidebarBlur > 0);
     root.style.setProperty("--app-wallpaper-chat-card-filter", filter(chatBlur));
     root.dataset.chatSurface = readLocalStorageValue(
       CHAT_SURFACE_KEY,

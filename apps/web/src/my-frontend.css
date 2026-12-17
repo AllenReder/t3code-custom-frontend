@@ -27,6 +27,8 @@
   --radius-glass-tab-inset: calc(9 * var(--eq));
   /* A whole surface, glass or solid: a dialog, a card popover. */
   --radius-glass-card: calc(25 * var(--eq));
+  /* A sidebar thread card: the 17px circle of the hover card that opens beside it. */
+  --radius-thread-card: calc(17 * var(--eq));
   /* What fills a glass-card corner inside its 1px frame (the Settings nav). */
   --radius-glass-card-inner: calc(24 * var(--eq));
   /* A user message looks like a 17px circle: under half the height of two lines of text, so only a
@@ -287,6 +289,11 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-user-message-bubble][data-capsule] {
   corner-shape: round;
 }
+/* A thread's hover card takes the corners of the sidebar thread card it opens beside. */
+[data-slot="tooltip-popup"]:has(> [data-slot="tooltip-viewport"] > [data-thread-hover-card]) {
+  border-radius: var(--radius-thread-card);
+  corner-shape: squircle;
+}
 /* Turn cards (Settings → Appearance → Chat backdrop): the same blur and tint as one card behind
    each agent turn, in place of the band. turnBackdrops.ts draws the cards and marks the canvas. */
 [data-turn-cards] {
@@ -361,12 +368,30 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
 html[data-wallpaper] [data-slot="sidebar-inner"] {
   background: color-mix(in srgb, var(--sidebar) 45%, transparent);
 }
-/* The right panel is tinted like the left sidebar. Each of its views stacks more full-bleed layers
-   of the panel's colour, which are cleared. Kept: what covers scrolling content (overlays, sticky
-   headers), controls and cards (ui/ primitives carry data-slot, the rest are rounded), and a side
-   chat's own content, which follows the main chat's rules above. */
+/* The sidebar blur (added like the chat's) frosts the list behind its rows only; SidebarBackdrop
+   masks it to them. It reaches past the list by one fade, so a band at either end fades out over
+   the search row or the buttons below. Under the sidebar's tint (z-index -1), so the tint lies on
+   the blur as it does on the wallpaper elsewhere. */
+[data-sidebar-backdrop] {
+  display: none;
+}
+html[data-wallpaper][data-wallpaper-sidebar] [data-sidebar-backdrop] {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  inset-block: -3rem;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: var(--app-wallpaper-sidebar-filter);
+}
+/* The right panel is tinted like the left sidebar, and blurred as one surface by the sidebar blur.
+   Each of its views stacks more full-bleed layers of the panel's colour, which are cleared. Kept:
+   what covers scrolling content (overlays, sticky headers), controls and cards (ui/ primitives
+   carry data-slot, the rest are rounded), and a side chat's own content, which follows the main
+   chat's rules above. */
 html[data-wallpaper] [data-preview-panel-mode="inline"] {
   background: color-mix(in srgb, var(--background) 45%, transparent);
+  backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
 }
 html[data-wallpaper]
   [data-preview-panel-mode="inline"]

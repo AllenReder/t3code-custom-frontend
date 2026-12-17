@@ -1,4 +1,5 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -31,6 +32,7 @@ function ScrollArea({
   radius = "inherit",
   viewportTabIndex,
   focusRing = true,
+  backdrop,
   ...props
 }: ScrollAreaPrimitive.Root.Props & {
   scrollFade?: boolean;
@@ -47,6 +49,8 @@ function ScrollArea({
    * lands on something it cannot show; a click still focuses it.
    */
   focusRing?: boolean;
+  /** Drawn under the viewport and outside its fade mask, which would hide the page from a backdrop filter. */
+  backdrop?: ReactNode;
 }) {
   return (
     <ScrollAreaPrimitive.Root
@@ -57,6 +61,7 @@ function ScrollArea({
       )}
       {...props}
     >
+      {backdrop}
       <ScrollAreaPrimitive.Viewport
         {...(viewportTabIndex === undefined
           ? focusRing
