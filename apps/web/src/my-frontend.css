@@ -167,8 +167,7 @@ html[data-wallpaper] [data-workspace-area="conversation"] {
 }
 /* The wallpaper is tinted and blurred more behind the conversation lane, easing out to its sides.
    ChatCanvas portals it into the chat column with the lane's insets. It sits under the content
-   (z-index -1), so it never blurs the header. Where the chat is too narrow for the fades, they
-   run past the column, which clips them at its edge. The right panel has its own tint. */
+   (z-index -1), so it never blurs the header. The right panel has its own tint. */
 [data-chat-backdrop] {
   display: none;
 }
@@ -177,17 +176,13 @@ html[data-wallpaper]:not([data-wallpaper-chat="off"])
   --chat-backdrop-fade: 16rem;
   --chat-backdrop-solid: min(
     var(--chat-content-max-width) + 3rem,
-    100% - var(--chat-lane-inset-start) - var(--chat-lane-inset-end)
+    100cqi - var(--chat-lane-inset-start) - var(--chat-lane-inset-end)
   );
   display: block;
   position: absolute;
   z-index: -1;
-  inset-block: 0;
-  inset-inline-start: calc(
-    50% + (var(--chat-lane-inset-start) - var(--chat-lane-inset-end)) / 2 -
-      var(--chat-backdrop-solid) / 2 - var(--chat-backdrop-fade)
-  );
-  width: calc(var(--chat-backdrop-solid) + 2 * var(--chat-backdrop-fade));
+  inset: 0;
+  container-type: inline-size;
   pointer-events: none;
 }
 [data-chat-backdrop][data-lane-sliding] {
@@ -211,8 +206,22 @@ html[data-wallpaper]:not([data-wallpaper-chat="off"])
    read as lines where the wallpaper's colour and detail come back. The blur ramps in later,
    further in than the tint, so the sides blur progressively. */
 html[data-wallpaper] [data-chat-backdrop] > * {
+  /* Each layer stops at the column's edge, its mask kept on the lane's wider box: a blur clipped
+     by an ancestor reads past the clip, pixels Chromium leaves stale on partial redraws, and the
+     edges flickered. The column doesn't clip while the panel slides. */
+  --lane-left: calc(
+    50cqi + (var(--chat-lane-inset-start) - var(--chat-lane-inset-end)) / 2 -
+      var(--chat-backdrop-solid) / 2 - var(--chat-backdrop-fade)
+  );
+  --lane-width: calc(var(--chat-backdrop-solid) + 2 * var(--chat-backdrop-fade));
+  --left: max(0px, var(--lane-left));
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  left: var(--left);
+  width: calc(min(100cqi, var(--lane-left) + var(--lane-width)) - var(--left));
+  mask-size: var(--lane-width) 100%;
+  mask-position: calc(var(--lane-left) - var(--left)) 0;
+  mask-repeat: no-repeat;
   mask-image: linear-gradient(
     to right,
     rgb(0 0 0 / 0) calc(var(--ramp-from) + var(--ramp-span) * 0),
@@ -238,6 +247,10 @@ html[data-wallpaper] [data-chat-backdrop] > * {
     rgb(0 0 0 / 0.009) calc(100% - var(--ramp-from) - var(--ramp-span) * 0.1),
     rgb(0 0 0 / 0) calc(100% - var(--ramp-from) - var(--ramp-span) * 0)
   );
+}
+html[data-wallpaper] [data-chat-column][data-panel-sliding] [data-chat-backdrop] > * {
+  --left: var(--lane-left);
+  width: var(--lane-width);
 }
 html[data-wallpaper] [data-chat-backdrop] > :first-child {
   --ramp-from: 0px;
