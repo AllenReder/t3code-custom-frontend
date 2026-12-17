@@ -25,8 +25,10 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
   const boxes = new Map<string, TurnBox>();
   let rowTops = new Map<string, number>();
   let container: HTMLElement | null = null;
-  // The thread's latest turn when last drawn: a card for a different one is a turn that began.
+  // The last latest turn drawn (a moment ending on a user message keeps it), and one that began
+  // since and has no card yet.
   let latest: string | null = null;
+  let pending: string | null = null;
   // The last draw found no conversation, as in a new thread before its first rows mount.
   let empty = false;
   let instant: HTMLElement[] = [];
@@ -71,7 +73,6 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
           id: row.querySelector<HTMLElement>("[data-timeline-row-id]")?.dataset.timelineRowId,
           turn: row.dataset.turn ?? "",
           edge: row.dataset.turnEdge,
-          latest: row.hasAttribute("data-turn-latest"),
           top: rect.top - origin,
           bottom: rect.bottom - origin,
         };
@@ -100,7 +101,9 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
       }
     }
     rowTops = tops;
-    const shownLatest = rows.find((row) => row.latest)?.turn;
+    // Every row names the thread's latest turn, so it is known while that turn's rows aren't mounted.
+    const current =
+      container.querySelector<HTMLElement>("[data-latest-turn]")?.dataset.latestTurn ?? null;
     const running = container.querySelector('[data-timeline-row-kind="working"]') !== null;
     const shown = new Map(
       [...boxes].map(([turn, box]) => [turn, box.element.getBoundingClientRect().height]),
@@ -115,9 +118,11 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
     // A new list, another thread in the same list, or a jump far away: nothing here just began.
     // A conversation that was empty a moment ago did begin, if its turn is still running.
     const opening = (replaced && !fromEmpty) || (shown.size > 0 && boxes.size === 0);
-    const begun =
-      !opening && shownLatest !== undefined && shownLatest !== latest && (running || !fromEmpty);
-    if (shownLatest !== undefined) latest = shownLatest;
+    if (opening) pending = null;
+    if (current !== null) {
+      if (!opening && current !== latest && (running || !fromEmpty)) pending = current;
+      latest = current;
+    }
     for (const [turn, span] of spans) {
       const height = span.bottom - span.top;
       const box = boxes.get(turn) ?? {
@@ -134,7 +139,10 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
       if (visible === undefined) {
         boxes.set(turn, box);
         layer.append(box.element);
-        if (begun && turn === shownLatest && span.open) from = 0;
+        if (turn === pending) {
+          if (span.open) from = 0;
+          pending = null;
+        }
       } else if (box.closed) {
         const moved = span.top - box.top;
         from = Math.abs(moved) > 0.5 ? visible - moved + (span.shift ?? moved) : visible;
@@ -163,7 +171,7 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
     return (
       record.target === container ||
       record.target.parentElement === container ||
-      record.attributeName?.startsWith("data-turn") === true
+      (record.type === "attributes" && record.attributeName !== "style")
     );
   };
   const mutations = new MutationObserver((records) => {
@@ -173,7 +181,7 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["style", "data-turn", "data-turn-edge", "data-turn-latest"],
+    attributeFilter: ["style", "data-turn", "data-turn-edge", "data-latest-turn"],
   });
   canvas.dataset.turnCards = "";
   schedule();
