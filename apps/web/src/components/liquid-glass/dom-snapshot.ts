@@ -872,7 +872,7 @@ function signatureOf(element: Element, style: CSSStyleDeclaration, box: Box, opa
   if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return null
   const backgrounds = style.backgroundImage
   if (backgrounds !== 'none' && imagesOf(style).some((image) => image?.kind === 'url' && !(imageCopy(image.src).complete && imageCopy(image.src).naturalWidth > 0))) return null
-  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.clipPath, style.overflow].join('|')
+  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.maskRepeat, style.clipPath, style.overflow].join('|')
 }
 
 let locale: { of: string; is: string | undefined } | undefined

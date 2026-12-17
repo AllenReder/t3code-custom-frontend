@@ -204,11 +204,11 @@ html[data-wallpaper]:not([data-wallpaper-chat="off"])
 /* Siblings, not nested: a backdrop filter under a masked parent would see only that parent.
    Each fades in from --ramp-from over --ramp-span on a smootherstep curve: a linear fade's kinks
    read as lines where the wallpaper's colour and detail come back. The blur ramps in later,
-   further in than the tint, so the sides blur progressively.
-   Each layer stops at the column's edge, its mask kept on the lane's wider box: a blur clipped
-   by an ancestor reads past the clip, pixels Chromium leaves stale on partial redraws, and the
-   edges flickered. The column doesn't clip while the panel slides. */
+   further in than the tint, so the sides blur progressively. */
 html[data-wallpaper] [data-chat-backdrop] > * {
+  /* Each layer stops at the column's edge, its mask kept on the lane's wider box: a blur clipped
+     by an ancestor reads past the clip, pixels Chromium leaves stale on partial redraws, and the
+     edges flickered. The column doesn't clip while the panel slides. */
   --lane-left: calc(
     50cqi + (var(--chat-lane-inset-start) - var(--chat-lane-inset-end)) / 2 -
       var(--chat-backdrop-solid) / 2 - var(--chat-backdrop-fade)
