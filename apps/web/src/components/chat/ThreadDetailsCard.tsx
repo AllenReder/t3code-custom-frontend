@@ -286,11 +286,11 @@ export function ThreadDetailsCard({
         }}
         anchor={anchor}
         align="end"
-        // Account for the find panel's 8px card padding.
+        // Account for the panel popup's 8px padding around the card.
         alignOffset={THREAD_DETAILS_CARD_GAP - 8}
         collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }}
         side="bottom"
-        sideOffset={topInset}
+        sideOffset={topInset - 8}
         variant="panel-slide"
         padding="none"
       >

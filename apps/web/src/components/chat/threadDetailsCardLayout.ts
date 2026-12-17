@@ -1,7 +1,9 @@
 import type { PreviewMiniPlayerFrame } from "../preview/previewMiniPlayerLayout";
 import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
-export const THREAD_DETAILS_CARD_GAP = 12;
+// The 52px header leaves 9px under the 34px titlebar glass group, so the card stack starts
+// flush with the canvas top and keeps that 9px between and beside everything.
+export const THREAD_DETAILS_CARD_GAP = 9;
 
 export function resolveThreadDetailsCardDensity(
   height: number,
@@ -38,7 +40,7 @@ export function resolveThreadDetailsCardLayout({
   const fitWidth = Math.min(narrowestWidth, container.width);
   if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
     return null;
-  const y = gap + topInset;
+  const y = topInset;
   const height =
     overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
       ? Math.min(container.height - y - gap, frame.y - y - gap)
