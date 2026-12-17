@@ -35,10 +35,15 @@ const parts = {
 // Only its height tells whether a title wrapped: wrapped, my-frontend.css draws it as a rectangle.
 function markTitleWrap(element: HTMLElement | null) {
   if (!element) return;
-  return observeResize(element, () => {
+  const stop = observeResize(element, () => {
     const wrapped = element.offsetHeight > parseFloat(getComputedStyle(element).minHeight);
     element.dataset.threadDetailsTitle = wrapped ? "wrapped" : "line";
   });
+  // React can keep the same button when the row changes to another part.
+  return () => {
+    stop();
+    delete element.dataset.threadDetailsTitle;
+  };
 }
 
 export function ThreadDetailsControl({
