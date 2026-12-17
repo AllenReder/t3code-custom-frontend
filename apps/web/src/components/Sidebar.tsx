@@ -282,6 +282,8 @@ import {
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { GlideThumb } from "./GlideThumb";
 import { SidebarBackdrop } from "./sidebar/SidebarBackdrop";
+import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { followGlass } from "~/components/liquid-glass/glass-layer";
 import {
   SidebarSearchResultRow,
   SortableThreadRow,
@@ -3709,8 +3711,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <GlideThumb
                     chosenKey={routeRowKey}
                     disabled={dragState !== null}
-                    className="rounded-md bg-sidebar-row-active shadow-lift-row light:ring-1 light:ring-sidebar-border/70 light:ring-inset"
-                  />
+                    onMove={followGlass}
+                    stretchBy="height"
+                    matchCorners
+                  >
+                    <GlassCard className="absolute inset-0 rounded-[inherit]" />
+                  </GlideThumb>
                   <ul
                     ref={attachTreeRef}
                     data-glide-rows

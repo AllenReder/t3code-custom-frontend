@@ -24,6 +24,8 @@
   --radius-glass-tab-inset: calc(9 * var(--eq));
   /* A whole surface, glass or solid: a dialog, a card popover. */
   --radius-glass-card: calc(25 * var(--eq));
+  /* A sidebar thread card: the 17px circle of the hover card that opens beside it. */
+  --radius-thread-card: calc(17 * var(--eq));
   --shadow-lift: var(--lift-shadow);
   --shadow-lift-row: var(--lift-row-shadow);
 }
