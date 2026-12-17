@@ -10,6 +10,7 @@ import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { msg, useGT, useMessages } from "gt-react";
 import { ChevronUpIcon, WorkflowIcon } from "lucide-react";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -40,6 +41,8 @@ import {
 } from "./TraitsPicker";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { getGlassEngine } from "../liquid-glass/engine";
+import { GlassCard } from "../liquid-glass/glass-card";
+import { followGlass } from "../liquid-glass/glass-layer";
 import { GlassLens } from "../liquid-glass/glass-lens";
 import { GlassPopupText } from "../liquid-glass/glass-popup";
 
@@ -186,18 +189,7 @@ export function describeComposerEffort(
             ) : glyph ? (
               <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} tone={tone} />
             ) : null}
-            <span
-              aria-hidden="true"
-              data-effort-nudge
-              className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-md bg-popover px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap opacity-0 shadow-md/5 ring-1 ring-border"
-            >
-              {/* Drawn from an attribute so the resting chip carries no hidden text. */}
-              <span
-                data-label={glyph?.label ?? word}
-                className={cn("after:content-[attr(data-label)]", spectrum && SPECTRUM_TEXT)}
-                style={toneStyle}
-              />
-            </span>
+            <EffortNudge label={glyph?.label ?? word} spectrum={spectrum} style={toneStyle} />
           </span>
         ) : null}
         {fast ? <FastBolt ultra={display.speedLabel === "Ultrafast"} /> : null}
@@ -220,6 +212,56 @@ export function describeComposerEffort(
 }
 
 const SPECTRUM_TEXT = "effort-spectrum bg-clip-text text-transparent";
+const EFFORT_NUDGE_EVENT = "effort-nudge";
+
+/**
+ * The level's name above the mark, as a glass tip. The glass mounts only while the nudge plays,
+ * so a resting chip keeps no canvas sampling the page.
+ */
+function EffortNudge(props: {
+  label: string | null | undefined;
+  spectrum: boolean;
+  style: CSSProperties | undefined;
+}) {
+  const [shown, setShown] = useState(false);
+  const listen = (element: HTMLSpanElement) => {
+    const onNudge = (event: Event) => {
+      setShown(true);
+      // Every nudge scales and lifts the tip, so the glass is followed each time, not only on mount.
+      followGlass(element);
+      if (event instanceof CustomEvent && event.detail instanceof Animation) {
+        // A newer nudge cancels this one and keeps the tip up for its own run.
+        event.detail.finished.then(
+          () => setShown(false),
+          () => {},
+        );
+      }
+    };
+    element.addEventListener(EFFORT_NUDGE_EVENT, onNudge);
+    return () => element.removeEventListener(EFFORT_NUDGE_EVENT, onNudge);
+  };
+  return (
+    <span
+      ref={listen}
+      aria-hidden="true"
+      data-effort-nudge
+      data-glass-scaled
+      className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 opacity-0"
+    >
+      {shown ? (
+        // The app's tooltip look: rounded-2xl is over half the tip's height, so it draws as a capsule.
+        <GlassCard live className="rounded-2xl px-2.5 py-1 text-xs font-semibold whitespace-nowrap">
+          {/* Drawn from an attribute so the trigger carries no hidden text. */}
+          <span
+            data-label={props.label}
+            className={cn("after:content-[attr(data-label)]", props.spectrum && SPECTRUM_TEXT)}
+            style={props.style}
+          />
+        </GlassCard>
+      ) : null}
+    </span>
+  );
+}
 
 /**
  * Pops the trigger's level mark and names the new level above it. Shortcut steps change the
@@ -239,8 +281,10 @@ export function nudgeEffortMark(scope: ParentNode | null | undefined) {
       easing: "cubic-bezier(0.34, 1.5, 0.64, 1)",
     });
   }
+  const nudge = mark.querySelector("[data-effort-nudge]");
+  if (!nudge) return;
   const lift = still ? "0px" : "3px";
-  mark.querySelector("[data-effort-nudge]")?.animate(
+  const animation = nudge.animate(
     [
       { opacity: 0, translate: `-50% ${lift}` },
       { opacity: 1, translate: "-50% 0px", offset: 0.12 },
@@ -249,6 +293,7 @@ export function nudgeEffortMark(scope: ParentNode | null | undefined) {
     ],
     { duration: 1300, easing: "ease-out" },
   );
+  nudge.dispatchEvent(new CustomEvent(EFFORT_NUDGE_EVENT, { detail: animation }));
 }
 
 /** Presses a chip in and lets it spring back, so a toggle answers the click it took. */
