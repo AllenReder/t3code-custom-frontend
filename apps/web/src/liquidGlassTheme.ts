@@ -47,6 +47,7 @@ export const GLASS_CARD_FROST = {
 
 /**
  * The frost of glass whose text is read while the page moves under it: fields (GlassInput, the find
- * bars) and the timeline's scroll-to-end pill. Other controls are clear, as the kit draws them.
+ * bars), the timeline's scroll-to-end pill and the composer's context row. Other controls are
+ * clear, as the kit draws them.
  */
 export const GLASS_FIELD_FROST = { blur: 3.5 };
