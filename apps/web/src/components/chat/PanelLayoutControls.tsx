@@ -12,6 +12,7 @@ import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { GlassButton } from "../liquid-glass/glass-button";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
+import { followGlass } from "../liquid-glass/glass-layer";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -250,21 +251,26 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
     : label;
   return (
     <SharedTooltipTrigger
-      render={<span className="flex shrink-0 [-webkit-app-region:no-drag]" />}
+      render={
+        <GlassButton
+          asChild
+          size="sm"
+          material="clear"
+          className="w-8 px-0! [-webkit-app-region:no-drag]"
+        >
+          <TogglePrimitive
+            className={cn(maximized && "text-primary!")}
+            pressed={maximized}
+            onPressedChange={onToggle}
+            aria-label={label}
+          >
+            {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
+          </TogglePrimitive>
+        </GlassButton>
+      }
       label={tooltipLabel}
       side="bottom"
-    >
-      <GlassButton asChild size="sm" material="clear" className="w-8 px-0!">
-        <TogglePrimitive
-          className={cn(maximized && "text-primary!")}
-          pressed={maximized}
-          onPressedChange={onToggle}
-          aria-label={label}
-        >
-          {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
-        </TogglePrimitive>
-      </GlassButton>
-    </SharedTooltipTrigger>
+    />
   );
 });
 
@@ -524,6 +530,11 @@ export function WorkspaceTitlebarControls(props: {
 }) {
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const { durationMs: panelAnimationDurationMs } = usePanelAnimationSettings();
+  const maximizeRef = useRef<HTMLSpanElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening moves the mounted maximize glass beside the shrinking group without resizing it, which the glass engine only sees through followGlass
+  useLayoutEffect(() => {
+    if (props.rightPanelOpen && maximizeRef.current) followGlass(maximizeRef.current);
+  }, [props.rightPanelOpen]);
   return (
     <div
       className={cn(
@@ -537,6 +548,7 @@ export function WorkspaceTitlebarControls(props: {
     >
       {props.showMaximizeControl ? (
         <span
+          ref={maximizeRef}
           aria-hidden={!props.rightPanelOpen}
           // Fading out on close would show it beside the thread details toggle that replaces it.
           className={cn(
