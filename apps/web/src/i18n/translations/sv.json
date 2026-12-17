@@ -20865,7 +20865,7 @@
   "c1d1b3674b27e427": "Gör bakgrundsbilden bakom konversationen minst så här suddig.",
   "19cc4a7cace584b4": "Återställ oskärpa för chattbakgrund",
   "36c83997c92842b2": "Sidofältsoskärpa",
-  "c8e70dcd661e0452": "Gör bakgrundsbilden bakom vänster sidofält och höger panel minst så här suddig.",
+  "21747172a113c3f2": "Gör bakgrundsbilden bakom vänster sidofält och höger panel minst så här suddig. En sidochatt eller subagent där följer i stället chattens bakgrund.",
   "0d7986e5be66827d": "Återställ sidofältsoskärpa till standard",
   "069a868151572850": "Återställ oskärpa för bakgrundsbild till standard",
   "cddc988a3dec56bf": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",

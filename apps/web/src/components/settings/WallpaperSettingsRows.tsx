@@ -192,7 +192,7 @@ export function WallpaperSettingsRows() {
           <WallpaperLookRow
             name="sidebarBlur"
             title={gt`Sidebar blur`}
-            description={gt`Blur the wallpaper behind the left sidebar and the right panel to at least this much.`}
+            description={gt`Blur the wallpaper behind the left sidebar and the right panel to at least this much. A side chat or subagent there follows the chat backdrop instead.`}
             resetLabel={gt`Reset sidebar blur to default`}
           />
         </>
