@@ -6,6 +6,9 @@
   --radius-composer: calc(25 * var(--eq));
   /* Inside the composer card's 1px frame. */
   --radius-composer-inner: calc(24 * var(--eq));
+  /* A row 9px inside a composer-cornered card (the thread details card): concentric with it, and a
+     capsule at one 32px line, so a wrapped row keeps the same corner as a rectangle. */
+  --radius-composer-row: calc(16 * var(--eq));
   /* An item inset one spacing step inside a card's 1px frame, so its corner stays concentric. */
   --radius-card-inset: calc(var(--radius-2xl) - 1px - var(--spacing));
   /* A glass popup surface (popover, select, toast, banner, link preview) looks like a 17px circle:
@@ -367,6 +370,12 @@ html[data-wallpaper]
   [data-glass-pill] & {
     corner-shape: round;
   }
+}
+/* A thread details PR or issue title that wraps is a rectangle concentric with the card; on one line
+   it keeps its capsule. Unlayered, so it beats the row's rounded-full. */
+[data-thread-details-title="wrapped"] {
+  border-radius: var(--radius-composer-row);
+  corner-shape: squircle;
 }
 /* Glass whose corners reach half its height is drawn as a capsule (glass-layer marks it
    data-glass-pill), whatever curve its radius asks for: its shadow, and the composer's pane and
