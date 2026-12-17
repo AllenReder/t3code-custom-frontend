@@ -108,13 +108,20 @@ function createGlide(
     if (disabled || yielding) return disabled ? hide() : undefined;
     const box = scope();
     const frameElement = thumb.offsetParent;
-    const chosen = Array.from(box?.querySelectorAll(CHOSEN) ?? []).filter(isLive);
+    const marked = Array.from(box?.querySelectorAll(CHOSEN) ?? []);
+    const chosen = marked.filter(isLive);
     const item = chosen.length === 1 ? chosen[0] : undefined;
     if (!box || !(frameElement instanceof HTMLElement)) return hide();
     if (!(item instanceof HTMLElement) || item.offsetHeight === 0) {
-      // A navigation can clear the old choice a render before it marks the new one; wait for it
-      // so the thumb glides over instead of fading out and back in.
-      if (visible && !hideTimer) hideTimer = view.setTimeout(hide, 150);
+      if (visible && marked.length > chosen.length) {
+        // The row is leaving as a fading clone that carries its own fill; the thumb goes with it.
+        thumb.dataset.instant = "";
+        hide();
+      } else if (visible && !hideTimer) {
+        // A navigation can clear the old choice a render before it marks the new one; wait for it
+        // so the thumb glides over instead of fading out and back in.
+        hideTimer = view.setTimeout(hide, 150);
+      }
       return;
     }
     view.clearTimeout(hideTimer);
@@ -144,7 +151,7 @@ function createGlide(
     if (keyChanged && item === placedItem && rest?.top === top) return;
     // The chosen row is sliding to its new place (a reorder). Hand the fill back to the row until
     // it lands, since the thumb cannot follow a transform it does not own.
-    const moving = !keyChanged && visible ? runningAnimations(item, box) : [];
+    const moving = keyChanged ? [] : runningAnimations(item, box);
     if (moving.length > 0) {
       yielding = true;
       stop();

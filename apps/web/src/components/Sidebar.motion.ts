@@ -1,4 +1,34 @@
-const motionTiming = { duration: 150, easing: "ease-out" };
+/** `still` jumps, `rows` slides rows into place, `shelf` opens or closes a shelf. */
+export type SidebarListMotionPass = "still" | "rows" | "shelf";
+const motionTimings = {
+  rows: { duration: 150, easing: "ease-out" },
+  // The CSS token --ease-drawer, repeated since keyframes take a literal.
+  shelf: { duration: 400, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+};
+type MotionTiming = (typeof motionTimings)[keyof typeof motionTimings];
+type Cut = { from: number; to: number };
+
+/**
+ * `start` to `end`, with the row cut from the bottom by `cut` px moving linearly between its ends.
+ * Chrome 152 composites clip-path animations and gets two cases wrong there: px insets are read
+ * as device pixels, and insets past the box clip too little. So the cut is a percentage held
+ * inside the row, with a keyframe where it reaches either edge to keep it linear.
+ */
+function cutFrames(start: Keyframe, end: Keyframe, cut: Cut | null, height: number): Keyframe[] {
+  if (!cut) return [start, end];
+  const inset = (px: number) =>
+    `inset(-8px -8px ${(Math.min(Math.max(px, 0), height) / height) * 100}%)`;
+  const edges = [0, height]
+    .map((edge) => (edge - cut.from) / (cut.to - cut.from))
+    .filter((offset) => offset > 0 && offset < 1)
+    .toSorted((a, b) => a - b)
+    .map((offset) => ({ offset, clipPath: inset(cut.from + (cut.to - cut.from) * offset) }));
+  return [
+    { ...start, offset: 0, clipPath: inset(cut.from) },
+    ...edges,
+    { ...end, offset: 1, clipPath: inset(cut.to) },
+  ];
+}
 const rowTravel = (height: number) => Math.min(height, 40);
 // Fades clone removed rows and animate clones and entries; intervening layout reads force reflows.
 const MAX_FADED_ROWS_PER_UPDATE = 40;
@@ -16,6 +46,30 @@ type RowPosition = {
 const crossesWorking = (from: RowPosition, to: RowPosition) =>
   from.section !== to.section && (from.section === "working" || to.section === "working");
 
+type RunExtent = { top: number; bottom: number };
+
+/** Each node of a run of consecutive entering (or exiting) rows maps to the run's shared extent. */
+function runExtents(
+  order: readonly HTMLElement[],
+  rows: ReadonlyMap<HTMLElement, RowPosition>,
+  retained: (node: HTMLElement) => boolean,
+) {
+  const extents = new Map<HTMLElement, RunExtent>();
+  let run: RunExtent | null = null;
+  for (const node of order) {
+    if (retained(node)) {
+      run = null;
+      continue;
+    }
+    const { top, height } = rows.get(node)!;
+    if (height === 0) continue;
+    if (run) run.bottom = top + height;
+    else run = { top, bottom: top + height };
+    extents.set(node, run);
+  }
+  return extents;
+}
+
 function progress(animation: Animation) {
   return animation.playState === "finished"
     ? 1
@@ -30,7 +84,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     "(prefers-reduced-motion: reduce)",
   );
   const running = new Map<HTMLElement, { animation: Animation; offset: number }>();
-  const entering = new Map<HTMLElement, { animation: Animation; travel: number }>();
+  const entering = new Map<
+    HTMLElement,
+    { animation: Animation; travel: number; cut: Cut | null }
+  >();
   const exiting = new Map<HTMLElement, Animation>();
   let released: { tops: Map<HTMLElement, number>; scrollTop: number } | null = null;
   const scroller = parent.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
@@ -74,7 +131,14 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     entering.clear();
     exiting.clear();
   };
-  const fadeOut = (node: HTMLElement, position: RowPosition, travel: number, shift: number) => {
+  const fadeOut = (
+    node: HTMLElement,
+    position: RowPosition,
+    travel: number,
+    shift: number,
+    timing: MotionTiming,
+    run: RunExtent | undefined,
+  ) => {
     if (position.height === 0) return;
     const clone = node.cloneNode(true) as HTMLElement;
     for (const element of [clone, ...clone.querySelectorAll("*")]) {
@@ -107,12 +171,23 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     parent.append(clone);
     const entry = entering.get(node);
     const entryProgress = entry ? progress(entry.animation) : 1;
+    const bottom = position.top + position.height;
+    const entryCut = entry?.cut;
     const animation = clone.animate(
-      [
+      cutFrames(
         { opacity: entryProgress, transform: "translateY(0px)" },
         { opacity: 0, transform: `translateY(${travel}px)` },
-      ],
-      motionTiming,
+        run
+          ? {
+              from: entryCut
+                ? entryCut.from + (entryCut.to - entryCut.from) * entryProgress
+                : bottom - run.bottom,
+              to: bottom - run.top,
+            }
+          : null,
+        position.height,
+      ),
+      timing,
     );
     exiting.set(clone, animation);
     animation.addEventListener(
@@ -135,14 +210,14 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     positions = null;
     released = null;
   };
-  const move = (node: HTMLElement, offset: number) => {
+  const move = (node: HTMLElement, offset: number, timing: MotionTiming) => {
     cancel(node);
     const entry = entering.get(node);
     if (entry) entry.travel = 0;
     if (offset === 0 && !entry) return;
     const animation = node.animate(
       [{ transform: `translateY(${offset}px)` }, { transform: "translateY(0px)" }],
-      motionTiming,
+      timing,
     );
     running.set(node, { animation, offset });
     animation.addEventListener(
@@ -155,7 +230,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
   };
 
   return {
-    update(animate: boolean) {
+    update(pass: SidebarListMotionPass) {
       if (disposed) return;
       // A hidden list (the closed narrow sheet stays mounted) reports zero
       // offsets, which would make the first pass after it opens animate every row.
@@ -202,7 +277,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       }
       const kept = (node: HTMLElement) => next.has(node) && !crossed.has(node);
       const shouldAnimate =
-        animate &&
+        pass !== "still" &&
         positions !== null &&
         !reducedMotion?.matches &&
         fadeCount <= MAX_FADED_ROWS_PER_UPDATE;
@@ -230,6 +305,15 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         }
         return undefined;
       };
+      const timing = pass === "still" ? motionTimings.rows : motionTimings[pass];
+      // Each run is cut from the bottom as it plays: the visible part hangs from the header the run
+      // rides and grows by the run's height, so its edge meets the next retained row's own slide.
+      const entryRuns =
+        shouldAnimate && pass === "shelf"
+          ? runExtents(nextOrder, next, (node) => positions!.has(node) && !crossed.has(node))
+          : undefined;
+      const exitRuns =
+        shouldAnimate && pass === "shelf" ? runExtents(oldOrder, positions!, kept) : undefined;
       if (!shouldAnimate) clearFades();
       else {
         for (const [node, position] of next) {
@@ -240,7 +324,14 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
         for (const [node, position] of positions!) {
           if (kept(node)) continue;
           const delta = ridingDelta(oldOrder, oldOrder.indexOf(node), kept);
-          fadeOut(node, position, delta === undefined ? rowTravel(position.height) : -delta, shift);
+          fadeOut(
+            node,
+            position,
+            delta === undefined ? rowTravel(position.height) : -delta,
+            shift,
+            timing,
+            exitRuns?.get(node),
+          );
         }
         // The clones above read these animations, so they stop only now.
         for (const node of crossed) {
@@ -270,14 +361,19 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
                 (n) => positions!.has(n) && !crossed.has(n),
               );
               const travel = delta === undefined ? -rowTravel(position.height) : delta;
+              const run = entryRuns?.get(node);
+              const bottom = position.top + position.height;
+              const cut = run ? { from: bottom - run.top, to: bottom - run.bottom } : null;
               const animation = node.animate(
-                [
+                cutFrames(
                   { opacity: 0, transform: `translateY(${travel}px)` },
                   { opacity: 1, transform: "translateY(0px)" },
-                ],
-                motionTiming,
+                  cut,
+                  position.height,
+                ),
+                timing,
               );
-              entering.set(node, { animation, travel });
+              entering.set(node, { animation, travel, cut });
               animation.addEventListener(
                 "finish",
                 () => {
@@ -291,14 +387,14 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
           const delta = movedDelta.get(node);
           // Computed progress includes easing; carry forward only our translation, never dnd-kit's
           // transforms.
-          if (delta !== undefined) move(node, delta);
+          if (delta !== undefined) move(node, delta, timing);
         }
       }
       if (released !== null) {
         if (!reducedMotion?.matches) {
           for (const [node, position] of next) {
             const top = released.tops.get(node);
-            if (top !== undefined) move(node, top - position.top);
+            if (top !== undefined) move(node, top - position.top, motionTimings.rows);
           }
         }
         released = null;

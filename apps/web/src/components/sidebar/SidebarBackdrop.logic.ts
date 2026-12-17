@@ -4,6 +4,20 @@ export interface Band {
   bottom: number;
 }
 
+/**
+ * The top and bottom insets, in px, of a computed `clip-path: inset(...)` on a box `height` px
+ * tall, or null for any other value. A shorter list repeats its first value, as the shorthand does.
+ */
+export function clipInsetOf(clipPath: string, height: number) {
+  const match = /^inset\((.*)\)$/.exec(clipPath);
+  if (!match) return null;
+  const values = match[1]!
+    .split(" ")
+    .map((token) => (token.endsWith("%") ? (parseFloat(token) * height) / 100 : parseFloat(token)));
+  if (values.some(Number.isNaN)) return null;
+  return { top: values[0]!, bottom: values[2] ?? values[0]! };
+}
+
 /** Smootherstep from clear to full: a linear fade's kinks read as lines where the blur begins. */
 const RAMP = [0, 0.009, 0.058, 0.163, 0.317, 0.5, 0.683, 0.837, 0.942, 0.991, 1];
 
