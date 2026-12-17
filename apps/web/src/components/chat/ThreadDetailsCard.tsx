@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { GlassCard } from "../liquid-glass/glass-card";
+import { followGlass } from "../liquid-glass/glass-layer";
 import { ScrollArea } from "../ui/scroll-area";
 import { cn } from "../../lib/utils";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
@@ -269,6 +270,11 @@ export function ThreadDetailsCard({
           }}
           data-density={density}
           data-thread-details-panel="inline"
+          // The docked card's glass is static and the slide moves it by `translate` (and `top`),
+          // which resizes nothing: without this it keeps the page it read on the first frame.
+          onTransitionRun={(event) => {
+            if (event.target === event.currentTarget) followGlass(event.currentTarget);
+          }}
         >
           {card}
         </aside>
