@@ -701,7 +701,15 @@ function Toasts({ position }: { position: ToastPosition }) {
               key={toast.id}
               onKeyDown={toast.transitionStatus === "ending" ? undefined : consumeToastEscape}
               // A transform moves the glass without resizing it, so it is followed while it slides.
-              onTransitionRun={(event) => followGlass(event.currentTarget)}
+              // React leaves `propertyName` null on transitionrun; the native event carries it.
+              onTransitionRun={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  event.nativeEvent.propertyName === "transform"
+                ) {
+                  followGlass(event.currentTarget);
+                }
+              }}
               // A liquid glass card with a tooltip's corner. Not `live`: a toast can stay up for
               // long, and still glass takes its picture again whenever something scrolls under it.
               render={<GlassCard />}
