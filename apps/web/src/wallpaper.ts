@@ -28,6 +28,16 @@ export const WALLPAPER_LOOK = {
 } as const;
 export type WallpaperLook = keyof typeof WALLPAPER_LOOK;
 
+/** Where the chat backdrop's blur and tint go: a band behind the conversation, or a card per turn. */
+export type ChatSurface = "lane" | "turn";
+export const DEFAULT_CHAT_SURFACE: ChatSurface = "lane";
+const CHAT_SURFACE_KEY = "t3code:wallpaper-chat-surface";
+const ChatSurfaceSchema = Schema.Literals(["lane", "turn"]);
+
+export function useChatSurface() {
+  return useLocalStorage(CHAT_SURFACE_KEY, DEFAULT_CHAT_SURFACE, ChatSurfaceSchema);
+}
+
 function withStore<A>(
   mode: IDBTransactionMode,
   use: (store: IDBObjectStore) => IDBRequest<A> | void,
@@ -135,6 +145,12 @@ export function startWallpaper() {
       filter(Math.sqrt(chatBlur ** 2 - soft ** 2)),
     );
     root.style.setProperty("--app-wallpaper-chat-tint", `${readLook("chatTint")}%`);
+    root.style.setProperty("--app-wallpaper-chat-card-filter", filter(chatBlur));
+    root.dataset.chatSurface = readLocalStorageValue(
+      CHAT_SURFACE_KEY,
+      DEFAULT_CHAT_SURFACE,
+      ChatSurfaceSchema,
+    );
     // A layer that would change nothing is not drawn: liquid glass repaints each one it meets.
     root.dataset.wallpaperChat = chatBlur > 0 ? "blur" : readLook("chatTint") > 0 ? "tint" : "off";
   };
@@ -144,6 +160,7 @@ export function startWallpaper() {
   const stops = [
     subscribeLocalStorageKey(REVISION_KEY, () => void loadImage()),
     ...Object.values(WALLPAPER_LOOK).map(({ key }) => subscribeLocalStorageKey(key, applyLook)),
+    subscribeLocalStorageKey(CHAT_SURFACE_KEY, applyLook),
   ];
   return () => {
     for (const stop of stops) stop();

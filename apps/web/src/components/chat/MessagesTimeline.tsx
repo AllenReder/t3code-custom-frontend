@@ -111,6 +111,7 @@ import {
   liveAnswerPreview,
   type MessagesTimelineRow,
   type TimelineLatestRun,
+  timelineTurnSlots,
 } from "./MessagesTimeline.logic";
 import { type ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
@@ -1624,11 +1625,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
           ))
       : null;
+  const turnSlots = timelineTurnSlots(rows);
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}
       <div
         className="messages-timeline-row-frame"
+        data-turn={turnSlots.get(item.id)?.turn}
+        data-turn-edge={turnSlots.get(item.id)?.edge}
         onPlayCapture={(event) => onAudioPlaybackChange(item.id, event)}
         onPauseCapture={(event) => onAudioPlaybackChange(item.id, event)}
         onEndedCapture={(event) => onAudioPlaybackChange(item.id, event)}

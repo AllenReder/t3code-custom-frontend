@@ -420,7 +420,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "wallpaper",
     title: msg("Wallpaper"),
     to: "/settings/appearance",
-    searchTerms: [msg("background image picture photo blur dim")],
+    searchTerms: [
+      msg("background image picture photo blur dim"),
+      msg("chat backdrop tint band turn cards conversation readability"),
+    ],
   },
   {
     id: "glass-tempo",
