@@ -29,6 +29,9 @@
   --radius-glass-card: calc(25 * var(--eq));
   /* What fills a glass-card corner inside its 1px frame (the Settings nav). */
   --radius-glass-card-inner: calc(24 * var(--eq));
+  /* A user message looks like a 17px circle: under half the height of two lines of text, so only a
+     one-line one is a capsule. */
+  --radius-message: calc(17 * var(--eq));
   --shadow-lift: var(--lift-shadow);
   --shadow-lift-row: var(--lift-row-shadow);
 }
@@ -274,6 +277,15 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
   --ramp-from: calc(var(--chat-backdrop-fade) * 0.25);
   --ramp-span: calc(var(--chat-backdrop-fade) * 0.75);
   backdrop-filter: var(--app-wallpaper-chat-filter, none);
+}
+/* A user message has the continuous corner of the turn cards and the composer, grouped corners
+   included; capsuleRef marks a one-line one, drawn as a capsule. */
+[data-user-message-bubble] {
+  border-radius: var(--radius-message);
+  corner-shape: squircle;
+}
+[data-user-message-bubble][data-capsule] {
+  corner-shape: round;
 }
 /* Turn cards (Settings → Appearance → Chat backdrop): the same blur and tint as one card behind
    each agent turn, in place of the band. turnBackdrops.ts draws the cards and marks the canvas. */
