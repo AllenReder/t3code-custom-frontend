@@ -314,6 +314,15 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-turn-cards] :is([data-turn-edge="end"], [data-turn-edge="both"]) > .chat-content-lane {
   padding-bottom: 0.5rem;
 }
+[data-turn-cards] [data-turn-body] {
+  padding-bottom: 0.75rem;
+}
+[data-turn-cards] [data-message-role="assistant"]:has([data-turn-body]) {
+  padding-bottom: 0;
+}
+[data-turn-cards] [data-timeline-row-kind="assistant-meta"] {
+  padding: 0.25rem var(--turn-card-inset) 0.5rem;
+}
 [data-turn-cards] .messages-timeline-row-frame:not([data-turn]) [data-message-role="user"],
 [data-turn-cards] :is([data-thread-queue], [data-guest-pending-messages]) {
   padding-top: 1rem;
@@ -366,17 +375,18 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
 }
 /* A backdrop filter under a translucent ancestor sees nothing. Fade the content and
    backdrop separately, keeping the positioning parent opaque. */
-[data-turn-cards] [data-user-message-actions] {
+[data-turn-cards] [data-message-actions] {
   opacity: 1;
   isolation: isolate;
 }
-[data-turn-cards] [data-user-message-actions="below"] {
+[data-turn-cards] [data-chat-blur="assistant"],
+[data-turn-cards] [data-message-actions="below"] {
   position: relative;
   width: fit-content;
 }
 [data-turn-cards] [data-chat-blur]:not(:where([data-turn] *))::before,
 [data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-[data-turn-cards] [data-user-message-actions]::before {
+[data-turn-cards] [data-message-actions]::before {
   content: "";
   position: absolute;
   inset-block: -5px;
@@ -395,6 +405,10 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
     linear-gradient(transparent, #000 26.5%, #000 73.5%, transparent) center / calc(100% - 34px)
       100% no-repeat,
     radial-gradient(100% 50% at left center, var(--cap)) right / 17px 100% no-repeat;
+}
+[data-turn-cards] [data-chat-blur="assistant"]::before,
+[data-turn-cards] [data-message-role="assistant"] [data-message-actions]::before {
+  inset-inline: -4px -16px;
 }
 [data-turn-cards] [data-chat-blur="start"]::before {
   inset: 0;
@@ -421,31 +435,31 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
   grid-row: 1;
 }
 /* Beside a grouped bubble the blur stops at the gap rather than crossing the bubble. */
-[data-turn-cards] [data-user-message-actions="beside"]::before {
+[data-turn-cards] [data-message-actions="beside"]::before {
   inset-inline-end: -0.5rem;
 }
 [data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-[data-turn-cards] [data-user-message-actions] > *,
-[data-turn-cards] [data-user-message-actions]::before {
+[data-turn-cards] [data-message-actions] > *,
+[data-turn-cards] [data-message-actions]::before {
   opacity: 0;
   transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 [data-turn-cards] [data-thread-queue] li:focus-within [data-queued-message-actions]::before,
-[data-turn-cards] [data-user-message-actions]:focus-within > *,
-[data-turn-cards] [data-user-message-actions]:focus-within::before {
+[data-turn-cards] [data-message-actions]:focus-within > *,
+[data-turn-cards] [data-message-actions]:focus-within::before {
   opacity: 1;
 }
 @media (hover: hover) {
   [data-turn-cards] [data-thread-queue] li:hover [data-queued-message-actions]::before,
-  [data-turn-cards] .group:hover [data-user-message-actions] > *,
-  [data-turn-cards] .group:hover [data-user-message-actions]::before {
+  [data-turn-cards] :is(.group, .group\/assistant):hover [data-message-actions] > *,
+  [data-turn-cards] :is(.group, .group\/assistant):hover [data-message-actions]::before {
     opacity: 1;
   }
 }
 @media (pointer: coarse) {
   [data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-  [data-turn-cards] [data-user-message-actions] > *,
-  [data-turn-cards] [data-user-message-actions]::before {
+  [data-turn-cards] [data-message-actions] > *,
+  [data-turn-cards] [data-message-actions]::before {
     opacity: 1;
   }
 }
@@ -470,8 +484,8 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
 }
 @media (prefers-reduced-motion: reduce) {
   [data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-  [data-turn-cards] [data-user-message-actions] > *,
-  [data-turn-cards] [data-user-message-actions]::before,
+  [data-turn-cards] [data-message-actions] > *,
+  [data-turn-cards] [data-message-actions]::before,
   [data-turn-backdrops] > div {
     transition: none;
   }

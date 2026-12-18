@@ -72,12 +72,16 @@ export function startTurnBackdrops(canvas: HTMLElement): () => void {
     const rows = [...container.querySelectorAll<HTMLElement>("[data-turn]")]
       .map((row) => {
         const rect = (row.querySelector(".chat-content-lane") ?? row).getBoundingClientRect();
+        const edge = row.dataset.turnEdge;
+        // An inline footer shares its message's list row but sits below the card.
+        const body =
+          edge === "end" || edge === "both" ? row.querySelector("[data-turn-body]") : null;
         return {
           id: row.querySelector<HTMLElement>("[data-timeline-row-id]")?.dataset.timelineRowId,
           turn: row.dataset.turn ?? "",
-          edge: row.dataset.turnEdge,
+          edge,
           top: rect.top - origin,
-          bottom: rect.bottom - origin,
+          bottom: (body?.getBoundingClientRect().bottom ?? rect.bottom) - origin,
         };
       })
       .toSorted((a, b) => a.top - b.top);
