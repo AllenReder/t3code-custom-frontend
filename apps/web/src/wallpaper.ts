@@ -153,6 +153,7 @@ export function startWallpaper() {
     root.style.setProperty("--app-wallpaper-sidebar-filter", filter(sidebarBlur));
     root.toggleAttribute("data-wallpaper-sidebar", sidebarBlur > 0);
     root.style.setProperty("--app-wallpaper-chat-card-filter", filter(chatBlur));
+    root.style.setProperty("--app-wallpaper-actions-filter", filter(Math.min(chatBlur, 5)));
     root.dataset.chatSurface = readLocalStorageValue(
       CHAT_SURFACE_KEY,
       DEFAULT_CHAT_SURFACE,

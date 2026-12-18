@@ -46,6 +46,7 @@ function ThreadNowLine({
     <div
       role={announce ? "alert" : undefined}
       className={cn(lineClassName, "items-baseline")}
+      data-chat-blur="start"
       data-thread-now-line="true"
     >
       <span aria-hidden className="flex size-3.5 shrink-0 self-center items-center justify-center">
@@ -75,6 +76,7 @@ export function ThreadSyncStatus({ phase }: { readonly phase: ThreadSyncPhase })
     <div
       className={cn(lineClassName, "pb-0")}
       role={phase === "failed" ? "alert" : "status"}
+      data-chat-blur="start"
       data-composer-sync-status={phase}
     >
       {phase === "failed" ? <CircleAlertIcon aria-hidden /> : <RefreshCwIcon aria-hidden />}
