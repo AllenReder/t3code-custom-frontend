@@ -293,6 +293,7 @@ export function GuestPendingMessages({
 
   return (
     <ol
+      data-guest-pending-messages
       className="chat-content-lane flex flex-col gap-4 pb-4"
       aria-label={gt`${plural(
         { count: pending.length },
@@ -309,6 +310,7 @@ export function GuestPendingMessages({
           <li key={message.id} className="flex flex-col items-end gap-1">
             <GuestMessageName name={guestName} />
             <div
+              data-queued-message-bubble
               className={cn(
                 "flex min-w-0 max-w-[80%] flex-col gap-2 rounded-2xl p-3 text-foreground",
                 guestBubbleClassName(true),
@@ -327,7 +329,7 @@ export function GuestPendingMessages({
               ) : null}
             </div>
             {canOperate ? (
-              <div className="flex items-center gap-1 pe-1">
+              <div data-chat-blur="end" className="flex items-center gap-1 pe-1">
                 <Button
                   size="xs"
                   variant="ghost-muted"

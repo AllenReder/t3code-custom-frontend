@@ -69,6 +69,7 @@ export function TimelineSystemDivider(props: {
         </SharedTooltipTrigger>
       ) : (
         <span
+          data-chat-blur="center"
           className={cn(
             "min-w-0 rounded-full px-2 py-1",
             props.wrapDetail ? "text-center" : "flex flex-wrap items-center justify-center gap-1.5",

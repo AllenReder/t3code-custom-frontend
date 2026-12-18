@@ -214,7 +214,7 @@ function TimelineListFooter({
   return (
     <div>
       <div ref={contentRef}>{children}</div>
-      <div className="relative min-h-4 overflow-clip">
+      <div data-timeline-sync-slot className="relative min-h-4 overflow-clip">
         {status === null ? null : (
           <div className="pointer-events-none absolute inset-x-0 top-0">{status}</div>
         )}
@@ -1847,7 +1847,11 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
           </TimelineHistoryDivider>
         ) : null}
         {props.error !== null ? (
-          <p role="status" className="wrap-anywhere text-center text-muted-foreground text-xs">
+          <p
+            data-chat-blur="center"
+            role="status"
+            className="wrap-anywhere text-center text-muted-foreground text-xs"
+          >
             {threadErrorText(props.error, messages)}
           </p>
         ) : null}
@@ -1903,7 +1907,9 @@ function TimelineHistoryDivider({
       className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
     >
       <span aria-hidden="true" className={rule} />
-      <span className="shrink-0">{children}</span>
+      <span data-chat-blur="center" className="shrink-0">
+        {children}
+      </span>
       <span aria-hidden="true" className={rule} />
     </button>
   );

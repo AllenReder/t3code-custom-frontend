@@ -360,7 +360,7 @@ export function QueuedRunsControl({
                 item.serverIndex !== null &&
                 queued.length > 1 &&
                 !isEditing ? (
-                  <span className="flex opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+                  <span className="flex opacity-0 transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:opacity-100 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100">
                     {queuedRunMoves(queued, item.serverIndex, messages).map(
                       ({ id, title, beforeRunId }) => (
                         <SharedTooltipTrigger
@@ -389,11 +389,7 @@ export function QueuedRunsControl({
                     )}
                   </span>
                 ) : null}
-                {/* Let the backdrop span the row when the timestamp and reorder controls appear. */}
-                <div
-                  data-queued-message-actions
-                  className="relative flex items-center gap-0.5 pe-1 pointer-coarse:static group-hover/queued:static group-focus-within/queued:static"
-                >
+                <div data-chat-blur="end" className="flex items-center gap-0.5 pe-1">
                   {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) && !isEditing ? (
                     <>
                       <SharedTooltipTrigger
@@ -530,7 +526,10 @@ export function QueuedRunsControl({
         })}
       </ol>
       {collapsible ? (
-        <div className="self-end pe-1 text-xs pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5">
+        <div
+          data-chat-blur="end"
+          className="self-end pe-1 text-xs pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5"
+        >
           <InlineButton
             tone="muted"
             aria-expanded={showAll}
@@ -638,14 +637,14 @@ function QueuedMessage(props: {
   return (
     <>
       {attribution === "t3code" ? (
-        <p className="me-1 text-2xs text-muted-foreground/70">
+        <p data-chat-blur="end" className="me-1 text-2xs text-muted-foreground/70">
           <T>Sent by T3 Code</T>
         </p>
       ) : null}
       {presentation?.guestName === undefined ? null : (
         <GuestMessageName name={presentation.guestName} />
       )}
-      {/* Dashed and unfilled: a turn that has not been sent yet. */}
+      {/* Dashed: a turn that has not been sent yet. */}
       <div
         data-queued-message-bubble
         className={cn(
@@ -709,9 +708,12 @@ function QueuedMessage(props: {
           </div>
         ) : null}
       </div>
-      <div className="relative isolate flex items-center gap-0.5 text-xs text-muted-foreground">
+      <div
+        data-queued-message-actions
+        className="relative isolate flex items-center gap-0.5 text-xs text-muted-foreground"
+      >
         {props.message ? (
-          <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/queued:opacity-100">
+          <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:opacity-100 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100">
             {attribution === "agent" &&
             senderRef &&
             // Only an environment this client is connected to can open the sender's thread there.

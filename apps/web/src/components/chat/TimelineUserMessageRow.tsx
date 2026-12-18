@@ -562,7 +562,7 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
   )
     return null;
   return (
-    <div className="me-1 flex items-center gap-1.5">
+    <div data-chat-blur="end" className="me-1 flex items-center gap-1.5">
       <span className="rounded-full border border-destructive/25 bg-destructive/8 px-1.5 py-0.5 text-3xs font-medium text-destructive">
         {status}
       </span>
@@ -1040,6 +1040,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       {userMessage.attribution === "t3code" ? (
         <p
           className="me-1 text-2xs text-muted-foreground/70"
+          data-chat-blur="end"
           data-user-message-attribution="t3code"
         >
           <T>Sent by T3 Code</T>
@@ -1297,6 +1298,7 @@ function UserMessageIntentMarker({
       render={
         <div
           className="me-1 flex items-center justify-end gap-1 text-xs leading-none text-muted-foreground"
+          data-chat-blur="end"
           data-user-message-intent={intent}
         />
       }
