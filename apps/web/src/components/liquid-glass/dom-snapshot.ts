@@ -896,6 +896,9 @@ function localeOf(lang: string) {
   return is
 }
 
+// (t3code) The lazy controls renderer notifies consumers when it replaces these pixels.
+export const glassControlCanvases = new WeakSet<HTMLCanvasElement>()
+
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
   const { origin, region, pinnedIn, skip, under, onStale, onDynamic, cacheKey = document.documentElement.className, found, keepBlurs } = options
   const originX = origin.left
@@ -1138,7 +1141,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     }
     if (element instanceof HTMLCanvasElement) {
       if (element.width && element.height && isClean(element)) {
-        if (!element.parentElement?.hasAttribute('data-glass-host')) onDynamic?.() // (t3code)
+        if (!element.parentElement?.hasAttribute('data-glass-host') && !glassControlCanvases.has(element)) onDynamic?.() // (t3code)
         ctx.drawImage(element, box.x, box.y, box.w, box.h)
         options.onCanvas?.(element)
       }
