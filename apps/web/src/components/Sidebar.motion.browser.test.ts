@@ -22,12 +22,12 @@ describe("sidebar list motion", () => {
     viewport.append(list);
     screen.container.append(viewport);
     const motion = createSidebarListMotion(list);
-    motion.update(false);
+    motion.update("still");
 
     viewport.scrollTop = 100;
     motion.release(0);
     dragSpacer.remove();
-    motion.update(false);
+    motion.update("still");
 
     expect(list.style.paddingBottom).toBe("");
     expect(viewport.scrollTop).toBe(0);
