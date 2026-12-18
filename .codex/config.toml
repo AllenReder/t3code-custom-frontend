@@ -1,0 +1,4 @@
+developer_instructions = "When using pstack, first read and apply ~/.codex/pstack-models.md."
+
+[plugins."pstack@pstack-claude"]
+enabled = true
