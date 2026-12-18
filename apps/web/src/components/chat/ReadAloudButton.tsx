@@ -4,7 +4,7 @@ import { Volume2Icon } from "lucide-react";
 import { useClientSettings } from "../../hooks/useSettings";
 import { readAloudButtonAction } from "@t3tools/client-runtime/read-aloud";
 import { readAloudController, warmReadAloud } from "../../speech/readAloud";
-import { Button } from "../ui/button";
+import { GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
 
@@ -37,11 +37,8 @@ export function ReadAloudButton({ id, text }: { id: string; text: string }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            type="button"
-            size="xs"
-            // The player above the composer shows what is being read; this only marks which reply.
-            variant={reading ? "ghost" : "ghost-muted"}
+          <GlassButtonGroupItem
+            className="px-0! aria-pressed:text-primary"
             aria-label={label}
             aria-pressed={reading}
             onClick={async () => {
@@ -50,7 +47,7 @@ export function ReadAloudButton({ id, text }: { id: string; text: string }) {
             }}
           >
             <Volume2Icon className="size-3" />
-          </Button>
+          </GlassButtonGroupItem>
         }
       />
       <TooltipPopup>

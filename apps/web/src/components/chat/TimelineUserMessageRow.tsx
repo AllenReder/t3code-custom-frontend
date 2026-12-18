@@ -50,7 +50,8 @@ import {
   PencilIcon,
   LinkIcon,
 } from "lucide-react";
-import { Button, InlineButton } from "../ui/button";
+import { GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
+import { Button } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
@@ -89,15 +90,11 @@ import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import { MessageActionGroup, MessageActions, MessageTimestamp } from "./MessageActions";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
-import {
-  MESSAGE_HEADING_LEVEL,
-  MessageAuthorHeading,
-  TimelineRowTimestamp,
-} from "./TimelineRowParts";
+import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
   resolvePreviewAnnotationImage,
@@ -463,41 +460,39 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
       </div>
       <UserMessageProjectedStatus row={row} />
       {expanded ? (
-        <div
+        <MessageActions
+          data-glass-reveal
           data-message-actions="below"
-          className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100"
+          className="mt-1 max-w-full flex-wrap justify-end pe-4"
         >
-          <div className="flex shrink-0 items-center gap-2">
-            {scheduledTaskId ? (
-              <Link
-                to="/settings/scheduled-tasks"
-                search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: scheduledTaskId }}
-                className="rounded-sm text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <T>Open automation</T>
-              </Link>
-            ) : null}
-            <TimelineRowTimestamp
-              createdAt={row.message.createdAt}
-              timestampFormat={ctx.timestampFormat}
-              alwaysVisible
-            />
-            <div className="flex items-center gap-0.5">
-              {typeof revertTurnCount === "number" && (
-                <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
-              )}
-              <MessageCopyButton text={text} variant="ghost" />
-              {promptLink !== null && (
-                <MessageCopyButton
-                  text={promptLink}
-                  label={gt`Copy prompt link`}
-                  icon={LinkIcon}
-                  variant="ghost"
+          {scheduledTaskId ? (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              render={
+                <Link
+                  to="/settings/scheduled-tasks"
+                  search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: scheduledTaskId }}
                 />
-              )}
-            </div>
-          </div>
-        </div>
+              }
+            >
+              <T>Open automation</T>
+            </Button>
+          ) : null}
+          <MessageTimestamp
+            createdAt={row.message.createdAt}
+            timestampFormat={ctx.timestampFormat}
+          />
+          <MessageActionGroup>
+            {typeof revertTurnCount === "number" && (
+              <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
+            )}
+            <MessageCopyButton text={text} />
+            {promptLink !== null && (
+              <MessageCopyButton text={promptLink} label={gt`Copy prompt link`} icon={LinkIcon} />
+            )}
+          </MessageActionGroup>
+        </MessageActions>
       ) : null}
     </div>
   );
@@ -978,33 +973,18 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   // bubble, so both keep the actions on their own line.
   const floatActions = row.groupedWithNext === true && !coarsePointer;
   const messageActions = (
-    <div
-      className={cn(
-        "flex items-center justify-end gap-x-2 gap-y-0.5",
-        floatActions ? "flex-wrap" : "shrink-0",
-      )}
-    >
+    <MessageActions className="flex-wrap justify-end">
       {folded && senderRef && canOpenSender ? (
-        <InlineButton
+        <Button
           onClick={() => ctx.onOpenThread(senderRef.threadId, senderRef.environmentId)}
-          tone="muted"
+          variant="ghost-muted"
+          size="xs"
         >
           <T>Open thread</T>
-        </InlineButton>
+        </Button>
       ) : null}
-      <SharedTooltipTrigger
-        render={<p className="text-muted-foreground text-xs tabular-nums" />}
-        label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat, m)}
-      >
-        {formatDayAwareTimestamp(
-          row.message.createdAt,
-          ctx.timestampFormat,
-          undefined,
-          undefined,
-          m,
-        )}
-      </SharedTooltipTrigger>
-      <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
+      <MessageTimestamp createdAt={row.message.createdAt} timestampFormat={ctx.timestampFormat} />
+      <MessageActionGroup>
         {typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
         )}
@@ -1018,19 +998,13 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   },
                 }
               : {})}
-            variant="ghost"
           />
         )}
         {promptLink !== null && (
-          <MessageCopyButton
-            text={promptLink}
-            label={gt`Copy prompt link`}
-            icon={LinkIcon}
-            variant="ghost"
-          />
+          <MessageCopyButton text={promptLink} label={gt`Copy prompt link`} icon={LinkIcon} />
         )}
-      </div>
-    </div>
+      </MessageActionGroup>
+    </MessageActions>
   );
   return (
     <div
@@ -1255,11 +1229,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         ) : null}
         {floatActions ? (
           <div
+            data-glass-reveal
             data-message-actions="beside"
-            className={cn(
-              "absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 @min-[37rem]:flex",
-              ACTIONS_REVEAL_CLASS_NAME,
-            )}
+            className="absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 items-center @min-[37rem]:flex"
           >
             {messageActions}
           </div>
@@ -1268,11 +1240,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       <UserMessageProjectedStatus row={row} />
       {!folded || expanded ? (
         <div
+          data-glass-reveal
           data-message-actions="below"
           className={cn(
-            "flex w-full max-w-[80%] justify-end pe-1",
+            "mt-1 flex w-full max-w-[80%] items-center justify-end pe-4",
             floatActions && "@min-[37rem]:hidden",
-            ACTIONS_REVEAL_CLASS_NAME,
           )}
         >
           {messageActions}
@@ -1281,9 +1253,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     </div>
   );
 }
-
-const ACTIONS_REVEAL_CLASS_NAME =
-  "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";
 
 function UserMessageIntentMarker({
   intent,
@@ -1332,10 +1301,8 @@ function RevertUserMessageButton({
   return (
     <SharedTooltipTrigger
       render={
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
+        <GlassButtonGroupItem
+          className="px-0!"
           disabled={activity.isRevertingCheckpoint || activity.isWorking}
           onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
           aria-label={gt`Edit from here`}

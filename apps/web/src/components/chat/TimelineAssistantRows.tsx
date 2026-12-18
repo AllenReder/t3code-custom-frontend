@@ -9,14 +9,14 @@ import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsi
 import { MessageId, type TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
-import { Button } from "../ui/button";
+import { GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
@@ -25,7 +25,12 @@ import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
-import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
+import {
+  MessageActionGroup,
+  MessageActions,
+  MessageTimestamp,
+  messageLabelClassName,
+} from "./MessageActions";
 import { readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -101,7 +106,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         ) : null}
         {row.showAssistantMeta ? (
           <AssistantMessageMeta
-            className="mt-1.5"
+            className="mt-2 ms-3 in-data-[turn-cards]:ms-0"
             projectedItem={row.projectedItem}
             message={row.message}
             showCopyButton={row.showAssistantCopyButton}
@@ -174,10 +179,8 @@ function AssistantForkButton({
   return (
     <SharedTooltipTrigger
       render={
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
+        <GlassButtonGroupItem
+          className="px-0!"
           disabled={busy}
           onClick={() => {
             setBusy(true);
@@ -205,9 +208,8 @@ export function AssistantMetaTimelineRow({
   row: Extract<TimelineRow, { kind: "assistant-meta" }>;
 }) {
   return (
-    <div className="px-1">
+    <div className="px-4 pt-2">
       <AssistantMessageMeta
-        className="mt-0.5"
         projectedItem={row.projectedItem}
         message={row.message}
         showCopyButton={row.showAssistantCopyButton}
@@ -234,24 +236,17 @@ function AssistantMessageMeta({
   alwaysVisible?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
-  const m = useMessages();
 
   return (
-    <div
-      data-message-actions={alwaysVisible ? undefined : "below"}
-      data-chat-blur={alwaysVisible ? "assistant" : undefined}
-      className={cn(
-        "text-xs tabular-nums transition-opacity duration-200",
-        alwaysVisible
-          ? "opacity-100"
-          : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
-        className,
-      )}
+    <MessageActions
+      data-message-actions="below"
+      data-glass-reveal={alwaysVisible ? undefined : ""}
+      className={cn("w-fit flex-wrap", className)}
     >
-      <div className="flex items-center gap-2">
-        {projectedItem && projectedItem.item.status !== "completed" ? (
-          <AssistantStatusBadge status={projectedItem.item.status} />
-        ) : null}
+      {projectedItem && projectedItem.item.status !== "completed" ? (
+        <AssistantStatusBadge status={projectedItem.item.status} />
+      ) : null}
+      <MessageActionGroup>
         <AssistantCopyButton
           message={message}
           showCopyButton={showCopyButton}
@@ -266,22 +261,11 @@ function AssistantMessageMeta({
         {!copyStreaming && message.text?.trim() && (
           <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
         )}
-        {!message.streaming && (
-          <SharedTooltipTrigger
-            render={<p className="text-muted-foreground text-xs tabular-nums" />}
-            label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
-          >
-            {formatDayAwareTimestamp(
-              message.updatedAt,
-              ctx.timestampFormat,
-              undefined,
-              undefined,
-              m,
-            )}
-          </SharedTooltipTrigger>
-        )}
-      </div>
-    </div>
+      </MessageActionGroup>
+      {!message.streaming && (
+        <MessageTimestamp createdAt={message.updatedAt} timestampFormat={ctx.timestampFormat} />
+      )}
+    </MessageActions>
   );
 }
 
@@ -315,10 +299,8 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   return (
     <SharedTooltipTrigger
       render={
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost-muted"
+        <GlassButtonGroupItem
+          className="px-0!"
           onClick={reply}
           aria-label={gt`Reply to this response`}
         />
@@ -335,11 +317,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
 }
 
 function AssistantStatusBadge({ status }: { status: string }) {
-  return (
-    <span className="rounded-full border border-border/70 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
-      {status}
-    </span>
-  );
+  return <span className={cn(messageLabelClassName, "font-mono text-3xs")}>{status}</span>;
 }
 
 function AssistantCopyButton({
@@ -361,7 +339,7 @@ function AssistantCopyButton({
     return null;
   }
 
-  return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
+  return <MessageCopyButton text={assistantCopyState.text ?? ""} />;
 }
 
 export function ProposedPlanTimelineRow({
