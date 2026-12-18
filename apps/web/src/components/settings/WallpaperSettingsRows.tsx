@@ -68,7 +68,7 @@ function WallpaperLookRow({
 function ChatSurfaceRow() {
   const gt = useGT();
   const [surface, setSurface] = useChatSurface();
-  const lane = gt`Band (default)`;
+  const lane = gt`Band`;
   const turn = gt`Turn cards`;
   return (
     <SettingsRow
@@ -95,7 +95,7 @@ function ChatSurfaceRow() {
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem value="lane">{lane}</SelectItem>
-              <SelectItem value="turn">{turn}</SelectItem>
+              <SelectItem value="turn">{gt`Turn cards (default)`}</SelectItem>
             </SelectPopup>
           </Select>
         </div>

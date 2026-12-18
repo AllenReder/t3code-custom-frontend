@@ -66,7 +66,7 @@ export function useComposerGlassSetting() {
 const GLASS_TINTS = {
   control: {
     key: "t3code:glass-tint",
-    fallback: 0.2,
+    fallback: 0.3,
     target: GLASS_TINT,
     variable: "--app-glass-tint",
   },
