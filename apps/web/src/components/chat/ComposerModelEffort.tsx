@@ -336,6 +336,7 @@ const MAX_EQUAL_WIDTH_LEVELS = 6;
 function LevelBars(props: {
   count: number;
   filled: number;
+  selected: boolean;
   tone: string | undefined;
   spectrum: boolean;
 }) {
@@ -354,11 +355,12 @@ function LevelBars(props: {
             className={cn("flex-1 rounded-full bg-current", !filled && "opacity-25")}
             style={{
               height: `${40 + (bar * 60) / (count - 1)}%`,
-              backgroundColor: filled
-                ? props.spectrum
-                  ? SPECTRUM_BAR_TONES[bar]
-                  : props.tone
-                : undefined,
+              backgroundColor:
+                props.selected && filled
+                  ? props.spectrum
+                    ? SPECTRUM_BAR_TONES[bar]
+                    : props.tone
+                  : undefined,
             }}
           />
         );
@@ -367,10 +369,12 @@ function LevelBars(props: {
   );
 }
 
-function PersistentGlyph() {
+function PersistentGlyph({ selected }: { selected: boolean }) {
   const gradient = useId();
   return (
     <svg
+      // The glass lens caches each SVG by element and text color, even when its stroke changes.
+      key={selected ? "gradient" : "neutral"}
       aria-hidden="true"
       className="h-2.5 w-4.5 shrink-0 @max-[24rem]/effort:w-3.5"
       viewBox="0 0 24 14"
@@ -384,7 +388,7 @@ function PersistentGlyph() {
       </defs>
       <path
         d="M12 7C9 3.7 7.8 2 6 2a5 5 0 0 0 0 10C10 12 14 2 18 2a5 5 0 0 1 0 10C16.2 12 15 10.3 12 7Z"
-        stroke={`url(#${gradient})`}
+        stroke={selected ? `url(#${gradient})` : "currentColor"}
         strokeWidth="2"
       />
     </svg>
@@ -560,12 +564,13 @@ function EffortSlider(props: {
                   className="relative z-20 flex min-w-0 items-center gap-0.75 @max-[24rem]/effort:gap-0.5"
                 >
                   {persistent ? (
-                    <PersistentGlyph />
+                    <PersistentGlyph selected={selected} />
                   ) : (
                     <LevelBars
                       count={scale.count}
                       filled={scale.filled(choice.id)}
-                      tone={selected ? EFFORT_TONES[choice.id] : undefined}
+                      selected={selected}
+                      tone={EFFORT_TONES[choice.id]}
                       spectrum={ultra}
                     />
                   )}
