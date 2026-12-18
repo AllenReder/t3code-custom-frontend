@@ -20,7 +20,7 @@ Only the web UI changes. The desktop app and server stay the official ones.
 
 ## Liquid glass
 
-![A frosted chat card, composer and thread details over a blurred wallpaper](docs/images/liquid-glass/overview-wallpaper.webp)
+![A frosted chat card, composer and thread details over a snowy campsite at dusk](docs/images/liquid-glass/overview-wallpaper.webp)
 
 ![The chat lane, composer and thread details in the default dark theme](docs/images/liquid-glass/overview.webp)
 
@@ -47,6 +47,18 @@ Only the web UI changes. The desktop app and server stay the official ones.
 ### Project switcher
 
 ![The project switcher](docs/images/liquid-glass/project-switcher.gif)
+
+### More details
+
+<p>
+  <img src="docs/images/liquid-glass/user-actions.png" width="355" alt="Edit, copy and link buttons below a user message">
+  <img src="docs/images/liquid-glass/assistant-actions.png" width="355" alt="Copy, fork and reply buttons below an assistant message">
+</p>
+
+<p>
+  <img src="docs/images/liquid-glass/send-now.gif" width="482" alt="The Send now button expands on hover beneath a queued message">
+  <img src="docs/images/liquid-glass/sidebar-shelves.gif" width="228" alt="Snoozed and settled threads expanding and collapsing in the sidebar">
+</p>
 
 ## Install
 
