@@ -52,6 +52,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
       <div className="relative min-w-0 px-1 py-0.5">
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
         <div
+          data-turn-body={row.showAssistantMeta ? "" : undefined}
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}
           onMouseMove={(event) => hoverReadAloudWord(readAloudId, event.nativeEvent)}
@@ -237,6 +238,8 @@ function AssistantMessageMeta({
 
   return (
     <div
+      data-message-actions={alwaysVisible ? undefined : "below"}
+      data-chat-blur={alwaysVisible ? "assistant" : undefined}
       className={cn(
         "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
         alwaysVisible

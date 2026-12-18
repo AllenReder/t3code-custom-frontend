@@ -547,28 +547,33 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
 export type TimelineTurnEdge = "start" | "middle" | "end" | "both";
 
 /**
- * Agent rows between two user messages form one turn, named after the user message before it
- * (`null` before the first). The name holds while the turn's own rows fold or regroup.
- * `latest` names the turn the timeline ends with, if any.
+ * User messages and assistant footers separate cards. Key a card by the preceding boundary
+ * so folding its work rows leaves its identity intact.
  */
 export function timelineTurns(rows: ReadonlyArray<MessagesTimelineRow>) {
   const slots = new Map<string, { turn: string; edge: TimelineTurnEdge }>();
-  const isUser = (row: MessagesTimelineRow | undefined) =>
-    row?.kind === "message" && row.message.role === "user";
+  const outside = (row: MessagesTimelineRow | undefined) =>
+    row?.kind === "assistant-meta" || (row?.kind === "message" && row.message.role === "user");
   let turn = "null";
+  let start = true;
+  let latest: string | null = null;
   rows.forEach((row, index) => {
-    if (isUser(row)) {
+    if (outside(row)) {
+      if (row.kind === "message") latest = null;
       turn = row.id;
+      start = true;
       return;
     }
-    const start = index === 0 || isUser(rows[index - 1]);
-    const end = index === rows.length - 1 || isUser(rows[index + 1]);
+    const footer = row.kind === "message" && row.showAssistantMeta;
+    const end = footer || index === rows.length - 1 || outside(rows[index + 1]);
     slots.set(row.id, {
       turn,
       edge: start && end ? "both" : start ? "start" : end ? "end" : "middle",
     });
+    latest = turn;
+    if (footer) turn = row.id;
+    start = end;
   });
-  const latest = rows.length === 0 || isUser(rows.at(-1)) ? null : turn;
   return { slots, latest };
 }
 
