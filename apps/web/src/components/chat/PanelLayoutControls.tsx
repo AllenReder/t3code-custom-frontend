@@ -12,9 +12,9 @@ import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { GlassButton } from "../liquid-glass/glass-button";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
+import { followGlass } from "../liquid-glass/glass-layer";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
-import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
 import { BottomPanelIcon, RightPanelIcon, ThreadDetailsPanelIcon } from "./PanelToggleIcons";
@@ -252,16 +252,21 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
   return (
     <SharedTooltipTrigger
       render={
-        <Toggle
-          className="shrink-0 [-webkit-app-region:no-drag]"
-          pressed={maximized}
-          onPressedChange={onToggle}
-          aria-label={label}
-          variant="ghost"
+        <GlassButton
+          asChild
           size="sm"
+          material="clear"
+          className="w-8 px-0! [-webkit-app-region:no-drag]"
         >
-          {maximized ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
-        </Toggle>
+          <TogglePrimitive
+            className={cn(maximized && "text-primary!")}
+            pressed={maximized}
+            onPressedChange={onToggle}
+            aria-label={label}
+          >
+            {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
+          </TogglePrimitive>
+        </GlassButton>
       }
       label={tooltipLabel}
       side="bottom"
@@ -525,10 +530,15 @@ export function WorkspaceTitlebarControls(props: {
 }) {
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const { durationMs: panelAnimationDurationMs } = usePanelAnimationSettings();
+  const maximizeRef = useRef<HTMLSpanElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening moves the mounted maximize glass beside the shrinking group without resizing it, which the glass engine only sees through followGlass
+  useLayoutEffect(() => {
+    if (props.rightPanelOpen && maximizeRef.current) followGlass(maximizeRef.current);
+  }, [props.rightPanelOpen]);
   return (
     <div
       className={cn(
-        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
+        "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-2 [-webkit-app-region:no-drag]",
         mobileSidebarSheetMounted && "hidden",
       )}
       // The header's thread details toggle leaves from beside this group: a rim that pictured the
@@ -538,6 +548,7 @@ export function WorkspaceTitlebarControls(props: {
     >
       {props.showMaximizeControl ? (
         <span
+          ref={maximizeRef}
           aria-hidden={!props.rightPanelOpen}
           // Fading out on close would show it beside the thread details toggle that replaces it.
           className={cn(
@@ -547,8 +558,9 @@ export function WorkspaceTitlebarControls(props: {
               "motion-safe:transition-opacity motion-safe:ease-out",
             props.rightPanelOpen
               ? "pointer-events-auto opacity-100"
-              : "pointer-events-none absolute right-full mr-1 opacity-0",
+              : "pointer-events-none absolute right-full mr-2 opacity-0",
           )}
+          data-glass-no-melt={props.rightPanelOpen ? undefined : ""}
           style={
             props.rightPanelOpen && props.animationsActive
               ? ({
