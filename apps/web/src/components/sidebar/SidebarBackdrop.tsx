@@ -8,7 +8,7 @@ const ROWS = '[data-sidebar-row], [role="option"]';
 
 /**
  * The sidebar list's wallpaper blur, drawn only behind its rows: one band per run of rows, each
- * fading out beyond its ends, and runs closer than two fades merged into one. It sits outside the
+ * fading out beyond its ends, and overlapping fades meeting in the middle. It sits outside the
  * scrolling viewport (see ScrollArea's `backdrop`), reaching past it by its fade (my-frontend.css).
  */
 export function SidebarBackdrop() {
@@ -26,7 +26,7 @@ export function SidebarBackdrop() {
     let frame = 0;
     let shownMask = "";
     // Returns whether rows are still animating, so the bands follow them frame by frame.
-    const measure = (fade: number) => {
+    const measure = () => {
       const origin = viewport.getBoundingClientRect().top - viewport.scrollTop;
       const moving = viewport
         .getAnimations({ subtree: true })
@@ -62,7 +62,7 @@ export function SidebarBackdrop() {
       })
         .filter((row) => row.bottom > row.top)
         .toSorted((a, b) => a.top - b.top);
-      runs = bandsOf(rows, 2 * fade);
+      runs = bandsOf(rows, 2);
       return moving.length > 0;
     };
     const paint = () => {
@@ -73,7 +73,7 @@ export function SidebarBackdrop() {
       if (stale) {
         // Cleared first so a measure that finds rows animating can ask for the next frame.
         stale = false;
-        if (measure(fade)) schedule(true);
+        if (measure()) schedule(true);
       }
       const shift = fade - viewport.scrollTop;
       const bands = runs.map((run) => ({ top: run.top + shift, bottom: run.bottom + shift }));

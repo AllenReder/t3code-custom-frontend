@@ -3709,15 +3709,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   data-glide-scope
                   className={cn("relative flex flex-col", sidebarListItems.length > 0 && "flex-1")}
                 >
-                  <GlideThumb
-                    chosenKey={routeRowKey}
-                    disabled={dragState !== null}
-                    onMove={followGlass}
-                    stretchBy="height"
-                    matchCorners
-                  >
-                    <GlassCard className="absolute inset-0 rounded-[inherit]" />
-                  </GlideThumb>
+                  <div className="pointer-events-none absolute inset-0 overflow-clip">
+                    <div data-glide-follow className="absolute inset-0">
+                      <GlideThumb
+                        chosenKey={routeRowKey}
+                        disabled={dragState !== null}
+                        onMove={followGlass}
+                        stretchBy="height"
+                        matchCorners
+                      >
+                        <GlassCard className="absolute inset-0 rounded-[inherit]" />
+                      </GlideThumb>
+                    </div>
+                  </div>
                   <ul
                     ref={attachTreeRef}
                     data-glide-rows
@@ -4102,7 +4106,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 count={workingThreads.length}
                                 toggle={{
                                   expanded: workingShelfExpanded,
-                                  onToggle: toggleWorkingShelf,
+                                  onToggle: () => {
+                                    listMotionRef.current?.captureShelf();
+                                    toggleWorkingShelf();
+                                  },
                                 }}
                               />,
                             );
@@ -4117,7 +4124,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 count={snoozedThreads.length}
                                 toggle={{
                                   expanded: snoozedShelfExpanded,
-                                  onToggle: toggleSnoozedShelf,
+                                  onToggle: () => {
+                                    listMotionRef.current?.captureShelf();
+                                    toggleSnoozedShelf();
+                                  },
                                 }}
                               />,
                             );
@@ -4136,7 +4146,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 isDropTarget={dragTargetSection === "settled"}
                                 toggle={{
                                   expanded: settledShelfExpanded,
-                                  onToggle: toggleSettledShelf,
+                                  onToggle: () => {
+                                    listMotionRef.current?.captureShelf();
+                                    toggleSettledShelf();
+                                  },
                                 }}
                               />,
                             );

@@ -154,7 +154,10 @@ function createGlide(
     // The chosen row is sliding to its place (a reorder, or rows riding a scroll the list clamped,
     // which leaves its offset as it was). Hand the fill back to the row until it lands, since the
     // thumb cannot follow a transform it does not own.
-    const moving = keyChanged ? [] : runningAnimations(item, box);
+    const moving =
+      keyChanged || frameElement.hasAttribute("data-glide-follow")
+        ? []
+        : runningAnimations(item, box);
     if (moving.length > 0) {
       yielding = true;
       stop();
@@ -209,7 +212,11 @@ function createGlide(
   // Choices and text anywhere below (a title that wraps moves the rows under it), and rows
   // coming, going or reordering in the scope or its `[data-glide-rows]` list.
   const marks = new MutationObserver(onMutations);
-  const rows = new MutationObserver(onMutations);
+  // The sidebar starts the wrapper slide in a layout effect. Place its resting fill before
+  // the first paint, even when the list changed inside an animation frame.
+  const rows = new MutationObserver(
+    thumb.parentElement?.hasAttribute("data-glide-follow") ? place : onMutations,
+  );
   if (box) {
     marks.observe(box, {
       subtree: true,
