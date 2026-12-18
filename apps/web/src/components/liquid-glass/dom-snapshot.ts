@@ -189,6 +189,8 @@ function drawFitted(ctx: CanvasRenderingContext2D, source: Drawable, sw: number,
 }
 
 const svgCache = new WeakMap<Element, { key: string; image: HTMLImageElement }>()
+// (t3code) Virtual rows remount the same icons. Share their decoded image and canvas verdict only after inlining styles.
+const icons = new Map<string, HTMLImageElement>()
 /** Set when this browser treats an SVG image as unreadable: icons are then left out. */
 let svgTaints = false
 
@@ -217,8 +219,16 @@ function drawSvg(ctx: CanvasRenderingContext2D, svg: SVGSVGElement, color: strin
     clone.setAttribute('width', String(box.w))
     clone.setAttribute('height', String(box.h))
     clone.style.color = color
-    const image = new Image()
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`
+    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`
+    let image = icons.get(src)
+    if (!image) {
+      image = new Image()
+      image.src = src
+      if (box.w <= 64 && box.h <= 64 && src.length <= 4096) {
+        if (icons.size >= 32) icons.delete(icons.keys().next().value!)
+        icons.set(src, image)
+      }
+    }
     entry = { key, image }
     svgCache.set(svg, entry)
   }
