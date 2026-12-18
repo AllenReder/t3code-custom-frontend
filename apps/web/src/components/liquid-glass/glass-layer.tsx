@@ -652,6 +652,7 @@ export function GlassLayer({
       canvas: document.createElement('canvas'),
       ctx: null as CanvasRenderingContext2D | null,
       key: '',
+      signature: null as string | null,
       at: 0,
       stale: true,
       /** The surface colour the picture was last filled with. */
@@ -1210,6 +1211,7 @@ export function GlassLayer({
                   const aged = liveRef.current ? !!liveWatcher?.active(now) && now - page.at > 12 : now - page.at > 120
                   const carried = withContent || (rides && byScroll)
                   const again = !!page.ctx && (page.stale || (holds ? recoloured : (moved && !rides && !withContent) || (aged && !carried)))
+                  let changed = again
                   clearTimeout(page.timer)
                   page.timer = 0
                   if (page.ctx && again) {
@@ -1248,7 +1250,7 @@ export function GlassLayer({
                     if (sa !== 1) pc2.scale(1 / sa, 1 / sa) // (t3code)
                     const found = { pinned: [] as Element[], touched: false, loose: false }
                     liveWatcher?.willPaint() // (t3code)
-                    drawDom(pc2, root, {
+                    const signature = drawDom(pc2, root, {
                       origin: { left: lx, top: ly },
                       region: reach,
                       keepBlurs: true, // (t3code) cleared above
@@ -1271,6 +1273,12 @@ export function GlassLayer({
                       },
                       found,
                     })
+                    // (t3code) Streaming wakes the composer even when only the same wallpaper is underneath.
+                    // A partial signature (text, media, another canvas) always needs a new texture.
+                    if (liveRef.current && host.hasAttribute('data-composer-card')) {
+                      changed = signature === null || signature !== page.signature
+                      page.signature = signature
+                    } else page.signature = null
                     page.pinned = found.pinned
                     page.rigid = !found.loose
                     page.painted = []
@@ -1318,7 +1326,7 @@ export function GlassLayer({
                   const shifted = read !== page.read
                   page.read = read
                   if (kept && shifted) movedAt = now
-                  return again || recoloured || shifted
+                  return changed || recoloured || shifted
                 },
                 refract: lerp(44, 37, pc) * Math.max(0, o?.refraction ?? 1),
                 magnify: Math.max(0, o?.magnify ?? 0),

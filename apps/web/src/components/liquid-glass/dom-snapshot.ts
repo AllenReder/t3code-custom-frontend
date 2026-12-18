@@ -1182,6 +1182,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     walk(deferred[i].element, deferred[i].opacity, true)
   }
   ctx.globalAlpha = 1
+  return beneath // (t3code) Complete picture signature, or null if any source fell outside it.
 }
 
 /**
