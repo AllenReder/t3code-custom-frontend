@@ -116,7 +116,8 @@ function paintOptions(
       drawSvg(front, el, selectedColor, x, y, r.width, r.height, redraw)
       return
     }
-    if (st.display !== 'contents' && r.width > 1 && r.height > 1) {
+    // (t3code) Individual effort bars can be one CSS pixel or less on narrow tracks.
+    if (st.display !== 'contents' && r.width > (inFront ? 0 : 1) && r.height > 1) {
       const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, r.width / 2, r.height / 2)
       const fill = visible(st.backgroundColor)
       const bw = parseFloat(st.borderTopWidth) || 0
@@ -159,6 +160,8 @@ function paintOptions(
         // Labels are drawn as the page shows them (`uppercase` tabs).
         const raw = n.textContent.trim()
         const text = st.textTransform === 'uppercase' ? raw.toLocaleUpperCase(lang) : st.textTransform === 'lowercase' ? raw.toLocaleLowerCase(lang) : raw
+        // (t3code) A range includes the hidden part of a truncated label. Keep it out of adjacent tabs.
+        const clip = st.overflowX !== 'visible' && (m.left < r.left || m.right > r.right)
         for (const [ctx, color] of [
           [back, through(st.color)],
           [front, selectedColor],
@@ -169,7 +172,14 @@ function paintOptions(
           ctx.textBaseline = 'alphabetic'
           const mt = ctx.measureText(text)
           ctx.fillStyle = color
+          if (clip) {
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(x, y, r.width, r.height)
+            ctx.clip()
+          }
           ctx.fillText(text, m.left - o.left, m.top - o.top + (m.height - mt.fontBoundingBoxAscent - mt.fontBoundingBoxDescent) / 2 + mt.fontBoundingBoxAscent)
+          if (clip) ctx.restore()
         }
       }
     }
@@ -291,6 +301,8 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       let best: ReturnType<typeof options>[number] | null = null
       let d = Infinity
       for (const o of list) {
+        // (t3code) A wide tab owns its full width, even where a narrower neighbour's centre is closer.
+        if (!vertical && x >= o.x - o.w / 2 && x < o.x + o.w / 2 && Math.abs(y - o.y) <= o.h / 2) return o
         const dd = vertical
           ? Math.abs(o.y - y) + (col ? 0 : Math.max(0, Math.abs(o.x - x) - o.w / 2) * 4)
           : Math.abs(o.x - x) + Math.abs(o.y - y) * 4

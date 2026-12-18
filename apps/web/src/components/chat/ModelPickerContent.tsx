@@ -996,9 +996,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         ref={pickerContentRef}
         className={cn(
           "relative flex w-screen max-w-90 flex-row overflow-hidden",
-          // Docked, it fills what the effort band under it leaves, and takes the column's old width.
+          // Docked, it fills what the effort band under it leaves, and follows the width of the popup.
           props.docked
-            ? "min-h-0 max-w-100 flex-1 max-sm:h-56 max-sm:w-full max-sm:max-w-none max-sm:flex-none"
+            ? "min-h-0 w-full max-w-none flex-1 max-sm:h-56 max-sm:flex-none"
             : "max-h-86.5",
         )}
         // Docked, the popup sets the height; a minimum here would overflow short windows.
