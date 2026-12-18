@@ -463,7 +463,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         <MessageActions
           data-glass-reveal
           data-message-actions="below"
-          className="max-w-full flex-wrap justify-end pe-1"
+          className="mt-1 max-w-full flex-wrap justify-end pe-4"
         >
           {scheduledTaskId ? (
             <Button
@@ -1243,7 +1243,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           data-glass-reveal
           data-message-actions="below"
           className={cn(
-            "flex w-full max-w-[80%] items-center justify-end pe-1",
+            "mt-1 flex w-full max-w-[80%] items-center justify-end pe-4",
             floatActions && "@min-[37rem]:hidden",
           )}
         >

@@ -321,7 +321,7 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
   padding-bottom: 0;
 }
 [data-turn-cards] [data-timeline-row-kind="assistant-meta"] {
-  padding: 0.25rem var(--turn-card-inset) 0.5rem;
+  padding-bottom: 0.5rem;
 }
 [data-turn-cards] .messages-timeline-row-frame:not([data-turn]) [data-message-role="user"],
 [data-turn-cards] :is([data-thread-queue], [data-guest-pending-messages]) {

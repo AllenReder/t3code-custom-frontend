@@ -690,7 +690,7 @@ function QueuedMessage(props: {
       </div>
       <MessageActions
         data-queued-message-actions
-        className="max-w-full flex-wrap justify-end pe-1 text-muted-foreground"
+        className="mt-1 max-w-full flex-wrap justify-end pe-4 text-muted-foreground"
       >
         {props.message ? (
           <span
