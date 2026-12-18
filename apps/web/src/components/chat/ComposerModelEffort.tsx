@@ -315,51 +315,69 @@ const EFFORT_TONES: Readonly<Record<string, string>> = {
   high: "var(--effort-high)",
   xhigh: "var(--effort-xhigh)",
   max: "var(--effort-max)",
+  persistent: "var(--effort-medium)",
 };
 const SHORT_LEVEL_LABELS: Readonly<Record<string, string>> = {
   minimal: "Min",
   medium: "Med",
   xhigh: "XHigh",
+  persistent: "Persistent",
 };
 const LEVEL_BARS = 5;
-// Canvas glass paints `background-color` only; these solid stops stand in for the spectrum gradient.
+// Use the same solid colors in the DOM and the moving glass lens, which only paints background-color.
 const SPECTRUM_BAR_TONES = ["#ff6b6b", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899"] as const;
-// Past this many levels the signal bars no longer fit beside each name.
-const MAX_LEVELS_WITH_BARS = 6;
+const MAX_EQUAL_WIDTH_LEVELS = 6;
 const OFF_LEVEL_IDS = new Set(["off", "none"]);
 
-/** Signal bars: as many filled as the level's rank, in its color when it is the selected one. */
-function LevelBars(props: { filled: number; tone: string | null; spectrum: boolean }) {
+function LevelBars(props: { filled: number; tone: string | undefined; spectrum: boolean }) {
   return (
-    <span aria-hidden="true" data-glass-front="" className="flex h-2.5 shrink-0 items-end gap-px">
+    <span
+      aria-hidden="true"
+      data-glass-front=""
+      className="flex h-2.5 w-3.5 shrink-0 items-end gap-px @max-[24rem]/effort:w-3 @max-[20rem]/effort:w-2.5"
+    >
       {Array.from({ length: LEVEL_BARS }, (_, bar) => {
         const filled = bar < props.filled;
         return (
           <span
             key={bar}
-            className={cn(
-              "w-0.5 rounded-full",
-              filled
-                ? props.spectrum
-                  ? "effort-spectrum"
-                  : "bg-current"
-                : "bg-current opacity-25",
-            )}
+            className={cn("flex-1 rounded-full bg-current", !filled && "opacity-25")}
             style={{
               height: `${40 + bar * 15}%`,
-              ...(filled && props.tone ? { backgroundColor: props.tone } : {}),
-              ...(filled && props.spectrum
-                ? {
-                    backgroundColor: SPECTRUM_BAR_TONES[bar],
-                    backgroundSize: `${LEVEL_BARS * 100}% 100%`,
-                    backgroundPosition: `${(bar / (LEVEL_BARS - 1)) * 100}% 0`,
-                  }
-                : {}),
+              backgroundColor: filled
+                ? props.spectrum
+                  ? SPECTRUM_BAR_TONES[bar]
+                  : props.tone
+                : undefined,
             }}
           />
         );
       })}
     </span>
+  );
+}
+
+function PersistentGlyph() {
+  const gradient = useId();
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-2.5 w-4.5 shrink-0 @max-[24rem]/effort:w-3.5"
+      viewBox="0 0 24 14"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id={gradient}>
+          <stop stopColor="var(--effort-medium, #22d3ee)" />
+          <stop offset="1" stopColor="var(--effort-xhigh, #c084fc)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 7C9 3.7 7.8 2 6 2a5 5 0 0 0 0 10C10 12 14 2 18 2a5 5 0 0 1 0 10C16.2 12 15 10.3 12 7Z"
+        stroke={`url(#${gradient})`}
+        strokeWidth="2"
+      />
+    </svg>
   );
 }
 
@@ -386,7 +404,7 @@ function EffortSlider(props: {
   const count = choices.length;
   const last = count - 1;
   const startsAtOff = OFF_LEVEL_IDS.has(choices[0]?.id ?? "");
-  const withBars = count <= MAX_LEVELS_WITH_BARS;
+  const compact = count > MAX_EQUAL_WIDTH_LEVELS;
   const trackRef = useRef<HTMLDivElement>(null);
   const pick = (next: number) => {
     const choice = choices[Math.min(last, Math.max(0, next))];
@@ -396,9 +414,11 @@ function EffortSlider(props: {
   // level under the pointer is picked as it moves.
   const dragPointer = useRef<number | null>(null);
   const pickAt = (track: HTMLElement, clientX: number) => {
-    const box = track.getBoundingClientRect();
-    const cell = (box.width - 4) / count;
-    if (cell > 0) pick(Math.floor((clientX - box.left - 2) / cell));
+    const buttons = track.querySelectorAll<HTMLElement>('[role="radio"]');
+    for (const [index, button] of buttons.entries()) {
+      if (clientX < button.getBoundingClientRect().right) return pick(index);
+    }
+    pick(last);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (locked || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing)
@@ -443,12 +463,16 @@ function EffortSlider(props: {
           // Locked, no level takes focus: the group does, after a model pick and on the shortcut.
           tabIndex={locked ? -1 : undefined}
           data-effort-row
+          data-effort-dense={compact || undefined}
           data-glass-host=""
           className={cn(
             "relative isolate grid h-8.5 touch-none rounded-full bg-foreground/[0.06] p-0.5 outline-none select-none",
+            compact && "@container/effort",
             locked && "cursor-not-allowed opacity-64",
           )}
-          style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: `repeat(${count}, ${compact ? "auto" : "minmax(0, 1fr)"})`,
+          }}
           onKeyDown={onKeyDown}
           onPointerDown={(event) => {
             if (locked || event.button !== 0) return;
@@ -482,6 +506,7 @@ function EffortSlider(props: {
           {choices.map((choice, stop) => {
             const selected = stop === index;
             const ultra = choice.id === "ultra";
+            const persistent = choice.id === "persistent";
             return (
               <button
                 key={choice.id}
@@ -497,8 +522,11 @@ function EffortSlider(props: {
                 data-level-id={choice.id}
                 className={cn(
                   "relative flex min-w-0 cursor-pointer items-center justify-center gap-0.75 rounded-full px-0.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed [[data-glass-moving]_&]:transition-none",
+                  compact &&
+                    "font-medium @max-[24rem]/effort:text-2xs @max-[24rem]/effort:font-normal @max-[24rem]/effort:tracking-tight @max-[20rem]/effort:px-px @max-[20rem]/effort:text-3xs",
+                  selected && !compact && "font-semibold",
                   selected
-                    ? "font-semibold text-foreground [[data-glass-traveling]_&]:text-muted-foreground"
+                    ? "text-foreground [[data-glass-traveling]_&]:text-muted-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => pick(stop)}
@@ -507,26 +535,29 @@ function EffortSlider(props: {
                   <span
                     aria-hidden="true"
                     data-glass-highlight=""
-                    className="absolute inset-0 rounded-full bg-glass-highlight shadow-sm/5 ring-1 ring-black/5 dark:ring-white/10 [[data-glass-moving]_&]:opacity-0"
+                    className={cn(
+                      "absolute inset-0 rounded-full bg-glass-highlight shadow-sm/5 ring-1 ring-black/5 dark:ring-white/10 [[data-glass-moving]_&]:opacity-0",
+                      ultra &&
+                        "bg-linear-to-r from-(--effort-max)/15 via-(--effort-low)/10 to-(--effort-xhigh)/20",
+                      persistent &&
+                        "bg-linear-to-r from-(--effort-medium)/15 to-(--effort-xhigh)/20",
+                    )}
                   />
                 ) : null}
                 <span
                   aria-hidden="true"
-                  className="relative z-20 flex min-w-0 items-center gap-0.75"
+                  className="relative z-20 flex min-w-0 items-center gap-0.75 @max-[24rem]/effort:gap-0.5"
                 >
-                  {withBars ? (
+                  {persistent ? (
+                    <PersistentGlyph />
+                  ) : (
                     <LevelBars
-                      filled={Math.min(LEVEL_BARS, startsAtOff ? stop : stop + 1)}
-                      tone={selected && !ultra ? (EFFORT_TONES[choice.id] ?? null) : null}
-                      spectrum={selected && ultra}
+                      filled={startsAtOff ? stop : stop + 1}
+                      tone={selected ? EFFORT_TONES[choice.id] : undefined}
+                      spectrum={ultra}
                     />
-                  ) : null}
-                  <span
-                    className={cn(
-                      "truncate",
-                      selected && ultra && "effort-spectrum bg-clip-text text-transparent",
-                    )}
-                  >
+                  )}
+                  <span className="max-w-full truncate">
                     {SHORT_LEVEL_LABELS[choice.id] ?? choice.label}
                   </span>
                 </span>

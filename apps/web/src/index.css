@@ -169,7 +169,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --workspace-titlebar-control-size: 1.75rem;
   }
 
-  /* Reasoning levels in the model picker; Ultra uses .effort-spectrum instead. */
+  /* Reasoning levels in the model picker and composer. */
   --effort-low: var(--color-green-600);
   --effort-medium: var(--color-cyan-600);
   --effort-high: var(--color-blue-600);
@@ -2559,7 +2559,7 @@ code {
   filter: saturate(1.2);
 }
 
-/* Ultra in the reasoning slider: the ultrathink spectrum on its bars and its name. */
+/* Ultra and Ultrathink labels in the composer and shortcut tip. */
 .effort-spectrum {
   background-image: linear-gradient(
     120deg,
