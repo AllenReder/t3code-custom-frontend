@@ -61,7 +61,7 @@
 
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
-import { drawAround, drawDom } from './dom-snapshot'
+import { captureRoot, drawAround, drawDom } from './dom-snapshot'
 import { watchLiveScene, type LiveWatcher } from './live-scene' // (t3code)
 import { GLASS_CARD_FROST, GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import { GLASS_CARD_TINT, GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
@@ -1106,7 +1106,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.ctx.setTransform(back.getTransform())
             const found = { pinned: [] as Element[], touched: false, loose: false }
             if (!own) panelLiveWatcher?.willPaint() // (t3code)
-            drawDom(page.ctx, document.body, {
+            drawDom(page.ctx, captureRoot(own ? host : content ?? host), {
               origin: { left: box.L, top: box.T },
               region,
               keepBlurs: true, // (t3code) cleared above
@@ -1117,6 +1117,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
                 page.stale = true
                 repaint()
               },
+              onCanvas: own ? undefined : panelLiveWatcher?.sample,
               onDynamic: own ? undefined : () => panelLiveWatcher?.markDynamic(), // (t3code)
               found,
             })
@@ -1182,7 +1183,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   const mirrorOf = (box: Box, height: number, own = false): NonNullable<GlassLens['reflection']> => ({ // (t3code) own: as `lensFor`'s
     height,
     paint: (around, reach) => {
-      drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
+      drawAround(around, captureRoot(own ? host : content ?? host), { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
         skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
         under: (own ? host : content ?? host) ?? undefined, // (t3code)
         keepBlurs: true, // (t3code) around canvas is cleared before each paint

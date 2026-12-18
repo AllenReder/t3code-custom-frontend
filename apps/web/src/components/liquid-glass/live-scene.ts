@@ -12,6 +12,7 @@ export type LiveWatcher = {
   active: (now?: number) => boolean
   /** Clears per-paint dirty/dynamic flags right before taking a snapshot. */
   willPaint: () => void
+  sample: (canvas: HTMLCanvasElement) => void
   /** Marks that a playing video or non-glass canvas was painted behind this glass. */
   markDynamic: () => void
   /** Forces a repaint + settle window (e.g. when becoming visible or live). */
@@ -30,6 +31,7 @@ type Entry = {
   onWake: () => void
   enabled: boolean
   dirty: boolean
+  sources: Set<HTMLCanvasElement>
   dynamic: boolean
   settleUntil: number
   lastAnimCheck: number
@@ -218,21 +220,11 @@ const hasExternalRunningAnimation = (entry: Entry) => {
   return false
 }
 
-export function hasLiveWatchers(): boolean {
-  return activeEntries.size > 0
-}
-
-/** Called by the WebGL engine when another glass actually paints a frame, so live glass layered above it stays in sync. */
-export function notifyLiveGlassDraw(host: Element | null, rect: Rect) {
-  if (!activeEntries.size || !host) return
-  const now = performance.now()
+// (t3code) A portal's DOM order need not match its paint order. The last capture
+// already resolved stacking, clips, tinted neighbours and the host's exclusions.
+export function notifyLiveGlassDraw(canvas: HTMLCanvasElement) {
   for (const entry of activeEntries) {
-    const ex = excludeListOf(entry)
-    const surfs = surfaceListOf(entry)
-    if (!surfs.length || ex.some((h) => h === host || h.contains(host))) continue
-    // Only wake watchers whose live surface follows `host` in document order and overlaps it.
-    if (!surfs.some((h) => (host.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && intersects(rect, h.getBoundingClientRect(), 8))) continue
-    wakeEntry(entry, 40, now)
+    if (entry.sources.has(canvas) && !entry.dirty) wakeEntry(entry, 40)
   }
 }
 
@@ -247,6 +239,7 @@ export function watchLiveScene(
     onWake,
     enabled: false,
     dirty: true,
+    sources: new Set(),
     dynamic: false,
     settleUntil: 0,
     lastAnimCheck: 0,
@@ -265,7 +258,11 @@ export function watchLiveScene(
       }
       return false
     },
+    sample: (canvas) => {
+      if (entry.enabled) entry.sources.add(canvas)
+    },
     willPaint: () => {
+      entry.sources.clear()
       entry.dirty = false
       entry.dynamic = false
     },
@@ -286,6 +283,7 @@ export function watchLiveScene(
         activeEntries.add(entry)
         ensureListening()
       } else {
+        entry.sources.clear()
         activeEntries.delete(entry)
         entry.wasNearPointer = false
         stopListeningIfIdle()
@@ -294,6 +292,7 @@ export function watchLiveScene(
     stop: () => {
       if (entry.enabled) {
         entry.enabled = false
+        entry.sources.clear()
         activeEntries.delete(entry)
         stopListeningIfIdle()
       }

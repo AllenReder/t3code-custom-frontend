@@ -45,7 +45,7 @@
 
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
-import { drawAround, drawDom } from './dom-snapshot'
+import { captureRoot, drawAround, drawDom } from './dom-snapshot'
 import { watchLiveScene } from './live-scene' // (t3code)
 import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import {
@@ -250,8 +250,6 @@ const PULSE_KICK = { x: 24, y: 20 }
  * lets go it follows at `back` (per second).
  */
 const PULSE_BEND = { amount: 0.5, in: 30, out: 5, even: 4, back: 12 }
-// (t3code) A solid dialog hides the page behind it, so glass inside it reads the dialog's own content.
-const DIALOG_BACKDROP = '[data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]'
 
 /**
  * Glass with room in its picture of the page (`slack`) that has come to rest away from where
@@ -1077,7 +1075,7 @@ export function GlassLayer({
               const box = { left: r.left + (r.width - w * sa) / 2 - padX * sa, top: r.top + (r.height - h * sa) / 2 - padTop * sa, width: (w + 2 * padX + spare) * sa, height: (h + padTop + padBottom) * sa }
               around.save()
               around.scale(1 / sa, 1 / sa)
-              drawAround(around, host.closest(backdrop ?? DIALOG_BACKDROP) ?? document.body, box, reach * sa, {
+              drawAround(around, captureRoot(host, backdrop), box, reach * sa, {
                 skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
                 under: host, // (t3code)
                 keepBlurs: true, // (t3code) around canvas is cleared before each paint
@@ -1095,7 +1093,7 @@ export function GlassLayer({
                   page.fill = fill
                   back.fillStyle = fill
                   back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
-                  const root = host.closest(backdrop ?? DIALOG_BACKDROP) ?? document.body
+                  const root = captureRoot(host, backdrop)
                   const r = host.getBoundingClientRect()
                   const sa = scaledBy(r) // (t3code)
                   const lx = r.left + (r.width - w * sa) / 2
@@ -1209,6 +1207,7 @@ export function GlassLayer({
                         view.dirty = true
                         engine.wake()
                       },
+                      onCanvas: liveWatcher?.sample,
                       onDynamic: () => liveWatcher?.markDynamic(), // (t3code)
                       found,
                     })

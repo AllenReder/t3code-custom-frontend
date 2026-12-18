@@ -761,6 +761,11 @@ function layerOf(style: CSSStyleDeclaration, inFlexOrGrid: boolean): [layer: num
   return [stacks ? 2 : 1, 0]
 }
 
+// (t3code) A solid dialog is the back of the scene, including for its triggers and lenses.
+export function captureRoot(host: Element | null, selector = '[data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]') {
+  return host?.closest(selector) ?? document.body
+}
+
 export type DomSnapshotOptions = {
   /**
    * The viewport point that lands on the context's origin, in CSS px.
@@ -787,6 +792,8 @@ export type DomSnapshotOptions = {
   onStale?: () => void
   /** (t3code) Called when a playing video or a canvas other than glass is drawn: it may change without a DOM change. */
   onDynamic?: () => void
+  /** (t3code) Report only canvases the stacking and clipping walk actually painted. */
+  onCanvas?: (canvas: HTMLCanvasElement) => void
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
@@ -1133,6 +1140,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       if (element.width && element.height && isClean(element)) {
         if (!element.parentElement?.hasAttribute('data-glass-host')) onDynamic?.() // (t3code)
         ctx.drawImage(element, box.x, box.y, box.w, box.h)
+        options.onCanvas?.(element)
       }
       return
     }
