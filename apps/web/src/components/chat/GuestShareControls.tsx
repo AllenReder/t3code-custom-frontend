@@ -38,6 +38,7 @@ import { Input } from "../ui/input";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
+import { MessageActions } from "./MessageActions";
 import { GuestMessageAttachments } from "./GuestMessageAttachments";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { guestShareDialog } from "./guestShareDialogState";
@@ -329,7 +330,7 @@ export function GuestPendingMessages({
               ) : null}
             </div>
             {canOperate ? (
-              <div data-chat-blur="end" className="flex items-center gap-1 pe-1">
+              <MessageActions className="gap-1 pe-1">
                 <Button
                   size="xs"
                   variant="ghost-muted"
@@ -347,7 +348,7 @@ export function GuestPendingMessages({
                 >
                   <T>Send</T>
                 </Button>
-              </div>
+              </MessageActions>
             ) : null}
           </li>
         );
