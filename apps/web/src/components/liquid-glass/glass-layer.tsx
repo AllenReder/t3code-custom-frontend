@@ -46,7 +46,7 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { captureRoot, drawAround, drawDom } from './dom-snapshot'
-import { watchLiveScene } from './live-scene' // (t3code)
+import { watchGlassScroll, watchLiveScene } from './live-scene' // (t3code)
 import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import {
   BUD,
@@ -171,7 +171,7 @@ export type GlassLayerProps = {
   blur?: number
   /** Clear glass: CSS selector of the ancestor whose content is refracted (default: the page). */
   backdrop?: string
-  /** Clear glass: repaint the backdrop every frame (for animated content behind the glass). */
+  /** (t3code) Watch for changes behind clear glass while it is visible. */
   live?: boolean
   /**
    * (t3code) Clear glass beside the content that scrolls, never over it (a card docked in a gutter):
@@ -1410,30 +1410,16 @@ export function GlassLayer({
       attributes: true,
       attributeFilter: ['class', 'disabled', 'aria-pressed', 'aria-checked', 'aria-selected', 'aria-expanded', 'data-state'],
     })
-    // A scroll never changes the glass: sizes and colours are not read again. When it is the page
-    // that scrolls, the glass and what lies behind it go by together (`scrolled`). A box that
-    // scrolls with the glass inside it is another matter: the glass has moved in the window and
-    // the page around that box has not, so the picture is taken again (one with room to spare,
-    // read from where the glass now is, would show the page sliding the wrong way). A box that
-    // scrolls under the glass is read as the page behind still glass is, and one that scrolls
-    // elsewhere on the page is nothing to the glass: it draws nothing. (What the rim mirrors of a
-    // box that scrolls beside it is the engine's to take again: see `around` on GlassView.)
-    const onScroll = (e: Event) => {
-      const box = e.target instanceof Element ? e.target : null
-      // (t3code) Nothing a scroll does reaches glass hidden under an inert page, paused inside a sliding
-      // container, glass whose own content scrolls (it is left out of its picture), or glass that is `still`.
-      if (host.closest('[inert], [data-glass-pause]') || (box && (host.contains(box) || (stillRef.current && !box.contains(host))))) return
+    // (t3code) Scrolling inside a host cannot affect its own picture.
+    const stopScroll = clear ? watchGlassScroll((box, touches) => {
+      if (!view.visible || host.closest('[inert], [data-glass-pause]')) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
-      else {
-        const a = box.getBoundingClientRect()
-        const b = canvas.getBoundingClientRect()
-        if (!(a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)) return
-      }
+      else if (stillRef.current || host.contains(box) || !touches(canvas)) return
+      if (liveOn()) liveWatcher?.poke()
       view.repaint = true
       engine.wake()
-    }
-    if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
+    }) : null
     engine.add(view)
 
     return () => {
@@ -1450,7 +1436,7 @@ export function GlassLayer({
       removeEventListener('glass-recolour', onRecolour)
       clearTimeout(lookAgain)
       host.removeEventListener('transitionend', onTransitionEnd)
-      removeEventListener('scroll', onScroll, { capture: true })
+      stopScroll?.()
       target.removeEventListener('pointerdown', onDown)
       target.removeEventListener('pointerup', onUp)
       target.removeEventListener('pointercancel', onUp)
