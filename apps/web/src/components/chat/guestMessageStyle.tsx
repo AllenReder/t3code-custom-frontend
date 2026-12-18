@@ -1,4 +1,6 @@
 import { useGT } from "gt-react";
+import { cn } from "~/lib/utils";
+import { messageLabelClassName } from "./MessageActions";
 
 /** Bubble classes for a guest's message. A pending one has a dashed edge and no fill. */
 export function guestBubbleClassName(pending: boolean): string {
@@ -9,7 +11,7 @@ export function guestBubbleClassName(pending: boolean): string {
 export function GuestMessageName({ name }: { readonly name: string }) {
   const gt = useGT();
   return (
-    <p data-chat-blur="end" className="me-1 text-2xs text-guest-foreground">
+    <p className={cn(messageLabelClassName, "me-1 text-2xs text-guest-foreground wrap-anywhere")}>
       {name}
       <span className="sr-only">
         {" "}

@@ -507,8 +507,10 @@ export function QueuedRunsControl({
       </ol>
       {collapsible ? (
         <div
-          data-chat-blur="end"
-          className="self-end pe-1 text-xs pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5"
+          className={cn(
+            messageLabelClassName,
+            "self-end text-xs pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5",
+          )}
         >
           <InlineButton
             tone="muted"
@@ -617,7 +619,7 @@ function QueuedMessage(props: {
   return (
     <>
       {attribution === "t3code" ? (
-        <p data-chat-blur="end" className="me-1 text-2xs text-muted-foreground/70">
+        <p className={cn(messageLabelClassName, "me-1 text-2xs")}>
           <T>Sent by T3 Code</T>
         </p>
       ) : null}
