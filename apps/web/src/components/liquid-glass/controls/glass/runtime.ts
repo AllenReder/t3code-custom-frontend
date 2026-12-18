@@ -9,6 +9,8 @@
 // Plain WebGL2, no dependencies. It was written on three.js (WebGPURenderer on its WebGL
 // backend, the shader as a TSL node graph), and this draws the same pixels: FRAGMENT is the GLSL
 // three made of that graph, statement for statement, with its variables given names.
+import { glassControlCanvases } from '../../dom-snapshot' // (t3code)
+import { notifyLiveGlassDraw, watchGlassScroll } from '../../live-scene' // (t3code)
 import { HANDED_ON, LIGHT, stepSpring, type Spring } from '../../engine'
 import type { LensState } from './physics'
 import { glassTokens, hexToRgb, type GlassThemeName, type GlassTokens } from './tokens'
@@ -56,6 +58,7 @@ type View = {
   dpr: number
   dirty: boolean
   visible: boolean
+  scrolled: boolean
   surface: string
   /** (t3code) --glass-accent as the canvas computes it, or '' when the page sets none; null until read. */
   accent: string | null
@@ -475,6 +478,7 @@ async function createRuntime() {
   glCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     alive = false
+    for (const v of views) glassControlCanvases.delete(v.canvas) // (t3code)
   })
   glCanvas.addEventListener('webglcontextrestored', () => {
     for (const v of views) {
@@ -551,15 +555,6 @@ async function createRuntime() {
     },
     { passive: true },
   )
-  // Scrolling moves the controls under a still cursor.
-  window.addEventListener(
-    'scroll',
-    () => {
-      pointer.moved = true
-      wake()
-    },
-    { passive: true, capture: true },
-  )
   document.documentElement.addEventListener('pointerleave', () => {
     pointer.active = false
     pointer.moved = true
@@ -575,6 +570,15 @@ async function createRuntime() {
   // Space / Enter on the focused control) lights the glass where the press landed, and the light
   // stays at that point of the glass until it lets go. It follows nothing.
   const beam = { x: 0, y: 0, over: null as EventTarget | null, id: -1 }
+  // (t3code) A control paints its own layers. Only scrolling an ancestor can move its light.
+  watchGlassScroll((box) => {
+    if (!pointer.active && !pointer.mix && beam.id === -1) return
+    for (const v of views) {
+      if (!v.visible || (box && !box.contains(v.canvas))) continue
+      v.scrolled = true
+      wake()
+    }
+  })
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -739,6 +743,9 @@ async function createRuntime() {
     gl.drawArrays(gl.TRIANGLES, 0, 6)
     v.ctx.clearRect(0, 0, v.devW, v.devH)
     v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH)
+    // (t3code) Includes the first successful copy after a context restore and light-only updates.
+    glassControlCanvases.add(v.canvas)
+    notifyLiveGlassDraw(v.canvas)
   }
 
   function render(v: View, refresh: boolean) {
@@ -834,13 +841,14 @@ async function createRuntime() {
         render(v, refresh)
         // A naive view asks for another frame always.
         if (spec.alwaysRender) running = true
-      } else if (relight && v.devW > 0) {
+      } else if ((relight || v.scrolled) && v.devW > 0) {
         // Only the light moved: re-shade with the existing layers, no redraw or upload.
         const spec = v.spec()
         if ((spec.cursorLight && aimLight(v, spec)) || lit.changed) present(v)
       } else if (lit.changed && v.devW > 0) {
         present(v)
       }
+      v.scrolled = false
     }
     if (running) raf = requestAnimationFrame(tick)
     else last = 0
@@ -863,6 +871,7 @@ async function createRuntime() {
         dpr: 0,
         dirty: true,
         visible: true,
+        scrolled: false,
         surface: '',
         accent: null,
         lensX: 0,
@@ -886,6 +895,7 @@ async function createRuntime() {
         stats: () => ({ renders: view.renders, ms: view.renderMs }),
         dispose: () => {
           views.delete(view)
+          glassControlCanvases.delete(canvas) // (t3code)
           io.unobserve(canvas)
           gl.deleteTexture(view.bgTex)
           gl.deleteTexture(view.fgTex)

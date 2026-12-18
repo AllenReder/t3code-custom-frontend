@@ -4,7 +4,6 @@ import { createContext, useEffect, useRef, type ComponentProps, type RefObject }
 
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
-import { useLiveWhileScrolledBehind } from "../../hooks/useLiveWhileScrolledBehind";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { followGlass } from "../liquid-glass/glass-layer";
 import { useComposerGlassSetting } from "../../liquidGlassSettings";
@@ -15,7 +14,7 @@ function Shell({
   ...props
 }: ComponentProps<"div"> & { contextRow?: boolean }) {
   const shellRef = useRef<HTMLDivElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- glass the card pushes as it grows (attached banners) moves without resizing, so nothing else tells its static glass
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a growing composer moves attached banners without resizing them
   useEffect(() => {
     const shell = shellRef.current;
     if (!shell) return;
@@ -97,7 +96,6 @@ function MainSurface({
   ...props
 }: Omit<ComponentProps<"div">, "ref"> & { ref: RefObject<HTMLDivElement | null> }) {
   const [glass] = useComposerGlassSetting();
-  const live = useLiveWhileScrolledBehind(ref);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks a capsule the way GlassLayer does for glass, from the card's measured size
   useEffect(() => {
     const card = ref.current;
@@ -116,26 +114,20 @@ function MainSurface({
       data-composer-card={glass ? "" : "frosted"}
       ref={ref}
       off={!glass}
-      live={live}
+      live
       className={composerMainSurfaceClassName(cn(!glass && frostedClasses, className))}
     />
   );
 }
 
-/**
- * Inside the context row: whether its glass controls repaint every frame (while the chat scrolls
- * behind the row). `null` outside it, where the same controls are not glass.
- */
-export const ContextStripGlassLive = createContext<boolean | null>(null);
+export const ContextStripGlass = createContext(false);
 
 /**
  * A row under the card (environment, worktree, branch) with no surface of its own: its controls
  * are glass capsules (ComposerControl), and its plain labels get a frosted capsule each so they
  * stay readable over the chat scrolling behind, without the rim that would make them look pressable.
  */
-function ContextStrip({ className, children, ...props }: ComponentProps<"div">) {
-  const stripRef = useRef<HTMLDivElement>(null);
-  const live = useLiveWhileScrolledBehind(stripRef);
+function ContextStrip({ className, children, ref, ...props }: ComponentProps<"div">) {
   const own = {
     "data-slot": "composer-context-strip",
     className: cn(
@@ -146,9 +138,9 @@ function ContextStrip({ className, children, ...props }: ComponentProps<"div">) 
   };
   return useRender({
     defaultTagName: "div",
-    ref: stripRef,
+    ref,
     props: mergeProps<"div">(own, props, {
-      children: <ContextStripGlassLive value={live}>{children}</ContextStripGlassLive>,
+      children: <ContextStripGlass value>{children}</ContextStripGlass>,
     }),
   });
 }

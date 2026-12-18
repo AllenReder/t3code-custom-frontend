@@ -1,9 +1,8 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import { use, useRef, type ComponentProps } from "react";
+import { use, type ComponentProps } from "react";
 
-import { useLiveWhileScrolledBehind } from "~/hooks/useLiveWhileScrolledBehind";
 import { cn } from "~/lib/utils";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { Button } from "../ui/button";
@@ -15,29 +14,18 @@ export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "
 function Surface({
   variant = "default",
   detached = false,
-  popup = false,
   className,
-  ref,
   ...props
 }: ComponentProps<"div"> & {
   variant?: ComposerBannerVariant;
   detached?: boolean;
-  popup?: boolean;
 }) {
-  const own = useRef<HTMLDivElement | null>(null);
-  const scrolledBehind = useLiveWhileScrolledBehind(own);
   // Under Settings or Usage the thread stays mounted out of sight: nothing to repaint for.
   const hidden = use(HiddenThreadContext);
-  const setRef = (node: HTMLDivElement | null) => {
-    own.current = node;
-    if (typeof ref === "function") ref(node);
-    else if (ref) ref.current = node;
-  };
   return (
     <GlassCard
       {...props}
-      ref={setRef}
-      live={!hidden && (popup || scrolledBehind)}
+      live={!hidden}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
       className={cn(

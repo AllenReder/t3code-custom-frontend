@@ -625,6 +625,33 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     var(--app-scrollbar-width) 100%;
 }
 
+/* Masking the entire Settings scroller forces Chromium to composite a viewport-sized mask. */
+@utility settings-scroll-fade {
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    pointer-events: none;
+    height: var(--workspace-titlebar-scroll-fade-height);
+    margin-bottom: calc(-1 * var(--workspace-titlebar-scroll-fade-height));
+    background: var(--background);
+    mask: linear-gradient(
+        black,
+        rgb(0 0 0 / 90%) 10%,
+        rgb(0 0 0 / 70%) 24%,
+        rgb(0 0 0 / 42%) 42%,
+        rgb(0 0 0 / 18%) 62%,
+        rgb(0 0 0 / 4%) 82%,
+        transparent
+      )
+      top / 100% calc(100% + 1px) no-repeat;
+  }
+}
+
 /* Virtualizers own their native scroll element, so they cannot use ScrollArea's
    viewport fade. Keep the scrollbar lane opaque while sharing the same fade
    contract across those lists. */

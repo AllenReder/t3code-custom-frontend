@@ -61,8 +61,8 @@
 
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
-import { drawAround, drawDom } from './dom-snapshot'
-import { watchLiveScene, type LiveWatcher } from './live-scene' // (t3code)
+import { captureRoot, drawAround, drawDom } from './dom-snapshot'
+import { watchGlassScroll, watchLiveScene, type LiveWatcher } from './live-scene' // (t3code)
 import { GLASS_CARD_FROST, GLASS_CARD_LINE, GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one glass look
 import { GLASS_CARD_TINT, GLASS_TINT, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, SQUIRCLE, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
@@ -1106,7 +1106,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.ctx.setTransform(back.getTransform())
             const found = { pinned: [] as Element[], touched: false, loose: false }
             if (!own) panelLiveWatcher?.willPaint() // (t3code)
-            drawDom(page.ctx, document.body, {
+            drawDom(page.ctx, captureRoot(own ? host : content ?? host), {
               origin: { left: box.L, top: box.T },
               region,
               keepBlurs: true, // (t3code) cleared above
@@ -1117,6 +1117,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
                 page.stale = true
                 repaint()
               },
+              onCanvas: own ? undefined : panelLiveWatcher?.sample,
               onDynamic: own ? undefined : () => panelLiveWatcher?.markDynamic(), // (t3code)
               found,
             })
@@ -1182,7 +1183,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   const mirrorOf = (box: Box, height: number, own = false): NonNullable<GlassLens['reflection']> => ({ // (t3code) own: as `lensFor`'s
     height,
     paint: (around, reach) => {
-      drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
+      drawAround(around, captureRoot(own ? host : content ?? host), { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
         skip: (el) => el === host || el === content || el.hasAttribute('data-glass-skip'),
         under: (own ? host : content ?? host) ?? undefined, // (t3code)
         keepBlurs: true, // (t3code) around canvas is cleared before each paint
@@ -1682,7 +1683,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     el.addEventListener('pointercancel', onUp)
     el.addEventListener('pointerenter', onEnter)
     el.addEventListener('pointerleave', onLeave)
-    const io = new IntersectionObserver(([entry]) => {
+    const io = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
       // (t3code) Skip redundant dirty when visibility did not actually change.
       if (view.visible === entry.isIntersecting) return
       view.visible = entry.isIntersecting
@@ -1712,20 +1714,19 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       page.stale = true
       dirty()
     }
-    // A scroll changes what lies behind, never the glass: colours and sizes are not read again.
-    // (When it is the page that scrolls, the glass and what is behind it go by together.)
-    const onScroll = (ev: Event) => {
-      if (!(ev.target instanceof Element)) for (const p of [...pages, panelPage]) if (p) p.scrolled = true
-      // (t3code) As in GlassLayer: a box scrolling elsewhere, or behind an inert page, is nothing to the control's glass.
-      const box = ev.target instanceof Element ? ev.target : null
-      const a = box && !box.contains(el) ? box.getBoundingClientRect() : null
-      const b = a && el.getBoundingClientRect()
-      const touches = !a || !b || (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
-      if (triggerView && touches && !el.closest('[inert], [data-glass-pause]')) triggerView.repaint = true
-      if (panelView) panelView.repaint = true
+    // (t3code) The trigger and its portal may be over different scrollers.
+    const stopScroll = watchGlassScroll((box, touches) => {
+      const trigger = triggerView?.visible && !el.closest('[inert], [data-glass-pause]') && touches(el)
+      const panel = panelView?.visible && content && !content.contains(box) && (trigger || touches(content))
+      if (!trigger && !panel) return
+      if (!box) for (const p of [...pages, panelPage]) if (p) p.scrolled = true
+      if (trigger) triggerView!.repaint = true
+      if (panel) {
+        panelLiveWatcher?.poke()
+        panelView!.repaint = true
+      }
       e.wake()
-    }
-    addEventListener('scroll', onScroll, { passive: true, capture: true })
+    })
     e.add(view)
     return () => {
       removeEventListener('keydown', onKey, { capture: true })
@@ -1751,7 +1752,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       tints.disconnect()
       retint = null
       clearTimeout(retintTimer)
-      removeEventListener('scroll', onScroll, { capture: true })
+      stopScroll?.()
       for (const p of pages) clearTimeout(p.timer)
       delete el.dataset.glassReady
       delete el.dataset.glassTone
@@ -1931,7 +1932,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     mo.observe(el, { attributes: true, attributeOldValue: true, attributeFilter: ['data-open', 'data-closed', 'data-ending-style', 'data-side', 'style'] })
     const ro = new ResizeObserver(dirty)
     ro.observe(el)
-    const io = new IntersectionObserver(([entry]) => {
+    const io = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
       view.visible = entry.isIntersecting
       dirty()
     })

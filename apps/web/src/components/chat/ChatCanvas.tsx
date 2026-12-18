@@ -278,37 +278,28 @@ export function ChatCanvas({
     for (const target of targets) target.style.willChange = "transform";
     const animations = targets.map((target) => target.animate(keyframes, timing));
     let disposed = false;
-    const repaintTimers: number[] = [];
     const finish = () => {
-      if (disposed) return;
       panelSlidingRef.current = false;
       chatColumn?.removeAttribute("data-panel-sliding");
       chatColumn?.removeAttribute("data-glass-pause");
       for (const target of targets) target.style.willChange = "";
-      if (lastStableRef.current) lastStableRef.current.centerX = readLaneCenterX(element);
+      if (!disposed && lastStableRef.current)
+        lastStableRef.current.centerX = readLaneCenterX(element);
+      // The wallpaper can finish moving after the docked glass has reached its destination.
       if (element.ownerDocument.documentElement.hasAttribute("data-wallpaper")) {
-        // The docked details card jumps to its place at once, so only this end of the glide
-        // tells its static glass that the backdrop behind it has stopped moving.
-        const hosts = Array.from(
-          element.querySelectorAll(
-            '[data-slot="composer-shell"] [data-glass-host]:not([data-glass-tinted]), [data-thread-details-panel="inline"] [data-glass-host]:not([data-glass-tinted])',
-          ),
-        );
-        hosts.forEach((glassHost, index) => {
-          const timer = window.setTimeout(
-            () => {
-              if (!disposed) glassHost.dispatchEvent(new Event("glass-repaint"));
-            },
-            60 + index * 50,
-          );
-          repaintTimers.push(timer);
-        });
+        for (const host of element.querySelectorAll(
+          '[data-slot="composer-shell"] [data-glass-host]:not([data-glass-tinted]), [data-thread-details-panel="inline"] [data-glass-host]:not([data-glass-tinted])',
+        )) {
+          host.dispatchEvent(new Event("glass-repaint"));
+        }
       }
     };
-    void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (!disposed) finish();
+    });
     return () => {
       disposed = true;
-      for (const timer of repaintTimers) window.clearTimeout(timer);
+      const interrupted = panelSlidingRef.current;
       if (animations[0]?.playState === "running") {
         lastStableRef.current = {
           threadKey: laneThreadKey,
@@ -316,11 +307,8 @@ export function ChatCanvas({
           centerX: readLaneCenterX(element),
         };
       }
-      panelSlidingRef.current = false;
-      chatColumn?.removeAttribute("data-panel-sliding");
-      chatColumn?.removeAttribute("data-glass-pause");
       for (const animation of animations) animation.cancel();
-      for (const target of targets) target.style.willChange = "";
+      if (interrupted) finish();
     };
   }, [chatColumn, laneThreadKey, panelAnimationDurationMs, panelAnimationsActive, rightPanelOpen]);
   const model = resolveChatCanvasModel({

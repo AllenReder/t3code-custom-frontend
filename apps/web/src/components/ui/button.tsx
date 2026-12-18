@@ -91,8 +91,7 @@ interface ButtonProps extends useRender.ComponentProps<"button"> {
   size?: ButtonSize;
 }
 
-/** Turn a group of buttons into glass. Use `live` while their backdrop moves. */
-const GlassButtons = createContext<boolean | "live">(false);
+const GlassButtons = createContext(false);
 
 /** Glass tinted with the button's own colour; any other variant is clear glass. */
 const glassFill: Partial<Record<ButtonVariant, string>> = {
@@ -144,22 +143,17 @@ function Button(props: ButtonProps) {
         props.variant !== "link" &&
         !TINY_BUTTON_SIZES.has(props.size ?? "default"))) &&
     (props.render === undefined || isValidElement(props.render));
-  return glass ? (
-    <LiquidGlassButton {...props} live={glassContext === "live"} />
-  ) : (
-    <PlainButton {...props} />
-  );
+  return glass ? <LiquidGlassButton {...props} /> : <PlainButton {...props} />;
 }
 
 function LiquidGlassButton({
-  live,
   className,
   variant = "default",
   size,
   render,
   children,
   ...props
-}: ButtonProps & { live: boolean }) {
+}: ButtonProps) {
   const fill = glassFill[variant];
   const classes = cn(
     "font-medium",
@@ -176,7 +170,6 @@ function LiquidGlassButton({
       <GlassButton
         {...props}
         asChild
-        live={live}
         material={fill ? "tinted" : "clear"}
         size="sm"
         className={classes}
@@ -186,13 +179,7 @@ function LiquidGlassButton({
     );
   }
   return (
-    <GlassButton
-      {...props}
-      live={live}
-      material={fill ? "tinted" : "clear"}
-      size="sm"
-      className={classes}
-    >
+    <GlassButton {...props} material={fill ? "tinted" : "clear"} size="sm" className={classes}>
       {children}
     </GlassButton>
   );
