@@ -39,7 +39,7 @@ export function ReadAloudButton({ id, text }: { id: string; text: string }) {
         render={
           <Button
             type="button"
-            size="xs"
+            size="icon-xs"
             // The player above the composer shows what is being read; this only marks which reply.
             variant={reading ? "ghost" : "ghost-muted"}
             aria-label={label}

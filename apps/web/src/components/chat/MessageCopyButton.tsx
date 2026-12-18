@@ -14,7 +14,7 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   label: labelProp,
   icon: Icon = CopyIcon,
   extraFlavors,
-  size = "xs",
+  size = "icon-xs",
   variant = "outline",
   className,
 }: {

@@ -61,7 +61,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
 import { GuestMessageName } from "./guestMessageStyle";
-import { TimelineRowTimestamp } from "./TimelineRowParts";
+import { MessageActions, MessageTimestamp, messageLabelClassName } from "./MessageActions";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
@@ -344,7 +344,7 @@ export function QueuedRunsControl({
               aria-posinset={position + 1}
               aria-setsize={items.length}
               aria-current={isEditing ? "true" : undefined}
-              className="group/queued flex w-full flex-col items-end gap-1"
+              className="group/queued @container/queued flex w-full flex-col items-end gap-1"
             >
               <QueuedMessage
                 environmentId={props.environmentId}
@@ -360,7 +360,7 @@ export function QueuedRunsControl({
                 item.serverIndex !== null &&
                 queued.length > 1 &&
                 !isEditing ? (
-                  <span className="flex opacity-0 transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:opacity-100 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100">
+                  <span className="flex gap-2" data-glass-reveal>
                     {queuedRunMoves(queued, item.serverIndex, messages).map(
                       ({ id, title, beforeRunId }) => (
                         <SharedTooltipTrigger
@@ -389,7 +389,7 @@ export function QueuedRunsControl({
                     )}
                   </span>
                 ) : null}
-                <div data-chat-blur="end" className="flex items-center gap-0.5 pe-1">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) && !isEditing ? (
                     <>
                       <SharedTooltipTrigger
@@ -425,7 +425,10 @@ export function QueuedRunsControl({
                           <ArrowUpIcon />
                           <T>Send now</T>
                           {item.serverIndex === 0 && steerShortcutKeyParts ? (
-                            <span aria-hidden className="inline-flex pointer-coarse:hidden">
+                            <span
+                              aria-hidden
+                              className="inline-flex pointer-coarse:hidden @max-[24rem]/queued:hidden"
+                            >
                               <KbdGroup>
                                 {steerShortcutKeyParts.map((part, index) => (
                                   <Kbd
@@ -442,14 +445,14 @@ export function QueuedRunsControl({
                     </>
                   ) : null}
                   {item.pending ? (
-                    <span className="flex items-center gap-1 px-1">
+                    <span className={messageLabelClassName}>
                       <Clock3Icon aria-hidden className="size-3" />
                       <T>Saving</T>
                     </span>
                   ) : null}
                   {isEditing ? (
                     <>
-                      <span className="px-1 text-foreground">
+                      <span className={messageLabelClassName}>
                         <T>Editing in the composer</T>
                       </span>
                       <Button
@@ -708,26 +711,28 @@ function QueuedMessage(props: {
           </div>
         ) : null}
       </div>
-      <div
+      <MessageActions
         data-queued-message-actions
-        className="relative isolate flex items-center gap-0.5 text-xs text-muted-foreground"
+        className="max-w-full flex-wrap justify-end pe-1 text-muted-foreground"
       >
         {props.message ? (
-          <span className="me-1 flex items-center gap-2 px-1 opacity-0 transition-opacity duration-200 motion-reduce:transition-none pointer-coarse:opacity-100 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100">
+          <span className="flex flex-wrap items-center justify-end gap-2" data-glass-reveal>
             {attribution === "agent" &&
             senderRef &&
             // Only an environment this client is connected to can open the sender's thread there.
             (props.message?.linkedSender === undefined || linkedSenderEnvironment !== null) ? (
-              <InlineButton
-                tone="muted"
+              <Button
+                size="xs"
+                variant="ghost-muted"
                 onClick={() => props.onOpenThread(senderRef.threadId, senderRef.environmentId)}
               >
                 <T>Open thread</T>
-              </InlineButton>
+              </Button>
             ) : null}
             {scheduledTaskId ? (
-              <InlineButton
-                tone="muted"
+              <Button
+                size="xs"
+                variant="ghost-muted"
                 render={
                   <Link
                     to="/settings/scheduled-tasks"
@@ -736,17 +741,16 @@ function QueuedMessage(props: {
                 }
               >
                 <T>Open automation</T>
-              </InlineButton>
+              </Button>
             ) : null}
-            <TimelineRowTimestamp
+            <MessageTimestamp
               createdAt={DateTime.formatIso(props.message.createdAt)}
               timestampFormat={props.timestampFormat}
-              alwaysVisible
             />
           </span>
         ) : null}
         {props.children}
-      </div>
+      </MessageActions>
     </>
   );
 }

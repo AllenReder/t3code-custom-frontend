@@ -373,20 +373,7 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
   width: fit-content;
   margin-inline: auto;
 }
-/* A backdrop filter under a translucent ancestor sees nothing. Fade the content and
-   backdrop separately, keeping the positioning parent opaque. */
-[data-turn-cards] [data-message-actions] {
-  opacity: 1;
-  isolation: isolate;
-}
-[data-turn-cards] [data-chat-blur="assistant"],
-[data-turn-cards] [data-message-actions="below"] {
-  position: relative;
-  width: fit-content;
-}
-[data-turn-cards] [data-chat-blur]:not(:where([data-turn] *))::before,
-[data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-[data-turn-cards] [data-message-actions]::before {
+[data-turn-cards] [data-chat-blur]:not(:where([data-turn] *))::before {
   content: "";
   position: absolute;
   inset-block: -5px;
@@ -406,61 +393,37 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
       100% no-repeat,
     radial-gradient(100% 50% at left center, var(--cap)) right / 17px 100% no-repeat;
 }
-[data-turn-cards] [data-chat-blur="assistant"]::before,
-[data-turn-cards] [data-message-role="assistant"] [data-message-actions]::before {
-  inset-inline: -4px -16px;
-}
 [data-turn-cards] [data-chat-blur="start"]::before {
   inset: 0;
 }
 [data-turn-cards] [data-chat-blur="center"]:not(:where([data-turn] *))::before {
   inset-inline: -12px;
 }
-/* The timestamp and move buttons occupy up to two columns. Only their part of the
-   backdrop fades, so the permanent buttons never lose their blur or move. */
-[data-turn-cards] [data-queued-message-actions] {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  gap: 0;
-}
-[data-turn-cards] [data-queued-message-actions] > span + * {
-  margin-inline-start: 2px;
-}
-[data-turn-cards] [data-queued-message-actions] > [data-chat-blur] {
-  grid-column: 3;
-  grid-row: 1;
-}
-[data-turn-cards] [data-queued-message-actions]:has(> span)::before {
-  grid-column: 1 / 3;
-  grid-row: 1;
-}
-/* Beside a grouped bubble the blur stops at the gap rather than crossing the bubble. */
-[data-turn-cards] [data-message-actions="beside"]::before {
-  inset-inline-end: -0.5rem;
-}
-[data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-[data-turn-cards] [data-message-actions] > *,
-[data-turn-cards] [data-message-actions]::before {
+/* Hide only the glass after the controls fade out. The buttons keep their space and tab stops. */
+[data-glass-reveal] {
   opacity: 0;
+  --action-canvas: none;
   transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-[data-turn-cards] [data-thread-queue] li:focus-within [data-queued-message-actions]::before,
-[data-turn-cards] [data-message-actions]:focus-within > *,
-[data-turn-cards] [data-message-actions]:focus-within::before {
+[data-glass-reveal] [data-glass-host] > canvas {
+  display: var(--action-canvas);
+  transition: display 200ms allow-discrete;
+}
+[data-glass-reveal]:focus-within,
+.group\/queued:focus-within [data-glass-reveal] {
   opacity: 1;
+  --action-canvas: block;
 }
 @media (hover: hover) {
-  [data-turn-cards] [data-thread-queue] li:hover [data-queued-message-actions]::before,
-  [data-turn-cards] :is(.group, .group\/assistant):hover [data-message-actions] > *,
-  [data-turn-cards] :is(.group, .group\/assistant):hover [data-message-actions]::before {
+  :is(.group, .group\/assistant, .group\/queued):hover [data-glass-reveal] {
     opacity: 1;
+    --action-canvas: block;
   }
 }
 @media (pointer: coarse) {
-  [data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-  [data-turn-cards] [data-message-actions] > *,
-  [data-turn-cards] [data-message-actions]::before {
+  [data-glass-reveal] {
     opacity: 1;
+    --action-canvas: block;
   }
 }
 [data-turn-backdrops] > div {
@@ -483,9 +446,8 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
   border-end-end-radius: var(--radius-glass-card);
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-turn-cards] [data-queued-message-actions]:has(> span)::before,
-  [data-turn-cards] [data-message-actions] > *,
-  [data-turn-cards] [data-message-actions]::before,
+  [data-glass-reveal],
+  [data-glass-reveal] [data-glass-host] > canvas,
   [data-turn-backdrops] > div {
     transition: none;
   }

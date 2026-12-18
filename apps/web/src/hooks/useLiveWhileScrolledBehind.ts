@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 
 /** How long after the last scroll the glass stops repainting every frame. */
-const SCROLL_SETTLE_MS = 150;
+export const GLASS_SCROLL_SETTLE_MS = 150;
 /** A list this close to its end shows only the room it keeps clear for the composer. */
 const LIST_END_SLACK = 4;
 /** What may scroll behind the composer: its own conversation, not a page or popup laid over it. */
@@ -36,7 +36,7 @@ export function useLiveWhileScrolledBehind(ref: RefObject<HTMLElement | null>) {
       else away.add(box);
       setLive(true);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setLive(false), SCROLL_SETTLE_MS);
+      timer = window.setTimeout(() => setLive(false), GLASS_SCROLL_SETTLE_MS);
     };
     addEventListener("scroll", onScroll, { passive: true, capture: true });
     return () => {
