@@ -50,6 +50,7 @@ import {
   PencilIcon,
   LinkIcon,
 } from "lucide-react";
+import { GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { Button } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
@@ -89,7 +90,7 @@ import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { MessageActions, MessageTimestamp } from "./MessageActions";
+import { MessageActionGroup, MessageActions, MessageTimestamp } from "./MessageActions";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -482,20 +483,15 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
             createdAt={row.message.createdAt}
             timestampFormat={ctx.timestampFormat}
           />
-          <div className="flex items-center gap-2">
+          <MessageActionGroup>
             {typeof revertTurnCount === "number" && (
               <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
             )}
-            <MessageCopyButton text={text} variant="ghost" />
+            <MessageCopyButton text={text} />
             {promptLink !== null && (
-              <MessageCopyButton
-                text={promptLink}
-                label={gt`Copy prompt link`}
-                icon={LinkIcon}
-                variant="ghost"
-              />
+              <MessageCopyButton text={promptLink} label={gt`Copy prompt link`} icon={LinkIcon} />
             )}
-          </div>
+          </MessageActionGroup>
         </MessageActions>
       ) : null}
     </div>
@@ -988,7 +984,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         </Button>
       ) : null}
       <MessageTimestamp createdAt={row.message.createdAt} timestampFormat={ctx.timestampFormat} />
-      <div className={cn("flex items-center gap-2", floatActions && "flex-wrap justify-end")}>
+      <MessageActionGroup>
         {typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
         )}
@@ -1002,18 +998,12 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   },
                 }
               : {})}
-            variant="ghost"
           />
         )}
         {promptLink !== null && (
-          <MessageCopyButton
-            text={promptLink}
-            label={gt`Copy prompt link`}
-            icon={LinkIcon}
-            variant="ghost"
-          />
+          <MessageCopyButton text={promptLink} label={gt`Copy prompt link`} icon={LinkIcon} />
         )}
-      </div>
+      </MessageActionGroup>
     </MessageActions>
   );
   return (
@@ -1311,10 +1301,8 @@ function RevertUserMessageButton({
   return (
     <SharedTooltipTrigger
       render={
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
+        <GlassButtonGroupItem
+          className="px-0!"
           disabled={activity.isRevertingCheckpoint || activity.isWorking}
           onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
           aria-label={gt`Edit from here`}

@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import type { LegendListRef } from "@legendapp/list/react";
 import {
   createContext,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import { GLASS_SCROLL_SETTLE_MS } from "~/hooks/useLiveWhileScrolledBehind";
 import { cn } from "~/lib/utils";
+import { GlassButtonGroup } from "../liquid-glass/glass-button-group";
 import { GlassButtons } from "../ui/button";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 
@@ -58,6 +60,40 @@ export function MessageActions({ className, children, ...props }: ComponentProps
     >
       <GlassButtons value={live ? "live" : true}>{children}</GlassButtons>
     </div>
+  );
+}
+
+export function MessageActionGroup({
+  children,
+  moves,
+  send,
+}: {
+  children: ReactNode;
+  moves?: ReactNode;
+  send?: ReactNode;
+}) {
+  const gt = useGT();
+  const live = use(TimelineScrolling);
+  const glass = { size: "sm", material: "clear", live } as const;
+  const label = gt`Message actions`;
+  if (!moves && !send) {
+    return (
+      <GlassButtonGroup {...glass} aria-label={label} className="not-has-[button]:hidden">
+        {children}
+      </GlassButtonGroup>
+    );
+  }
+
+  return (
+    <GlassButtonGroup aria-label={label} className={moves ? "@max-[24rem]/queued:contents!" : ""}>
+      {moves && (
+        <div className="flex" data-queue-moves data-glass-reveal>
+          <GlassButtonGroup {...glass}>{moves}</GlassButtonGroup>
+        </div>
+      )}
+      {send && <GlassButtonGroup {...glass}>{send}</GlassButtonGroup>}
+      <GlassButtonGroup {...glass}>{children}</GlassButtonGroup>
+    </GlassButtonGroup>
   );
 }
 

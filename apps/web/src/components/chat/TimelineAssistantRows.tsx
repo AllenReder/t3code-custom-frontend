@@ -16,7 +16,7 @@ import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
-import { Button } from "../ui/button";
+import { GlassButtonGroupItem } from "../liquid-glass/glass-button-group";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
@@ -25,7 +25,12 @@ import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
-import { MessageActions, MessageTimestamp, messageLabelClassName } from "./MessageActions";
+import {
+  MessageActionGroup,
+  MessageActions,
+  MessageTimestamp,
+  messageLabelClassName,
+} from "./MessageActions";
 import { readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -174,10 +179,8 @@ function AssistantForkButton({
   return (
     <SharedTooltipTrigger
       render={
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
+        <GlassButtonGroupItem
+          className="px-0!"
           disabled={busy}
           onClick={() => {
             setBusy(true);
@@ -244,20 +247,22 @@ function AssistantMessageMeta({
       {projectedItem && projectedItem.item.status !== "completed" ? (
         <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}
-      <AssistantCopyButton
-        message={message}
-        showCopyButton={showCopyButton}
-        streaming={copyStreaming}
-      />
-      {projectedItem?.item.type === "assistant_message" ? (
-        <AssistantForkButton projectedItem={projectedItem} />
-      ) : null}
-      {!message.streaming && projectedItem ? (
-        <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
-      ) : null}
-      {!copyStreaming && message.text?.trim() && (
-        <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
-      )}
+      <MessageActionGroup>
+        <AssistantCopyButton
+          message={message}
+          showCopyButton={showCopyButton}
+          streaming={copyStreaming}
+        />
+        {projectedItem?.item.type === "assistant_message" ? (
+          <AssistantForkButton projectedItem={projectedItem} />
+        ) : null}
+        {!message.streaming && projectedItem ? (
+          <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
+        ) : null}
+        {!copyStreaming && message.text?.trim() && (
+          <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
+        )}
+      </MessageActionGroup>
       {!message.streaming && (
         <MessageTimestamp createdAt={message.updatedAt} timestampFormat={ctx.timestampFormat} />
       )}
@@ -295,10 +300,8 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   return (
     <SharedTooltipTrigger
       render={
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost-muted"
+        <GlassButtonGroupItem
+          className="px-0!"
           onClick={reply}
           aria-label={gt`Reply to this response`}
         />
@@ -337,7 +340,7 @@ function AssistantCopyButton({
     return null;
   }
 
-  return <MessageCopyButton text={assistantCopyState.text ?? ""} variant="ghost" />;
+  return <MessageCopyButton text={assistantCopyState.text ?? ""} />;
 }
 
 export function ProposedPlanTimelineRow({
