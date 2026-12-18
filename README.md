@@ -20,9 +20,9 @@ Only the web UI changes. The desktop app and server stay the official ones.
 
 ## Liquid glass
 
-![The chat lane, composer and thread details card](docs/images/liquid-glass/overview.webp)
+![A frosted chat card, composer and thread details over a blurred wallpaper](docs/images/liquid-glass/overview-wallpaper.webp)
 
-![The same layout over a blurred wallpaper](docs/images/liquid-glass/overview-wallpaper.webp)
+![The chat lane, composer and thread details in the default dark theme](docs/images/liquid-glass/overview.webp)
 
 ### Model picker
 
