@@ -346,7 +346,7 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
   );
   backdrop-filter: var(--app-wallpaper-chat-card-filter, none);
 }
-/* A user message's hover actions on the wallpaper: a soft elliptical blur behind them. A backdrop
+/* A user message's hover actions on the wallpaper: a feathered capsule behind them. A backdrop
    filter under an ancestor below opacity 1 sees nothing, so the row stays opaque and its content
    and blur fade in on their own, on the row's own triggers. */
 [data-turn-cards] [data-user-message-actions] {
@@ -357,19 +357,26 @@ html[data-wallpaper-chat="off"] [data-turn-backdrops] {
   position: relative;
   width: fit-content;
 }
+[data-turn-cards] [data-queued-message-actions]::before,
 [data-turn-cards] [data-user-message-actions]::before {
   content: "";
   position: absolute;
-  inset: -0.375rem -1.25rem;
+  inset-block: -5px;
+  inset-inline: -16px -4px;
   z-index: -1;
   pointer-events: none;
   background-color: color-mix(
     in srgb,
-    var(--background) var(--app-wallpaper-chat-tint, 0%),
+    var(--background) min(23%, var(--app-wallpaper-chat-tint, 0%)),
     transparent
   );
-  backdrop-filter: var(--app-wallpaper-chat-card-filter, none);
-  mask-image: radial-gradient(closest-side, #000 45%, transparent);
+  backdrop-filter: var(--app-wallpaper-actions-filter, none);
+  --cap: #000 47%, transparent 100%;
+  mask:
+    radial-gradient(100% 50% at right center, var(--cap)) left / 17px 100% no-repeat,
+    linear-gradient(transparent, #000 26.5%, #000 73.5%, transparent) center / calc(100% - 34px)
+      100% no-repeat,
+    radial-gradient(100% 50% at left center, var(--cap)) right / 17px 100% no-repeat;
 }
 /* Beside a grouped bubble the blur stops at the gap rather than crossing the bubble. */
 [data-turn-cards] [data-user-message-actions="beside"]::before {
