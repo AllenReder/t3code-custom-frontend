@@ -32,7 +32,7 @@ import {
 import type { ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
-import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
+import { effortBarScale, EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import {
   getTraitsSectionVisibility,
   type TraitsSelectionInput,
@@ -323,27 +323,37 @@ const SHORT_LEVEL_LABELS: Readonly<Record<string, string>> = {
   xhigh: "XHigh",
   persistent: "Persistent",
 };
-const LEVEL_BARS = 5;
+const NARROW_LEVEL_LABELS: Readonly<Record<string, string>> = {
+  low: "L",
+  medium: "M",
+  high: "H",
+  xhigh: "XH",
+};
 // Use the same solid colors in the DOM and the moving glass lens, which only paints background-color.
 const SPECTRUM_BAR_TONES = ["#ff6b6b", "#f59e0b", "#22c55e", "#3b82f6", "#ec4899"] as const;
 const MAX_EQUAL_WIDTH_LEVELS = 6;
-const OFF_LEVEL_IDS = new Set(["off", "none"]);
 
-function LevelBars(props: { filled: number; tone: string | undefined; spectrum: boolean }) {
+function LevelBars(props: {
+  count: number;
+  filled: number;
+  tone: string | undefined;
+  spectrum: boolean;
+}) {
+  const count = props.spectrum ? SPECTRUM_BAR_TONES.length : Math.max(5, props.count);
   return (
     <span
       aria-hidden="true"
       data-glass-front=""
       className="flex h-2.5 w-3.5 shrink-0 items-end gap-px @max-[24rem]/effort:w-3 @max-[20rem]/effort:w-2.5"
     >
-      {Array.from({ length: LEVEL_BARS }, (_, bar) => {
-        const filled = bar < props.filled;
+      {Array.from({ length: count }, (_, bar) => {
+        const filled = props.spectrum || bar < props.filled;
         return (
           <span
             key={bar}
             className={cn("flex-1 rounded-full bg-current", !filled && "opacity-25")}
             style={{
-              height: `${40 + bar * 15}%`,
+              height: `${40 + (bar * 60) / (count - 1)}%`,
               backgroundColor: filled
                 ? props.spectrum
                   ? SPECTRUM_BAR_TONES[bar]
@@ -403,7 +413,7 @@ function EffortSlider(props: {
   const unlistedValue = index < 0 ? props.fallbackLabel : null;
   const count = choices.length;
   const last = count - 1;
-  const startsAtOff = OFF_LEVEL_IDS.has(choices[0]?.id ?? "");
+  const scale = effortBarScale(choices);
   const compact = count > MAX_EQUAL_WIDTH_LEVELS;
   const trackRef = useRef<HTMLDivElement>(null);
   const pick = (next: number) => {
@@ -507,6 +517,7 @@ function EffortSlider(props: {
             const selected = stop === index;
             const ultra = choice.id === "ultra";
             const persistent = choice.id === "persistent";
+            const narrowLabel = compact && NARROW_LEVEL_LABELS[choice.id];
             return (
               <button
                 key={choice.id}
@@ -552,14 +563,23 @@ function EffortSlider(props: {
                     <PersistentGlyph />
                   ) : (
                     <LevelBars
-                      filled={startsAtOff ? stop : stop + 1}
+                      count={scale.count}
+                      filled={scale.filled(choice.id)}
                       tone={selected ? EFFORT_TONES[choice.id] : undefined}
                       spectrum={ultra}
                     />
                   )}
-                  <span className="max-w-full truncate">
+                  <span
+                    className={cn(
+                      "max-w-full truncate",
+                      narrowLabel && "@max-[17.5rem]/effort:hidden",
+                    )}
+                  >
                     {SHORT_LEVEL_LABELS[choice.id] ?? choice.label}
                   </span>
+                  {narrowLabel ? (
+                    <span className="hidden @max-[17.5rem]/effort:inline">{narrowLabel}</span>
+                  ) : null}
                 </span>
               </button>
             );
