@@ -41,6 +41,7 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
+import { followGlass } from "./liquid-glass/glass-layer";
 import ThreadSidebar from "./Sidebar";
 import { SidebarHeaderWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
@@ -479,6 +480,25 @@ export function AppSidebarLayout({
               {...sidebarArea}
               role="navigation"
               aria-label={gt`Threads`}
+              onTransitionRun={({ target, currentTarget, nativeEvent }) => {
+                if (target !== currentTarget || nativeEvent.propertyName !== "left") return;
+                const selection = currentTarget.querySelector("[data-glide-follow]");
+                if (selection) followGlass(selection);
+              }}
+              onTransitionEnd={({ target, currentTarget, propertyName }) => {
+                if (
+                  target !== currentTarget ||
+                  propertyName !== "left" ||
+                  currentTarget.closest("[inert]")
+                )
+                  return;
+                // Re-entering controls can last sample the wallpaper halfway through the slide.
+                for (const host of currentTarget.querySelectorAll(
+                  "[data-glass-host]:not([data-glass-tinted])",
+                )) {
+                  host.dispatchEvent(new Event("glass-repaint"));
+                }
+              }}
               resizable={{
                 collapseOnResize: true,
                 maxWidth: sidebarMaximumWidth,
