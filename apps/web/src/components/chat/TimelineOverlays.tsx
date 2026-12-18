@@ -1,10 +1,8 @@
 import { T } from "gt-react";
 import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
-import { useRef } from "react";
 
 import { GlassButton } from "../liquid-glass/glass-button";
 import { GLASS_FIELD_FROST } from "../../liquidGlassTheme";
-import { useLiveWhileScrolledBehind } from "../../hooks/useLiveWhileScrolledBehind";
 
 export function WorkspaceFileDropOverlay() {
   return (
@@ -32,17 +30,13 @@ export function ScrollToEndButton(props: {
   readonly summary: string | null;
   readonly onScrollToEnd: () => void;
 }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  // The timeline scrolls behind it, as behind the composer.
-  const live = useLiveWhileScrolledBehind(ref);
   return (
     <div
       className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
       style={{ bottom: props.bottom }}
     >
       <GlassButton
-        ref={ref}
-        live={live}
+        live
         // Frosted as a field is, so the reply passing under it never reads through its label.
         blur={GLASS_FIELD_FROST.blur}
         data-scroll-to-end="true"

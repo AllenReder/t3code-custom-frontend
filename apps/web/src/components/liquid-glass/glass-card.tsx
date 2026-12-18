@@ -14,20 +14,19 @@
 // and stays still under the pointer: a card holds content, it is not a button. Size and
 // padding are yours, with classes. COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { useMemo, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react'
+import { useMemo, type CSSProperties, type ComponentProps } from 'react'
 
 import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
 import { GLASS_CARD_FROST, GLASS_CARD_LINE } from '../../liquidGlassTheme' // (t3code) the app's one card look
 
 export type GlassCardProps = {
-  children?: ReactNode
   /** Glass look. Default `clear`: frosts and bends what is behind. `tinted` takes the card's own background colour. */
   material?: GlassMaterial
   /** Clear glass: how much tint covers the backdrop (0–1). Default: 0.85 of white on a light page, 0.62 of a dark grey on a dark one; yours applies to both. */
   tint?: number
   /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3). `0` shows it sharp. */
   blur?: number
-  /** Repaint the backdrop every frame, for content that moves behind the card. It then draws while on screen. */
+  /** (t3code) Watch for changes behind the card while visible. */
   live?: boolean
   /** (t3code) Nothing scrolls behind the card (see GlassLayer's `still`). */
   still?: boolean
@@ -35,10 +34,7 @@ export type GlassCardProps = {
   off?: boolean
   /** Fine-tuning of the glass: tint colour, a rim line, frost mix, bend, light and shadow. Merged over the card's own. */
   optics?: GlassOptics
-  className?: string
-  /** (t3code) The card's element: React 19 passes it through with the rest, onto the host. */
-  ref?: Ref<HTMLDivElement>
-} & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>
+} & ComponentProps<'div'> // (t3code) Forward the host's props, including React 19 refs.
 
 // The card's own glass: the rim pulls the backdrop towards the centre by 6.5% of the viewport,
 // fading as (1 − d / (0.7 × half))^12, so the bend stays close to the edge; then a 3 px frost over

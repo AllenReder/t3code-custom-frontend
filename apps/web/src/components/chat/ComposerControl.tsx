@@ -6,7 +6,7 @@ import { use, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { cn } from "~/lib/utils";
 import { GLASS_FIELD_FROST } from "~/liquidGlassTheme";
 import { GlassLayer } from "../liquid-glass/glass-layer";
-import { ContextStripGlassLive } from "./ComposerSurface";
+import { ContextStripGlass } from "./ComposerSurface";
 
 export type ComposerControlSize = "sm" | "xs";
 
@@ -27,18 +27,14 @@ type ComposerControlProps = useRender.ComponentProps<"button"> & {
   size?: ComposerControlSize;
 };
 
-// The extra-small controls of the composer's context row (environment, workspace, branch) are
-// capsules of liquid glass with the field frost, live while the chat scrolls behind the row
-// (`live` is null outside the row). The glass layer must be the host's first child.
-const isGlass = (size: ComposerControlSize, live: boolean | null): live is boolean =>
-  size === "xs" && live !== null;
-const glassProps = (size: ComposerControlSize, children: ReactNode, live: boolean | null) =>
-  isGlass(size, live)
+// The glass layer must be the host's first child.
+const glassProps = (glass: boolean, children: ReactNode) =>
+  glass
     ? {
         "data-glass-host": "",
         children: (
           <>
-            <GlassLayer material="clear" blur={GLASS_FIELD_FROST.blur} live={live} />
+            <GlassLayer material="clear" blur={GLASS_FIELD_FROST.blur} live />
             {children}
           </>
         ),
@@ -52,14 +48,14 @@ export function ComposerControl({
   children,
   ...props
 }: ComposerControlProps) {
-  const live = use(ContextStripGlassLive);
+  const glass = use(ContextStripGlass) && size === "xs";
   const defaultProps = {
-    className: composerControlClassName(size, className, isGlass(size, live)),
+    className: composerControlClassName(size, className, glass),
     type: render ? undefined : ("button" as const),
   };
   return useRender({
     defaultTagName: "button",
-    props: mergeProps<"button">(defaultProps, props, glassProps(size, children, live)),
+    props: mergeProps<"button">(defaultProps, props, glassProps(glass, children)),
     render,
   });
 }
@@ -97,12 +93,12 @@ export function ComposerSelectControl({
   className?: string | undefined;
   size?: ComposerControlSize;
 }) {
-  const live = use(ContextStripGlassLive);
+  const glass = use(ContextStripGlass) && size === "xs";
   return (
     <SelectPrimitive.Trigger
-      className={composerControlClassName(size, className, isGlass(size, live))}
+      className={composerControlClassName(size, className, glass)}
       {...props}
-      {...glassProps(size, children, live)}
+      {...glassProps(glass, children)}
     />
   );
 }
