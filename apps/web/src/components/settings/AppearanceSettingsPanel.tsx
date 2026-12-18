@@ -349,12 +349,12 @@ export function AppearanceSettingsPanel() {
                     aria-label={gt`Right-click menus`}
                   >
                     <SelectValue>
-                      {contextMenuStyle === "native" ? gt`System (default)` : gt`T3 Code`}
+                      {contextMenuStyle === "native" ? gt`System menu` : gt`T3 Code`}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup align="end" alignItemWithTrigger={false}>
-                    <SelectItem value="native">{gt`System (default)`}</SelectItem>
-                    <SelectItem value="t3code">{gt`T3 Code`}</SelectItem>
+                    <SelectItem value="native">{gt`System menu`}</SelectItem>
+                    <SelectItem value="t3code">{gt`T3 Code (default)`}</SelectItem>
                   </SelectPopup>
                 </Select>
               </div>

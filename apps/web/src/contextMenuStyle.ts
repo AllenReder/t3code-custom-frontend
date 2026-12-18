@@ -4,7 +4,7 @@ import { readLocalStorageValue, useLocalStorage } from "./hooks/useLocalStorage"
 
 const CONTEXT_MENU_STYLE_STORAGE_KEY = "t3code:context-menu-style";
 const ContextMenuStyleSchema = Schema.Literals(["native", "t3code"]);
-export const DEFAULT_CONTEXT_MENU_STYLE: typeof ContextMenuStyleSchema.Type = "native";
+export const DEFAULT_CONTEXT_MENU_STYLE: typeof ContextMenuStyleSchema.Type = "t3code";
 
 export function useContextMenuStyleSetting() {
   return useLocalStorage(

@@ -24,17 +24,17 @@ export const WALLPAPER_MAX_BYTES = 16 * 1024 * 1024;
  * conversation, sidebar blur the left sidebar and the right panel.
  */
 export const WALLPAPER_LOOK = {
-  dim: { key: "t3code:wallpaper-dim", max: 90, fallback: 40, unit: "%" },
+  dim: { key: "t3code:wallpaper-dim", max: 90, fallback: 20, unit: "%" },
   blur: { key: "t3code:wallpaper-blur", max: 40, fallback: 0, unit: "px" },
-  chatBlur: { key: "t3code:wallpaper-chat-blur", max: 40, fallback: 20, unit: "px" },
-  chatTint: { key: "t3code:wallpaper-chat-tint", max: 90, fallback: 30, unit: "%" },
-  sidebarBlur: { key: "t3code:wallpaper-sidebar-blur", max: 40, fallback: 20, unit: "px" },
+  chatBlur: { key: "t3code:wallpaper-chat-blur", max: 40, fallback: 24, unit: "px" },
+  chatTint: { key: "t3code:wallpaper-chat-tint", max: 90, fallback: 60, unit: "%" },
+  sidebarBlur: { key: "t3code:wallpaper-sidebar-blur", max: 40, fallback: 8, unit: "px" },
 } as const;
 export type WallpaperLook = keyof typeof WALLPAPER_LOOK;
 
 /** Where the chat backdrop's blur and tint go: a band behind the conversation, or a card per turn. */
 export type ChatSurface = "lane" | "turn";
-export const DEFAULT_CHAT_SURFACE: ChatSurface = "lane";
+export const DEFAULT_CHAT_SURFACE: ChatSurface = "turn";
 const CHAT_SURFACE_KEY = "t3code:wallpaper-chat-surface";
 const ChatSurfaceSchema = Schema.Literals(["lane", "turn"]);
 
