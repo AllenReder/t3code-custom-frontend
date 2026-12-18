@@ -164,7 +164,7 @@ export type GlassLens = {
    * second at most. `live` takes it again while the glass moves, too. A picture that shows
    * something new does not replace the last one at once: the rim goes over to it (MIRROR.fade).
    */
-  reflection?: { paint: (around: CanvasRenderingContext2D, reach: number) => void; height: number; live?: boolean }
+  reflection?: { paint: (around: CanvasRenderingContext2D, reach: number) => void; height: number; live?: boolean; reentering?: boolean }
   /** Fine-tuning of the look. Every field defaults to the kit's own value, noted in brackets. */
   tune?: {
     /** × rim light [1] and × its line's thickness [1]. */
@@ -3003,6 +3003,15 @@ function createEngine(): GlassEngine | null {
       const aw = Math.max(2, Math.ceil((m.width + 2 * reach) * AROUND_SCALE))
       const ah = Math.max(2, Math.ceil((m.height + 2 * reach) * AROUND_SCALE))
       const now = performance.now()
+      // (t3code) No on-screen rim precedes a returning row. Its old reflection
+      // may even be a clipped prewarm, so treat this like its first picture.
+      if (f.reentering) {
+        a.w = 0
+        a.since = 0
+        a.busy = false
+        clearTimeout(a.timer)
+        a.timer = 0
+      }
       if (refresh || (f.live && repaint) || a.w !== aw || a.h !== ah || a.reach !== reach) a.due = true
       if (a.due && a.w && v.around === 'moving' && !f.live) {
         // What surrounds it is still changing (see `around` on GlassView): the picture it has is

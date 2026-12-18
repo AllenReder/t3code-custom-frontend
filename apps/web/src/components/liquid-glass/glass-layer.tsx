@@ -478,6 +478,33 @@ export function GlassReveal({ word, shown, keep = false, children }: { word: Rea
   )
 }
 
+// (t3code) A settings page can change while it scrolls (search results, provider
+// status, edits). Share one version across its controls and discard it with the page.
+const settingsVersions = new WeakMap<Element, { value: number }>()
+function settingsVersion(root: Element) {
+  const existing = settingsVersions.get(root)
+  if (existing) return existing
+  const version = { value: 0 }
+  const invalidate = () => { version.value++ }
+  // Base UI writes scroll distances and thumb offsets on every scroll. Neither
+  // changes the content inside the viewport's clip.
+  new MutationObserver((records) => {
+    for (const { target, attributeName } of records) {
+      if (attributeName === 'style' && target instanceof Element &&
+          target.matches('[data-slot="scroll-area-viewport"], [data-slot="scroll-area-thumb"], [data-slot="scroll-area-scrollbar"]')) continue
+      invalidate()
+      break
+    }
+  }).observe(root, {
+    subtree: true, childList: true, characterData: true, attributes: true,
+    attributeFilter: ['class', 'style', 'src', 'data-state', 'aria-checked', 'aria-pressed'],
+  })
+  root.addEventListener('input', invalidate, true)
+  root.addEventListener('pointerover', invalidate, true)
+  settingsVersions.set(root, version)
+  return version
+}
+
 /** The roots whose glass is being followed. */
 const followed = new WeakSet<Element>()
 /**
@@ -587,6 +614,10 @@ export function GlassLayer({
     if (!canvas || !host || !ctx || !engine) return
 
     const clear = material === 'clear'
+    // (t3code) Only the solid Settings sheet carries its entire backdrop with the scroller.
+    const settings = host.closest<HTMLElement>('[data-app-modal] [data-settings-page-scroll]')
+    const scroller = settings && host.closest<HTMLElement>('[data-slot="scroll-area-viewport"], [data-settings-page-scroll]')
+    const version = clear && settings ? settingsVersion(settings) : null
     if (!clear) host.dataset.glassTinted = ''
     let w = 0
     let h = 0
@@ -616,6 +647,7 @@ export function GlassLayer({
     let pressed = false
     let hovered = false
     let ready = false
+    let reentering = false
     const page = {
       canvas: document.createElement('canvas'),
       ctx: null as CanvasRenderingContext2D | null,
@@ -631,6 +663,9 @@ export function GlassLayer({
       ly: 0,
       sx: 0,
       sy: 0,
+      contentY: 0,
+      version: 0,
+      inside: false,
       pinned: [] as Element[],
       /** Those of them the glass touched when the picture was taken, the only ones painted into it, and where, measured from the glass's place then. */
       painted: [] as Element[],
@@ -1069,6 +1104,7 @@ export function GlassLayer({
           reflection: !clear ? undefined : {
             height: sh,
             live: liveRef.current,
+            reentering,
             paint: (around, reach) => {
               const r = host.getBoundingClientRect()
               const sa = scaledBy(r) // (t3code)
@@ -1142,6 +1178,21 @@ export function GlassLayer({
                     dy - padTop > page.box.top - 0.05 &&
                     dx + w + padX < page.box.right + 0.05 &&
                     dy + h + padBottom < page.box.bottom + 0.05
+                  // (t3code) Both samples must fit inside the clip. At either edge the
+                  // stationary header or a clipped row may enter the refraction.
+                  const clip = scroller?.getBoundingClientRect()
+                  const outer = scroller === settings ? clip : settings?.getBoundingClientRect()
+                  const inside = !!clip && !!outer &&
+                    region.top >= outer.top && region.bottom <= outer.bottom &&
+                    region.left >= outer.left && region.right <= outer.right &&
+                    region.top >= clip.top && region.bottom <= clip.bottom &&
+                    region.left >= clip.left && region.right <= clip.right
+                  const contentY = ly + (scroller?.scrollTop ?? 0)
+                  const withContent = page.scrolled && inside && page.inside && page.rigid &&
+                    page.version === version?.value &&
+                    !liveRef.current && !recoloured && !touching.length && !page.painted.length &&
+                    sa === 1 && page.sa === 1 && page.size === `${target.width}:${target.height}` &&
+                    Math.abs(dx) < 0.05 && Math.abs(contentY - page.contentY) < 0.05
                   const byScroll = page.scrolled
                   page.scrolled = false
                   // Glass this one melts into (COHESION) is the same body now: the picture leaves it out.
@@ -1157,8 +1208,8 @@ export function GlassLayer({
                   // (Glass inside its picture takes the next one where it comes to rest, or at once
                   // when the colour of the page itself has changed: a theme.)
                   const aged = liveRef.current ? !!liveWatcher?.active(now) && now - page.at > 12 : now - page.at > 120
-                  const carried = rides && byScroll
-                  const again = !!page.ctx && (page.stale || (holds ? recoloured : (moved && !rides) || (aged && !carried)))
+                  const carried = withContent || (rides && byScroll)
+                  const again = !!page.ctx && (page.stale || (holds ? recoloured : (moved && !rides && !withContent) || (aged && !carried)))
                   clearTimeout(page.timer)
                   page.timer = 0
                   if (page.ctx && again) {
@@ -1171,6 +1222,9 @@ export function GlassLayer({
                     page.sa = sa // (t3code) the scale the picture was taken at
                     page.sx = scrollX
                     page.sy = scrollY
+                    page.contentY = contentY
+                    page.version = version?.value ?? 0
+                    page.inside = inside
                     const rx = liveRef.current ? 0 : roomX
                     const ry = liveRef.current ? 0 : roomY
                     const ex = Math.round(rx * at.a)
@@ -1207,8 +1261,14 @@ export function GlassLayer({
                         view.dirty = true
                         engine.wake()
                       },
-                      onCanvas: liveWatcher?.sample,
-                      onDynamic: () => liveWatcher?.markDynamic(), // (t3code)
+                      onCanvas: scroller ? (source) => {
+                        found.loose = true
+                        liveWatcher?.sample(source)
+                      } : liveWatcher?.sample,
+                      onDynamic: () => {
+                        found.loose = true
+                        liveWatcher?.markDynamic()
+                      },
                       found,
                     })
                     page.pinned = found.pinned
@@ -1279,8 +1339,14 @@ export function GlassLayer({
         }
       },
       drawn: () => {
+        reentering = false
         if (ready) return
         ready = true
+        if (warm) {
+          warm.disconnect()
+          view.visible = inView
+          syncLive()
+        }
         host.dataset.glassReady = ''
       },
       lost: () => {
@@ -1350,13 +1416,26 @@ export function GlassLayer({
     target.addEventListener('pointercancel', onUp)
     target.addEventListener('pointerenter', onEnter)
     target.addEventListener('pointerleave', onLeave)
-    const io = new IntersectionObserver(([entry]) => {
-      // (t3code) Skip redundant dirty when an already-visible host re-delivers (e.g. position absolute <-> fixed).
-      if (view.visible === entry.isIntersecting) return
-      view.visible = entry.isIntersecting
+    let inView = false
+    const io = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      // (t3code) The first offscreen report can arrive after the warm observer
+      // requested its draw. Compare actual visibility so it cannot cancel that frame.
+      if (inView === entry.isIntersecting) return
+      inView = entry.isIntersecting
+      view.visible = inView
+      reentering = !!settings && inView && ready
       syncLive() // (t3code)
       dirty()
     })
+    // (t3code) Prepare one frame before first entry, including nested Providers
+    // viewports. Leave subsequent visibility changes to the actual viewport.
+    const warm = settings ? new IntersectionObserver((entries) => {
+      if (ready || view.visible || !entries[entries.length - 1].isIntersecting) return
+      view.visible = true
+      dirty()
+    }, { root: settings, rootMargin: '96px 0px', scrollMargin: '96px 0px' }) : null
+    warm?.observe(host)
     // (t3code) A fading toolbar hides only its canvases after fading out so the buttons stay
     // focusable. Observe the canvas there to stop drawing even while its host is on screen.
     io.observe(host.closest('[data-glass-reveal]') ? canvas : host)
@@ -1414,6 +1493,7 @@ export function GlassLayer({
     const stopScroll = clear ? watchGlassScroll((box, touches) => {
       if (!view.visible || host.closest('[inert], [data-glass-pause]')) return
       if (!box) page.scrolled = true
+      else if (box === scroller) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else if (stillRef.current || host.contains(box) || !touches(canvas)) return
       if (liveOn()) liveWatcher?.poke()
@@ -1429,6 +1509,7 @@ export function GlassLayer({
       clearTimeout(page.timer)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
+      warm?.disconnect()
       ro.disconnect()
       host.removeEventListener('glass-measure', dirty)
       host.removeEventListener('glass-repaint', repaintBackdrop)
