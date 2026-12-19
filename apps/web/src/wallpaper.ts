@@ -158,7 +158,9 @@ export function startWallpaper() {
       filter(Math.sqrt(chatBlur ** 2 - soft ** 2)),
     );
     root.style.setProperty("--app-wallpaper-chat-tint", `${readLook("chatTint")}%`);
-    const sidebarBlur = Math.sqrt(Math.max(0, readLook("sidebarBlur") ** 2 - blur ** 2));
+    const headerBlur = Math.max(blur, readLook("sidebarBlur"));
+    root.style.setProperty("--app-wallpaper-header-blur", `${headerBlur}px`);
+    const sidebarBlur = Math.sqrt(headerBlur ** 2 - blur ** 2);
     root.style.setProperty("--app-wallpaper-sidebar-filter", filter(sidebarBlur));
     root.toggleAttribute("data-wallpaper-sidebar", sidebarBlur > 0);
     root.style.setProperty("--app-wallpaper-chat-card-filter", filter(chatBlur));
