@@ -1,6 +1,6 @@
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { msg, useGT, useMessages } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, MicIcon, XIcon } from "lucide-react";
 import {
   useEffect,
@@ -16,16 +16,23 @@ import {
 
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
 import { VoiceLevelLine } from "./VoiceLevelLine";
-import { VoiceInputPill, VoiceWaveform } from "./VoiceInputPill";
+import {
+  VOICE_LEVEL_PILL_METER,
+  VOICE_LEVEL_PILL_SURFACE,
+  VoiceInputPill,
+  VoiceWaveform,
+} from "./VoiceInputPill";
 import { GLASS_REVEAL, GlassLayer, followGlass } from "~/components/liquid-glass/glass-layer";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { useVoiceTranscriptionDestination } from "~/speech/useEnvironmentSpeechInput";
 import {
+  IDLE_VOICE_STATE,
   SILENT_LEVEL_HISTORY,
   useRetainedVoiceInputSession,
   useVoiceInputSessionActivity,
+  useVoiceInputSessionSnapshot,
 } from "~/speech/voiceInputSession";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -39,7 +46,7 @@ const keepFocus = (event: PointerEvent) => event.preventDefault();
 export function resolveSpeechPresentation(
   state: VoiceInputState,
   progress: DownloadProgress,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { status: string | null; active: boolean } {
   switch (state.phase) {
     case "idle":
@@ -90,6 +97,7 @@ export function StopGlyph() {
 
 type SpeechControlsProps = {
   state: VoiceInputState;
+  rawAudio?: boolean | undefined;
   shortcutLabel?: string | null | undefined;
   disabled?: boolean | undefined;
   /** Compact matches the `xs` buttons beside text-field editors. */
@@ -116,23 +124,28 @@ function ComposerSpeechButton(props: SpeechControlsProps) {
   const m = useMessages();
   const { phase } = props.state;
   if (phase === "error" && !props.floatingStatus) return null;
-  const download = props.download ?? null;
+  const download = props.rawAudio ? null : (props.download ?? null);
   const recording = phase === "recording";
   // With its notice floating, a failed dictation leaves the mic ready to record again.
   const idle = (phase === "idle" || phase === "error") && download === null;
   // A failed transcription keeps its audio, so the next press retries it instead of recording.
-  const retries = phase === "error" && props.state.errorCode === "transcription-failed";
+  const retries =
+    !props.rawAudio && phase === "error" && props.state.errorCode === "transcription-failed";
   const label = idle
     ? retries
       ? gt`Retry transcription`
-      : gt`Start voice input`
+      : props.rawAudio
+        ? gt`Record audio`
+        : gt`Start voice input`
     : recording
       ? gt`Stop voice input`
-      : (resolveSpeechPresentation(
-          download ? { ...props.state, phase: "preparing" } : props.state,
-          download,
-          m,
-        ).status ?? "");
+      : phase === "transcribing" && props.rawAudio
+        ? gt`Saving…`
+        : (resolveSpeechPresentation(
+            download ? { ...props.state, phase: "preparing" } : props.state,
+            download,
+            m,
+          ).status ?? "");
   const showsShortcut = (idle || recording) && props.shortcutLabel;
   const onClick = () => {
     if (recording) props.onStop();
@@ -177,7 +190,21 @@ export function ComposerSpeechControls(
   props: SpeechControlsProps & { onCancel(): void; onSkipPostProcessing(): void },
 ) {
   const gt = useGT();
+  // With a floating status, ComposerSpeechNotice shows (and clears) the note instead.
+  const heardNothing = useQuietNoSpeech(
+    props.floatingStatus ? IDLE_VOICE_STATE : props.state,
+    props.onCancel,
+  );
   if (props.floatingStatus) return <ComposerSpeechButton {...props} />;
+  if (heardNothing) {
+    return (
+      <VoiceInputPill size={props.size}>
+        <span role="status" className="px-3 text-sm text-muted-foreground">
+          {gt`No speech heard`}
+        </span>
+      </VoiceInputPill>
+    );
+  }
   if (props.state.phase === "error") {
     return (
       <VoiceInputErrorPill
@@ -249,28 +276,29 @@ function ComposerSpeechDownload(props: {
   );
 }
 
-/**
- * While a draft records, a full row of level bars stands in for its text. It subscribes to the
- * level itself, so the editor around it does not re-render many times a second.
- */
+/** Subscribe here so microphone levels never re-render the editor. */
 export function ComposerDictationLevel(props: {
   ownerKey: string;
   live: boolean;
-  /** `row` fills an empty draft; `pill` is the short meter that floats above a draft with text. `compact` shares the controls row. */
+  /**
+   * `row` fills an empty draft; `pill` is the capsule's meter that floats above the editor.
+   * `compact` shares the controls row.
+   */
   size?: "row" | "pill" | "compact";
 }) {
-  const session = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
-  const { levels } = useVoiceInputSessionActivity(session, props.ownerKey);
+  const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
+  const { target } = useVoiceInputSessionSnapshot(session);
+  const owns = session !== null && target?.ownerKey === props.ownerKey;
   // After Stop the bars hold their last shape, dimmed, until the transcript takes their place.
   return (
     <VoiceLevelLine
-      revision={levels}
+      subscribe={owns ? session.subscribeLevel : undefined}
       history={session?.getLevelHistory() ?? SILENT_LEVEL_HISTORY}
-      fadeEdges
+      fadeEdges={props.size === "pill" ? "symmetric" : true}
       className={cn(
         "text-foreground",
         props.size === "pill"
-          ? "h-5 w-40 shrink-0"
+          ? cn(VOICE_LEVEL_PILL_METER, "mx-0.5 w-48")
           : props.size === "compact"
             ? "h-5 min-w-6 flex-1"
             : "h-8 w-full",
@@ -280,19 +308,17 @@ export function ComposerDictationLevel(props: {
   );
 }
 
-/**
- * The level meter for a draft that already had text when dictation began. It floats above the
- * composer, so the text stays readable while its transcript is on the way.
- */
 export function ComposerDictationLevelPill(props: { ownerKey: string; live: boolean }) {
   return (
-    // The capsule is translucent; this backs it so the conversation under it does not show through.
-    <div className="rounded-full bg-popover shadow-lg">
-      <VoiceInputPill>
-        <span className="flex items-center px-3">
-          <ComposerDictationLevel size="pill" ownerKey={props.ownerKey} live={props.live} />
-        </span>
-      </VoiceInputPill>
+    <div
+      className={cn(
+        VOICE_LEVEL_PILL_SURFACE,
+        "flex h-8 items-center rounded-full px-0.75",
+        // Rises into place from the composer below it.
+        "origin-bottom transition-[opacity,translate,scale] duration-260 ease-out starting:translate-y-[3px] starting:scale-94 starting:opacity-0 motion-reduce:transition-none",
+      )}
+    >
+      <ComposerDictationLevel size="pill" ownerKey={props.ownerKey} live={props.live} />
     </div>
   );
 }
@@ -384,12 +410,13 @@ function formatElapsed(seconds: number) {
 
 /** Reads the level itself, so the composer around it does not re-render with every level. */
 function LiveWaveform(props: { ownerKey: string }) {
-  const session = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
-  return <VoiceWaveform level={useVoiceInputSessionActivity(session, props.ownerKey).level} />;
+  const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
+  const level = useVoiceInputSessionActivity(session, props.ownerKey, (activity) => activity.level);
+  return <VoiceWaveform level={level} />;
 }
 
 function RecordingStatus(props: {
-  ownerKey: string;
+  waveformOwnerKey: string | null;
   preparing: boolean;
   recordingStartedAt?: number | null | undefined;
   recordingLimitSeconds?: number | undefined;
@@ -427,9 +454,15 @@ function RecordingStatus(props: {
           ? ` / ${formatElapsed(props.recordingLimitSeconds)}`
           : ""}
       </span>
-      <div className="me-1.5 flex w-16 min-w-0 shrink grow">
-        {preparing ? <VoiceWaveform level={0} /> : <LiveWaveform ownerKey={props.ownerKey} />}
-      </div>
+      {props.waveformOwnerKey !== null ? (
+        <div className="me-1.5 flex w-16 min-w-0 shrink grow">
+          {preparing ? (
+            <VoiceWaveform level={0} />
+          ) : (
+            <LiveWaveform ownerKey={props.waveformOwnerKey} />
+          )}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -498,13 +531,13 @@ const CHECK_HOLD_MS = 900;
 export function ComposerSpeechDroplet(props: {
   state: VoiceInputState;
   progress: DownloadProgress;
-  /** Counts transcripts committed into the composer; each change shows the check once. */
+  /** Counts committed transcripts and attached recordings. */
   landed: number;
   shortcutLabel?: string | null;
   finishShortcutLabel?: string | null;
   cancelShortcutLabel?: string | null;
-  /** The draft that owns the recording; the waveform reads its level. */
-  ownerKey: string;
+  waveformOwnerKey: string | null;
+  rawAudio: boolean;
   recordingStartedAt?: number | null | undefined;
   disabled?: boolean;
   onStart(): void;
@@ -527,32 +560,20 @@ export function ComposerSpeechDroplet(props: {
   }, [checked, props.landed]);
   // The closing body keeps the face it had, rather than emptying as it shrinks.
   const [face, setFace] = useState(phase);
-  if (phase !== "idle" && phase !== face) setFace(phase);
-
-  if (phase === "error") {
-    return (
-      <VoiceInputErrorPill
-        error={props.state.error}
-        errorAction={props.state.errorAction}
-        errorCode={props.state.errorCode}
-        disabled={props.disabled ?? false}
-        cancelShortcutLabel={props.cancelShortcutLabel ?? null}
-        onRetry={props.onStart}
-        onDismiss={props.onCancel}
-      />
-    );
-  }
-
-  const idle = phase === "idle";
-  const presentation = resolveSpeechPresentation(
-    { ...props.state, phase: face },
-    props.progress,
-    m,
-  );
+  const idle = phase === "idle" || phase === "error";
+  if (!idle && phase !== face) setFace(phase);
+  const status =
+    props.rawAudio && face === "transcribing"
+      ? gt`Saving…`
+      : resolveSpeechPresentation({ ...props.state, phase: face }, props.progress, m).status;
   const starting = phase === "preparing" && props.progress === null;
   const listening = starting || phase === "recording";
   const faceListening = face === "recording" || (face === "preparing" && props.progress === null);
-  const startLabel = gt`Start voice input`;
+  const startLabel = props.rawAudio
+    ? gt`Record audio`
+    : phase === "error" && props.state.errorCode === "transcription-failed"
+      ? gt`Retry transcription`
+      : gt`Start voice input`;
   const finishLabel = gt`Finish voice input`;
 
   return (
@@ -591,20 +612,20 @@ export function ComposerSpeechDroplet(props: {
           style={BEND}
           role="status"
           aria-live={face === "recording" ? "off" : "polite"}
-          aria-label={presentation.status ?? undefined}
+          aria-label={status ?? undefined}
         >
           {faceListening ? (
             <>
-              {face === "preparing" && <span className="sr-only">{presentation.status}</span>}
+              {face === "preparing" && <span className="sr-only">{status}</span>}
               <RecordingStatus
                 preparing={face === "preparing"}
-                ownerKey={props.ownerKey}
+                waveformOwnerKey={props.waveformOwnerKey}
                 recordingStartedAt={props.recordingStartedAt}
                 frozen={idle}
               />
             </>
           ) : (
-            <span className="text-sm text-muted-foreground">{presentation.status}</span>
+            <span className="text-sm text-muted-foreground">{status}</span>
           )}
           {face === "post-processing" ? (
             <button

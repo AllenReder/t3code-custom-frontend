@@ -41,6 +41,7 @@ function Switch({
     <span
       {...hostProps}
       className={cn("inline-flex shrink-0", className)}
+      data-size={size}
       data-mixed={mixed ? "" : undefined}
     >
       <GlassSwitch

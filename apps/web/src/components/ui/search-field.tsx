@@ -26,6 +26,7 @@ type SearchFieldProps = {
   | "aria-controls"
   | "aria-expanded"
   | "autoFocus"
+  | "dir"
   | "disabled"
   | "enterKeyHint"
   | "id"
