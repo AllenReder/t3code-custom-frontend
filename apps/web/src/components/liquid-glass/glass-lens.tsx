@@ -198,6 +198,12 @@ export type GlassLensProps = {
   disabled?: boolean
 }
 
+// (t3code) A replacement engine can be ready while a mounted lens has lost its pointer listener.
+const dragBindings = new WeakMap<Element, MediaQueryList>()
+export function canDragGlassLens(root: Element) {
+  return dragBindings.get(root)?.matches === false
+}
+
 export function GlassLens({ value, layout, orientation, disabled = false }: GlassLensProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const syncRef = useRef<((slide: boolean) => void) | null>(null)
@@ -683,6 +689,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       if (finger !== -1) e.preventDefault()
     }
     root.addEventListener('pointerdown', onDown)
+    dragBindings.set(root, reduced) // (t3code)
     root.addEventListener('keydown', onKey, { capture: true })
     root.addEventListener('dragstart', onDragStart)
     const touchAction = root.style.touchAction
@@ -716,6 +723,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       ro.disconnect()
       mo.disconnect()
       root.removeEventListener('pointerdown', onDown)
+      dragBindings.delete(root) // (t3code)
       root.removeEventListener('keydown', onKey, { capture: true })
       root.removeEventListener('dragstart', onDragStart)
       removeEventListener('pointermove', onMove)
