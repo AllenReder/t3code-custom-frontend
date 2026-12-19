@@ -62,7 +62,11 @@ export function growMenu(
   // Liquid glass reads the page it covers on screen while this is set, not its unscaled box.
   menu.dataset.glassScaled = "";
   const grow = menu.animate([{ transform: `scale(${fromScale})` }, { transform: "none" }], GROW);
-  grow.addEventListener("finish", () => delete menu.dataset.glassScaled);
+  grow.addEventListener("finish", () => {
+    delete menu.dataset.glassScaled;
+    // The spring's last fractional scale can round to the same capture key as full size.
+    menu.dispatchEvent(new Event("glass-repaint"));
+  });
   openAnimations.set(menu, [
     grow,
     menu.animate([{ opacity: from.opacity }, { opacity: 1 }], { duration: 90, easing: "linear" }),

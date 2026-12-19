@@ -316,6 +316,12 @@ export function ChatCanvas({
       for (const target of targets) target.style.willChange = "";
       if (!disposed && lastStableRef.current)
         lastStableRef.current.centerX = readLaneCenterX(element);
+      // The docked card stops moving before the wallpaper behind it does.
+      if (element.ownerDocument.documentElement.hasAttribute("data-wallpaper")) {
+        element
+          .querySelector('[data-thread-details-panel="inline"] [data-thread-details-card]')
+          ?.dispatchEvent(new Event("glass-repaint"));
+      }
     };
     void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
       if (!disposed) finish();
