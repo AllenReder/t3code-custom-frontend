@@ -224,6 +224,7 @@ ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inhe
 type Box = { L: number; T: number; W: number; H: number }
 type Edges = { left: number; top: number; right: number; bottom: number } // (t3code)
 type Page = {
+  scene?: LiveWatcher // (t3code)
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D | null
   key: string
@@ -248,7 +249,7 @@ type Page = {
 const newPage = (): Page => ({ canvas: document.createElement('canvas'), ctx: null, key: '', at: 0, stale: true, fill: '', size: '', box: '', left: 0, top: 0, sx: 0, sy: 0, pinned: [], rigid: false, scrolled: false, timer: 0 })
 
 /** The shared physics and shape of one popup: the anchor's canvas and the surface's both draw it. */
-function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom, live = false, clear = false) {
+function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: GlassPopupFrom, live: boolean | undefined, clear = false) {
   // The surface's glass: Card's, or a clear one (see CLEAR_CARD).
   const CARD_ = clear ? CLEAR_CARD : CARD
   /** Its own tempo (the `tempo` prop), if it has one; else the page's (see GlassTempo in engine.ts). */
@@ -997,8 +998,17 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** `card`: 0 draws the control's glass (the surface melted into it wears its own), 1 the surface alone. */
   /** (t3code) Where the control's tinting parts are drawn before they are blurred onto its picture. */
   let tintCanvas: HTMLCanvasElement | null = null
-  /** (t3code) What wakes the open surface's `live` picture (live-scene.ts); set while the surface is mounted. */
-  let panelLiveWatcher: LiveWatcher | null = null
+  // (t3code) A trigger can read its parent card while the panel reads a different
+  // stack in a portal. Each owns the dependencies of its most recent picture.
+  const watchPage = (view: GlassView, el: HTMLElement, e: GlassEngine) => live === false ? undefined : watchLiveScene(
+    () => [host, content],
+    () => {
+      view.repaint = true
+      e.wake()
+    },
+    () => [el],
+    live ? 'live' : 'auto',
+  )
   /** (t3code) Takes the control's picture again, for its tinting parts (set while the control is mounted). */
   let retint: (() => void) | null = null
   let retintTimer = 0
@@ -1062,9 +1072,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // Never re-read the page mid-flight: that would drop frames. Nor for its age while the
           // page scrolls and the glass rides along (as in GlassLayer): nothing behind it changes
           // then, and it takes one picture once the scroll has ended, in its turn.
-          // (t3code: `live` reads it again once the surface is still, as GlassLayer's `live` does: only
-          // while it is open and something behind it may have changed. A closed control is static glass.)
-          const aged = live && isOpen() ? !!panelLiveWatcher?.active(now) && now - page.at > 12 : now - page.at > 120
+          const aged = page.scene ? page.scene.shouldRead(now, page.at, own && triggerView?.scrollingUnder) : now - page.at > 120
           const carried = rides && page.scrolled
           page.scrolled = false
           const again = !!page.ctx && (page.stale || (key !== page.key && !rides) || (!moving && aged && !carried))
@@ -1106,7 +1114,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.ctx.setTransform(back.getTransform())
             const found = { pinned: [] as Element[], touched: false, loose: false }
             drawDom(page.ctx, captureRoot(own ? host : content ?? host), {
-              outside: own ? undefined : panelLiveWatcher?.willPaint(), // (t3code)
+              scene: page.scene, // (t3code)
               origin: { left: box.L, top: box.T },
               region,
               keepBlurs: true, // (t3code) cleared above
@@ -1117,8 +1125,6 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
                 page.stale = true
                 repaint()
               },
-              onSource: own ? undefined : panelLiveWatcher?.sample,
-              onDynamic: own ? undefined : () => panelLiveWatcher?.markDynamic(), // (t3code)
               found,
             })
             page.pinned = found.pinned
@@ -1506,7 +1512,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         wasOpen = now
         // The popup first: the control's swell reads where it has got to.
         const morphing = advance(dt, snap)
-        return stepSwell(dt, snap) || morphing
+        page.scene?.setEnabled(view.visible && !now && !morphing)
+        return stepSwell(dt, snap) || morphing || !!page.scene?.active(undefined, view.scrollingUnder)
       },
       lens: (refresh) => {
         if (refresh) readColours()
@@ -1584,6 +1591,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         el.dataset.glassReady = ''
       },
       lost: () => {
+        page.scene?.stop()
         ready = false
         delete el.dataset.glassReady
         view.grow = 1
@@ -1592,6 +1600,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         release()
       },
     }
+    view.scene = page.scene = watchPage(view, el, e)
     triggerView = view
     const off = () => el.matches(":disabled, [aria-disabled='true']")
     const onDown = (ev: PointerEvent) => {
@@ -1716,13 +1725,16 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     // (t3code) The trigger and its portal may be over different scrollers.
     const stopScroll = watchGlassScroll((box, touches) => {
-      const trigger = triggerView?.visible && !el.closest('[inert], [data-glass-pause]') && touches(el)
+      const trigger = triggerView?.visible && (!box || box.contains(el) || page.scene?.sees(box) !== false) && !el.closest('[inert], [data-glass-pause]') && touches(el)
       const panel = panelView?.visible && content && !content.contains(box) && (trigger || touches(content))
       if (!trigger && !panel) return
       if (!box) for (const p of [...pages, panelPage]) if (p) p.scrolled = true
-      if (trigger) triggerView!.repaint = true
+      if (trigger) {
+        page.scene?.poke()
+        triggerView!.repaint = true
+      }
       if (panel) {
-        panelLiveWatcher?.poke()
+        panelPage?.scene?.poke()
         panelView!.repaint = true
       }
       e.wake()
@@ -1756,6 +1768,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       for (const p of pages) clearTimeout(p.timer)
       delete el.dataset.glassReady
       delete el.dataset.glassTone
+      page.scene?.stop()
       triggerView = null
       triggerPage = null // (t3code)
       host = null
@@ -1778,17 +1791,6 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     panelCanvas = canvas // (t3code)
     panelShadow = cardShadow // (t3code)
     const page = (panelPage = newPage())
-    // (t3code) The surface leaves itself and its control out of what wakes it, and watches around both.
-    const watcher = live
-      ? watchLiveScene(
-          () => [host, content],
-          () => {
-            view.repaint = true
-            e.wake()
-          },
-        )
-      : null
-    panelLiveWatcher = watcher
     const view: GlassView = {
       canvas,
       ctx,
@@ -1799,9 +1801,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
       choices: grows,
       step: () => {
-        const liveOpen = live && isOpen() && view.visible
-        watcher?.setEnabled(liveOpen)
-        return moving || (liveOpen && !!watcher?.active())
+        page.scene?.setEnabled(isOpen() && view.visible)
+        return moving || !!page.scene?.active()
       },
       lens: (refresh) => {
         if (refresh) readColours()
@@ -1890,9 +1891,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         if (triggerView) triggerView.dirty = true
       },
       lost: () => {
+        page.scene?.stop()
         el.dataset.glassOff = ''
       },
     }
+    view.scene = page.scene = watchPage(view, el, e)
     panelView = view
     // A choice in the list lights the surface where it lands, around the choice alone.
     const chosen = (item: Element | null | undefined): item is Element => !!item && !item.matches("[data-disabled], [aria-disabled='true']")
@@ -1941,8 +1944,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     e.add(view)
     dirty()
     return () => {
-      watcher?.stop() // (t3code)
-      if (panelLiveWatcher === watcher) panelLiveWatcher = null
+      page.scene?.stop() // (t3code)
       e.remove(view)
       el.removeEventListener('pointerdown', onPick)
       el.removeEventListener('keydown', onKey)
@@ -2169,7 +2171,7 @@ export function GlassPopupText({ children, delay = 0, className }: { children: s
 export const spellLabel = (children: ReactNode) => Children.map(children, (child) => (typeof child === 'string' && child.trim() ? <GlassPopupText>{child}</GlassPopupText> : child))
 
 /** One gooey popup: hand the result to its GlassPopupAnchor and GlassPopupSurface. `matchWidth` keeps the surface as wide as the anchor; `opening` picks the motion (see GlassPopupOpening) and `from` the way a morphing surface comes in (see GlassPopupFrom). */
-export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, live = false, clear = false }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; live?: boolean; clear?: boolean } = {}): GlassPopup {
+export function useGlassPopup({ matchWidth = false, opening = 'stretch', from = 'top', tempo, live, clear = false }: { matchWidth?: boolean; opening?: GlassPopupOpening; from?: GlassPopupFrom; tempo?: GlassTempo; live?: boolean; clear?: boolean } = {}): GlassPopup {
   const popup = useMemo(() => createMorph(matchWidth, opening, from, live, clear), [matchWidth, opening, from, live, clear])
   // (Read on every frame: a change takes effect at once, with nothing made again.)
   popup.setTempo(tempo)

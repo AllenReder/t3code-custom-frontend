@@ -253,7 +253,7 @@ function EffortNudge(props: {
     >
       {shown ? (
         // The app's tooltip look: rounded-2xl is over half the tip's height, so it draws as a capsule.
-        <GlassCard live className="rounded-2xl px-2.5 py-1 text-xs font-semibold whitespace-nowrap">
+        <GlassCard className="rounded-2xl px-2.5 py-1 text-xs font-semibold whitespace-nowrap">
           {/* Drawn from an attribute so the trigger carries no hidden text. */}
           <span
             data-label={props.label}

@@ -36,7 +36,6 @@ export function ScrollToEndButton(props: {
       style={{ bottom: props.bottom }}
     >
       <GlassButton
-        live
         // Frosted as a field is, so the reply passing under it never reads through its label.
         blur={GLASS_FIELD_FROST.blur}
         data-scroll-to-end="true"

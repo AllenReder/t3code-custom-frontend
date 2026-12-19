@@ -17,7 +17,8 @@
 // COPY THIS FILE VERBATIM. Do not rewrite or "simplify" the shader: the look comes
 // from the exact constants below. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { notifyLiveGlassDraw } from './live-scene' // (t3code)
+import { withGlassMeasurements } from './dom-snapshot' // (t3code)
+import { notifyLiveGlassDraw, type LiveWatcher } from './live-scene' // (t3code)
 
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
@@ -213,6 +214,8 @@ export type GlassLens = {
 }
 
 export type GlassView = {
+  /** (t3code) Lower canvases sampled by the last complete refraction. */
+  scene?: LiveWatcher | null
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D
   dirty: boolean
@@ -231,6 +234,8 @@ export type GlassView = {
    * whoever changes the surroundings some other way sets `'changed'`.
    */
   around?: 'moving' | 'changed'
+  /** (t3code) An independent scroller actually overlaps this view, not just its mirror. */
+  scrollingUnder?: boolean
   visible: boolean
   /** Advance springs; return true while anything still moves. */
   step: (dt: number, reducedMotion: boolean) => boolean
@@ -2305,6 +2310,7 @@ function createEngine(): GlassEngine | null {
   const shown = new WeakMap<GlassView, { sent: number[]; box: string }>()
 
   const views = new Set<GlassView>()
+  const byCanvas = new WeakMap<Element, GlassView>() // (t3code)
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   let dead = false
 
@@ -2611,7 +2617,7 @@ function createEngine(): GlassEngine | null {
     v: GlassView
     m: GlassLens
     host: Element
-    /** (t3code) The page or the portal it is in (see `layerOf`). */
+    /** (t3code) The interaction surface it is in (see `layerOf`). */
     layer: Element
     /** Screen px per canvas px, and the lens centre on screen (the canvas's own (cx, cy)). */
     g: number
@@ -2643,12 +2649,11 @@ function createEngine(): GlassEngine | null {
     const deep = Math.max(0.01, MIRROR.depth) * Math.max(1, Math.min(m.hx, m.hy, reached || Infinity))
     return { deep, reach: mirrorOf(m) > 0 && m.reflection ? reached : 0, soft: Math.max(0, MIRROR.soft) * reached }
   }
-  /**
-   * (t3code) The page or the portal (a dialog, a menu, a toast) a host is in: its ancestor that is a child
-   * of <body>. Buttons in different ones never melt: a dialog's button would reach for the page's
-   * buttons it covers.
-   */
+  // (t3code) A portal may hold several menus or toasts. Buttons melt within
+  // their own surface, never with controls in another one behind it.
   const layerOf = (host: Element) => {
+    const surface = host.parentElement?.closest('[data-glass-host], [data-glass-popup], [data-slot$="-popup"]')
+    if (surface) return surface
     let el = host
     while (el.parentElement && el.parentElement !== el.ownerDocument.body) el = el.parentElement
     return el
@@ -2869,6 +2874,7 @@ function createEngine(): GlassEngine | null {
     if (!on) shown.set(v, (on = { sent: [], box: '' }))
     if (!m || m.width < 2 || m.height < 2) {
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
+      if (on.sent.length) notifyLiveGlassDraw(v.canvas) // (t3code) The lens disappeared.
       on.sent.length = 0
       return
     }
@@ -3321,7 +3327,7 @@ function createEngine(): GlassEngine | null {
       v.ctx.drawImage(glCanvas, only.x, glCanvas.height - devH + only.y, only.w, only.h, only.x, only.y, only.w, only.h)
     } else v.ctx.drawImage(glCanvas, 0, glCanvas.height - devH, devW, devH, 0, 0, devW, devH)
     // (t3code) Live glass over this one sees it in its picture: the frame just drawn may change that.
-    if (!kept) notifyLiveGlassDraw(v.canvas)
+    notifyLiveGlassDraw(v.canvas)
     v.drawn?.()
   }
 
@@ -3380,7 +3386,9 @@ function createEngine(): GlassEngine | null {
       }
       nears.clear()
     }
-    const due: { v: GlassView; refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean }[] = []
+    const due = new Map<GlassView, { refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean }>()
+    const lensOf = new Map<GlassView, GlassLens | null>()
+    let measureButtons = false
     /** A picture of the surroundings was asked for on this frame (`around`), and other glass waits for the next frame to ask for its own. */
     let walked = false
     let waiting = false
@@ -3425,20 +3433,42 @@ function createEngine(): GlassEngine | null {
         v.repaint = false
         // Only the light moved: the layers are as they were, so they are not painted again.
         const lightOnly = !(moving || glowing || refresh || again)
-        if (melts) due.push({ v, refresh, repaint: moving || refresh || again, kept, lightOnly })
-        else draw(v, refresh, moving || refresh || again, undefined, kept, lightOnly)
+        due.set(v, { refresh, repaint: moving || refresh || again, kept, lightOnly })
+        if (melts) measureButtons = true
       }
     }
-    if (melting && (due.length || regroup)) {
-      const lensOf = new Map<GlassView, GlassLens | null>()
-      for (const d of due) lensOf.set(d.v, d.v.lens(d.refresh))
+    if (melting && (measureButtons || regroup)) {
+      for (const [v, d] of due) if (v.button === true) lensOf.set(v, v.lens(d.refresh))
       const { changed, regrouped } = cohere(lensOf)
-      // A button whose neighbours moved is drawn again too; one that melts into other glass now (or
-      // no longer) paints what lies behind it again, leaving that glass out (or taking it back in).
-      for (const d of due) draw(d.v, d.refresh, d.repaint || regrouped.has(d.v), lensOf.get(d.v), d.kept, d.lightOnly && !changed.has(d.v) && !regrouped.has(d.v))
-      // (t3code) Non-due neighbours whose `near` set did not change only need fresh uniforms, not a backdrop re-snapshot.
-      for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v), !regrouped.has(v))
+      for (const v of changed) {
+        if (!v.visible) continue
+        const d = due.get(v) ?? { refresh: false, repaint: false, kept: true, lightOnly: false }
+        d.lightOnly = false
+        due.set(v, d)
+      }
+      for (const v of regrouped) {
+        if (v.visible) v.repaint = true
+      }
     }
+    // (t3code) Mount order need not be paint order. A source finishing this frame
+    // can wake an otherwise idle reader, even a card over a melting button.
+    const visited = new Set<GlassView>()
+    const present = (v: GlassView) => {
+      if (visited.has(v) || !v.visible) return
+      visited.add(v)
+      if (v.scene) for (const source of v.scene.sources) {
+        const lower = byCanvas.get(source)
+        if (lower) present(lower)
+      }
+      const d = due.get(v)
+      if (!d && !v.repaint) return
+      const repaint = v.repaint || !!d?.repaint
+      v.repaint = false
+      draw(v, !!d?.refresh, repaint, lensOf.get(v), !repaint && d?.kept, !repaint && d?.lightOnly)
+    }
+    withGlassMeasurements(() => {
+      for (const v of views) present(v)
+    })
     // A view may have woken the engine during this frame (a popup that has just gone back in
     // does): the next frame is then already asked for, and asking again would start a second
     // loop beside this one, for as long as anything on the page moves.
@@ -3487,7 +3517,7 @@ function createEngine(): GlassEngine | null {
   // costs nothing. A page that scrolls takes the glass and its surroundings along, and a box
   // with the glass inside it is its owner's to follow: neither is heard here.
   const AROUND_REST = 120
-  const scrolling = { at: 0, timer: 0, boxes: new Set<Element>(), beside: new Map<GlassView, boolean>() }
+  const scrolling = { at: 0, timer: 0, boxes: new Set<Element>(), beside: new Set<GlassView>() }
   const rested = () => {
     const left = AROUND_REST - (performance.now() - scrolling.at)
     if (left > 1) {
@@ -3497,12 +3527,13 @@ function createEngine(): GlassEngine | null {
     scrolling.timer = 0
     scrolling.boxes.clear()
     let any = false
-    for (const [v, overlaps] of scrolling.beside) {
+    for (const v of scrolling.beside) {
       if (!views.has(v)) continue
       v.around = 'changed'
       // (t3code) A stationary control can still hold a throttled mid-scroll
       // backdrop when the glass under it stops drawing.
-      if (overlaps) v.repaint = true
+      if (v.scrollingUnder) v.repaint = true
+      v.scrollingUnder = false
       any = true
     }
     scrolling.beside.clear()
@@ -3523,11 +3554,12 @@ function createEngine(): GlassEngine | null {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined
         for (const [v, a] of mirrored) {
-          if (!v.visible || !a.w || scrolling.beside.get(v) || box.contains(v.canvas)) continue
+          if (!v.visible || !a.w || v.scrollingUnder || box.contains(v.canvas)) continue
           b ??= box.getBoundingClientRect()
           const c = v.canvas.getBoundingClientRect()
           if (!(b.right > c.left - a.reach && b.left < c.right + a.reach && b.bottom > c.top - a.reach && b.top < c.bottom + a.reach)) continue
-          scrolling.beside.set(v, b.right > c.left && b.left < c.right && b.bottom > c.top && b.top < c.bottom)
+          scrolling.beside.add(v)
+          v.scrollingUnder = b.right > c.left && b.left < c.right && b.bottom > c.top && b.top < c.bottom
           v.around = 'moving'
         }
       }
@@ -3787,11 +3819,13 @@ function createEngine(): GlassEngine | null {
   return {
     add: (v) => {
       views.add(v)
+      byCanvas.set(v.canvas, v)
       meltsChanged = true
       wake()
     },
     remove: (v) => {
       views.delete(v)
+      byCanvas.delete(v.canvas)
       scrolling.beside.delete(v)
       lights.delete(v)
       flashes.delete(v)

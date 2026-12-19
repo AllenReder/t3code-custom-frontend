@@ -33,7 +33,8 @@
 
 import { useEffect, useRef } from 'react'
 
-import { captureRoot, drawAround } from './dom-snapshot'
+import { captureRoot, drawAround, drawDom } from './dom-snapshot'
+import { watchGlassScroll, watchLiveScene } from './live-scene' // (t3code)
 import { GLASS_CONTROL_LIGHT, GLASS_CONTROL_SHADOW } from '../../liquidGlassTheme' // (t3code) the app's one control look
 import { GlassStyles } from './glass-layer'
 import { SPRINGS, clamp, getGlassEngine, lerp, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
@@ -226,6 +227,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
     let leaving = false
     let holdTimer = 0
     let graceTimer = 0
+    let colorTimer = 0
     /** The selected highlight, faded out while the glass is apart from it. */
     let fade: Animation | null = null
     let color: Rgb = [0, 0, 0]
@@ -313,8 +315,22 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       }
       return best
     }
+    // (t3code) Only the moving lens sees through the track. At rest the flat CSS highlight owns it.
+    const repaint = () => {
+      if (!active || !view.visible) return
+      view.repaint = true
+      engine.wake()
+    }
+    const scene = watchLiveScene(() => [root], repaint, undefined, 'auto')
+    let unwatch: (() => void) | undefined
+    const release = () => {
+      scene.setEnabled(false)
+      unwatch?.()
+      unwatch = undefined
+    }
     const stop = () => {
       active = false
+      release()
       press.x = press.v = 0
       apart = leaving = false
       bud.x = 1
@@ -325,7 +341,8 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
       view.dirty = true
-      setTimeout(() => {
+      clearTimeout(colorTimer)
+      colorTimer = window.setTimeout(() => {
         const el = root.querySelector('[data-glass-highlight]')?.parentElement
         if (!active && el) selectedColor = getComputedStyle(el).color
       }, 400)
@@ -340,6 +357,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
     const view: GlassView = {
       canvas,
       ctx,
+      scene, // (t3code) Draw sampled glass below a held lens first.
       dirty: false,
       visible: false,
       step: (dt, still) => {
@@ -371,7 +389,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
         // Glass apart from the selection stays clear, on its way out too.
         const open = pressed || traveling || apart
         if (!open || leaving) delete root.dataset.glassTraveling
-        else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
+        else if ('glassMoving' in root.dataset && !('glassTraveling' in root.dataset)) root.dataset.glassTraveling = ''
         const e = stepSpring(press, open ? 1 : 0, SPRINGS.press, dt)
         const g = stepSpring(bud, leaving ? 0 : 1, SPRINGS.press, dt)
         if (leaving && bud.x < 0.02) {
@@ -382,7 +400,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
         // The lens has landed, and stays for as long as its light does: handed back to the flat
         // highlight sooner, the rest of the light would go out in one frame.
         if (!moving && !pressed && !apart && !engine.lit(view)) stop()
-        return moving
+        return moving || scene.active()
       },
       lens: () => {
         if (!active || !target) return null
@@ -436,10 +454,35 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
             paint: (back, front) => {
               back.translate(padX, padTop)
               front.translate(padX, padTop)
-              paintOptions(back, front, root, selectedColor, through, () => {
-                view.dirty = true
-                engine.wake()
-              })
+              // (t3code) The nearest glass already contains its own backdrop. Keep the lens and
+              // its options out of that picture, then add the track and labels exactly once.
+              const parent = root.parentElement?.closest('[data-glass-host], [data-glass-popup]')
+              scene.setEnabled(true)
+              if (parent && captureRoot(root).contains(parent)) {
+                unwatch ??= watchGlassScroll((_, touches) => {
+                  if (touches(canvas)) repaint()
+                })
+                const sx = box.width / root.offsetWidth || 1
+                const sy = box.height / root.offsetHeight || 1
+                back.save()
+                back.scale(1 / sx, 1 / sy)
+                drawDom(back, parent, {
+                  scene,
+                  origin: box,
+                  region: { left: box.left - padX * sx, top: box.top - padTop * sy, right: box.right + padX * sx, bottom: box.bottom + padBottom * sy },
+                  under: root,
+                  skip: (el) => el === root || el.hasAttribute('data-glass-skip'),
+                  onStale: repaint,
+                })
+                back.restore()
+              } else if (unwatch || scene.active()) {
+                // (t3code) A held lens can move out of a solid dialog and back onto glass.
+                unwatch?.()
+                unwatch = undefined
+                const empty = scene.begin(root, box)
+                if (empty) scene.commit(empty)
+              }
+              paintOptions(back, front, root, selectedColor, through, repaint)
             },
             refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
             magnify: 0.12 * pc,
@@ -458,7 +501,8 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
                 under: root, // (t3code) Leave overlapping panels out of the rim.
                 skip: (el) => el === canvas || el.hasAttribute('data-glass-skip'),
                 onStale: () => {
-                  view.dirty = true
+                  if (!active) return
+                  view.around = 'changed'
                   engine.wake()
                 },
               })
@@ -474,14 +518,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
         root.dataset.glassMoving = ''
         root.dataset.glassTraveling = ''
       },
-      lost: () => {
-        clearTimeout(holdTimer)
-        clearTimeout(graceTimer)
-        pressed = false
-        finger = -1
-        dragX = dragY = null
-        stop()
-      },
+      lost: () => dispose(), // (t3code) This engine cannot take another press after context loss.
     }
 
     const measure = (): Box | null => {
@@ -525,7 +562,7 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       }
       if (!slide || byKey || !next || !old || !view.visible || reduced.matches) {
         target = next
-        if (active && !pressed) stop()
+        if (active && (!next || !pressed)) stop()
         return
       }
       selectedColor = keepColor
@@ -652,18 +689,27 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
     syncOrientation()
     const mo = new MutationObserver(() => syncOrientation())
     mo.observe(root, { attributes: true, attributeFilter: ['aria-orientation', 'data-orientation'] })
-    const io = new IntersectionObserver(([entry]) => {
-      view.visible = entry.isIntersecting
+    const io = new IntersectionObserver((entries) => {
+      view.visible = entries[entries.length - 1].isIntersecting
+      if (!view.visible) release()
+      else if (active || view.dirty) {
+        view.repaint = true
+        engine.wake()
+      }
     })
     io.observe(root)
     const ro = new ResizeObserver(() => {
       syncOrientation()
       if (!active) sync(false)
+      else repaint()
     })
     ro.observe(root)
     engine.add(view)
 
-    return () => {
+    const dispose = () => {
+      if (syncRef.current !== sync) return
+      active = false
+      release()
       engine.remove(view)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
@@ -677,12 +723,14 @@ export function GlassLens({ value, layout, orientation, disabled = false }: Glas
       removeEventListener('pointercancel', onUp)
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
+      clearTimeout(colorTimer)
       fade?.cancel()
       root.style.touchAction = touchAction
       syncRef.current = null
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
     }
+    return dispose
   }, [disabled, orientation])
 
   useEffect(() => {

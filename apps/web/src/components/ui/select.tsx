@@ -165,7 +165,6 @@ function SelectPopup({
           </SelectPrimitive.ScrollUpArrow>
           {/* A liquid glass card, as menus are: capsule rows 4px in, the corner concentric with them. */}
           <GlassCard
-            live
             className={cn(
               "relative h-full rounded-glass-menu sm:rounded-glass-popup",
               matchTriggerWidth && "min-w-(--anchor-width)",

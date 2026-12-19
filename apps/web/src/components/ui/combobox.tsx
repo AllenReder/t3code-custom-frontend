@@ -279,9 +279,7 @@ function ComboboxPopup({
         {glass ? (
           <span className={surfaceClassName}>{popup}</span>
         ) : (
-          <GlassCard live className={surfaceClassName}>
-            {popup}
-          </GlassCard>
+          <GlassCard className={surfaceClassName}>{popup}</GlassCard>
         )}
       </ComboboxPrimitive.Positioner>
     </ComboboxPrimitive.Portal>

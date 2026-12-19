@@ -1,15 +1,28 @@
 // @ts-nocheck
 'use client'
 
-// (t3code) What wakes `live` glass. Live glass (popups, menus) used to read the page again every
-// frame while open, even with nothing behind it changing. It now reads it only while something
-// may have: a DOM change, a scroll, a CSS animation or transition, the pointer near it (hover
-// styles), a font load, a playing video or canvas behind it, or glass under it drawing. Once that
-// has settled it draws nothing.
+// (t3code) A completed refraction capture owns its sources until the next successful
+// capture or until the reader goes away. A rim looking around never subscribes.
+type Source = HTMLCanvasElement | HTMLVideoElement
+type Capture = {
+  root: Element
+  region?: Rect
+  seen: WeakSet<Element>
+  outside: WeakMap<Element, DOMRect>
+  sources: Set<Source>
+  nested: boolean
+  dynamic: boolean
+}
 
 export type LiveWatcher = {
+  sees: (box: Element) => boolean
+  /** (t3code) A nested control keeps its scroll cadence. The scroll-end wake flushes the latest parent. */
+  shouldRead: (now: number, last: number, scrollingUnder?: boolean) => boolean
+  readonly sources: ReadonlySet<Source>
+  begin: (root: Element, region?: Rect) => Capture | undefined
+  commit: (capture: Capture) => void
   /** True while the scene behind this glass is changing or settling. */
-  active: (now?: number) => boolean
+  active: (now?: number, motionOnly?: boolean) => boolean
   /** (t3code) The walk saves the boxes it stopped at outside this picture. */
   willPaint: () => WeakMap<Element, DOMRect> | undefined
   sample: (source: HTMLCanvasElement | HTMLVideoElement) => void
@@ -17,7 +30,7 @@ export type LiveWatcher = {
   markDynamic: () => void
   poke: () => void
   /** Enables or disables watching (disabled while hidden or not live). */
-  setEnabled: (enabled: boolean) => void
+  setEnabled: (enabled: boolean, mode?: 'auto' | 'live') => void
   /** Permanently tears down the watcher. */
   stop: () => void
 }
@@ -30,7 +43,9 @@ type Entry = {
   onWake: () => void
   enabled: boolean
   dirty: boolean
-  sources: Set<HTMLCanvasElement | HTMLVideoElement>
+  auto: boolean
+  capture?: Capture
+  sources: Set<Source>
   outside: WeakMap<Element, DOMRect> | undefined
   dynamic: boolean
   settleUntil: number
@@ -55,8 +70,8 @@ const surfaceListOf = (entry: Entry) => entry.surfaces().filter((el): el is Elem
 
 const excluded = (hosts: Element[], target: Node) => hosts.some((el) => el.contains(target))
 
-const isGlassCanvas = (node: Node) =>
-  node instanceof HTMLCanvasElement && !!node.parentElement?.hasAttribute('data-glass-host')
+export const isGlassCanvas = (node: Node) =>
+  node instanceof HTMLCanvasElement && !!node.parentElement?.matches('[data-glass-host], [data-glass-popup], [data-glass-anchor]')
 
 const paused = (entry: Entry) =>
   surfaceListOf(entry).every((host) => host.closest('[inert], [data-glass-pause]'))
@@ -128,15 +143,37 @@ const onMutations = (records: MutationRecord[]) => {
   if (targets.size) wakeForChanges(targets)
 }
 
+// (t3code) Keep both ends of a move. The old walk knows what can leave the
+// picture. A box newly shown or moved into it was absent from that walk.
+const affectsCapture = (entry: Entry, target: Node) => {
+  const c = entry.capture
+  if (!c || !c.region) return true
+  const el = target instanceof Element ? target : target.parentElement
+  if (!el || el.contains(c.root)) return true
+  if (!c.root.contains(el)) return false
+  if (c.seen.has(el)) return true
+  for (let box: Element | null = el; box; box = box.parentElement) {
+    const previous = c.outside.get(box)
+    if (!previous) continue
+    // A changed row outside the picture can push its next sibling into view.
+    const now = box.getBoundingClientRect()
+    return now.width !== previous.width || now.height !== previous.height || intersects(now, c.region)
+  }
+  return intersects(el.getBoundingClientRect(), c.region)
+}
+
 const wakeForChanges = (targets: Changes) => {
   for (const entry of activeEntries) {
     const ex = excludeListOf(entry)
     const surfs = surfaceListOf(entry)
     if (!surfs.length) continue
     let hit = false
+    let animation = false
     for (const [t, touches] of targets) {
       if (excluded(ex, t)) continue
       if (touches) {
+        // The scroll event already reached descendants, including Settings' carried controls.
+        if (entry.auto && (surfs.every((h) => t.contains(h)) || (entry.capture && !entry.capture.seen.has(t as Element)))) continue
         if (!surfs.some((h) => touches(h.querySelector(':scope > canvas') ?? h))) continue
         hit = true
         break
@@ -150,6 +187,13 @@ const wakeForChanges = (targets: Changes) => {
         return own && !own.contains(chat) && !chat.contains(own)
       })) continue
       if (t instanceof Text && outsideText(entry, t)) continue
+      if (entry.auto) {
+        if (!affectsCapture(entry, t)) continue
+        // (t3code) A Web Animation started with a DOM change has no CSS start event.
+        animation = !!element?.getAnimations().some((a) => a.playState === 'running')
+        hit = true
+        break
+      }
       // Pure style/attribute changes on another glass host (hover swell/transform) only affect
       // this watcher if their bounding boxes overlap the live surface.
       if (t instanceof Element && t.hasAttribute('data-glass-host')) {
@@ -160,7 +204,7 @@ const wakeForChanges = (targets: Changes) => {
       break
     }
     // (t3code) A mutation needs one capture. Motion and media keep their own frames alive.
-    if (hit) wakeEntry(entry)
+    if (hit) wakeEntry(entry, animation ? performance.now() + ANIM_POLL_MS : 0)
   }
 }
 
@@ -216,6 +260,7 @@ const onPointerMove = (e: PointerEvent) => {
   const target = e.target instanceof Node ? e.target : null
   const now = performance.now()
   for (const entry of activeEntries) {
+    if (entry.auto) continue
     const ex = excludeListOf(entry)
     const surfs = surfaceListOf(entry)
     if (!surfs.length) continue
@@ -312,22 +357,35 @@ const hasExternalRunningAnimation = (entry: Entry) => {
 
 // (t3code) A portal's DOM order need not match its paint order. The last capture
 // already resolved stacking, clips, tinted neighbours and the host's exclusions.
-export function notifyLiveGlassDraw(source: HTMLCanvasElement | HTMLVideoElement) {
-  for (const entry of activeEntries) {
-    if (entry.sources.has(source) && !entry.dirty) wakeEntry(entry)
-  }
+const readers = new WeakMap<Source, Set<Entry>>()
+const subscribe = (entry: Entry, source: Source) => {
+  let set = readers.get(source)
+  if (!set) readers.set(source, (set = new Set()))
+  set.add(entry)
+}
+const replaceSources = (entry: Entry, sources: Set<Source>) => {
+  for (const old of entry.sources) if (!sources.has(old)) readers.get(old)?.delete(entry)
+  for (const next of sources) if (!entry.sources.has(next)) subscribe(entry, next)
+  entry.sources = sources
+}
+
+export function notifyLiveGlassDraw(source: Source) {
+  const set = readers.get(source)
+  if (set) for (const entry of set) if (!entry.dirty) wakeEntry(entry)
 }
 
 export function watchLiveScene(
   exclude: () => (Element | null | undefined)[],
   onWake: () => void,
   surfaces: () => (Element | null | undefined)[] = exclude,
+  mode: 'auto' | 'live' = 'live',
 ): LiveWatcher {
   const entry: Entry = {
     exclude,
     surfaces,
     onWake,
     enabled: false,
+    auto: mode === 'auto',
     dirty: true,
     sources: new Set(),
     outside: undefined,
@@ -336,9 +394,40 @@ export function watchLiveScene(
     lastAnimCheck: 0,
     wasNearPointer: false,
   }
+  let stopped = false
+  const disable = () => {
+    if (!entry.enabled) return
+    entry.enabled = false
+    replaceSources(entry, new Set())
+    entry.capture = undefined
+    entry.outside = undefined
+    entry.dynamic = false
+    entry.wasNearPointer = false
+    activeEntries.delete(entry)
+    stopListeningIfIdle()
+  }
   return {
-    active: (now = performance.now()) => {
-      if (!entry.enabled || paused(entry)) return false
+    sees: (box) => !entry.auto || !entry.capture || entry.capture.seen.has(box),
+    shouldRead(now, last, scrollingUnder) {
+      if (entry.auto && scrollingUnder && entry.capture?.nested && now - last < 120 && !entry.dynamic && !entry.settleUntil) return false
+      return this.active(now)
+    },
+    get sources() { return entry.sources },
+    begin: (root, region) => entry.enabled
+      ? { root, region, seen: new WeakSet(), outside: new WeakMap(), sources: new Set(), nested: false, dynamic: false }
+      : undefined,
+    commit: (capture) => {
+      if (!entry.enabled) return
+      replaceSources(entry, capture.sources)
+      entry.capture = capture
+      entry.outside = capture.outside
+      const starting = capture.dynamic && !entry.dynamic
+      entry.dynamic = capture.dynamic
+      entry.dirty = false
+      if (starting) entry.onWake()
+    },
+    active: (now = performance.now(), motionOnly = false) => {
+      if (!entry.enabled || (entry.auto && (motionOnly || !entry.dirty) && !entry.dynamic && !entry.settleUntil) || paused(entry)) return false
       if (entry.dirty || entry.dynamic || now < entry.settleUntil) return true
       if (now - entry.lastAnimCheck >= ANIM_POLL_MS) {
         entry.lastAnimCheck = now
@@ -356,10 +445,14 @@ export function watchLiveScene(
       return false
     },
     sample: (source) => {
-      if (entry.enabled) entry.sources.add(source)
+      if (entry.enabled) {
+        entry.sources.add(source)
+        subscribe(entry, source)
+      }
     },
     willPaint: () => {
-      entry.sources.clear()
+      replaceSources(entry, new Set())
+      entry.capture = undefined
       entry.dirty = false
       entry.dynamic = false
       entry.outside = entry.enabled ? new WeakMap() : undefined
@@ -371,30 +464,19 @@ export function watchLiveScene(
     poke: () => {
       entry.dirty = true
     },
-    setEnabled: (enabled) => {
-      if (entry.enabled === enabled) return
-      entry.enabled = enabled
-      if (enabled) {
-        entry.dirty = true
-        entry.settleUntil = 0
-        activeEntries.add(entry)
-        ensureListening()
-      } else {
-        entry.sources.clear()
-        entry.outside = undefined
-        activeEntries.delete(entry)
-        entry.wasNearPointer = false
-        stopListeningIfIdle()
-      }
+    setEnabled: (enabled, next = mode) => {
+      entry.auto = next === 'auto'
+      if (!enabled || stopped) return disable()
+      if (entry.enabled) return
+      entry.enabled = true
+      entry.dirty = true
+      entry.settleUntil = 0
+      activeEntries.add(entry)
+      ensureListening()
     },
     stop: () => {
-      if (entry.enabled) {
-        entry.enabled = false
-        entry.sources.clear()
-        entry.outside = undefined
-        activeEntries.delete(entry)
-        stopListeningIfIdle()
-      }
+      stopped = true
+      disable()
     },
   }
 }

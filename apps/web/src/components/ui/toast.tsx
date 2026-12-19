@@ -755,8 +755,6 @@ function Toasts({ position }: { position: ToastPosition }) {
                   followGlass(event.currentTarget);
                 }
               }}
-              // A liquid glass card with a tooltip's corner. Not `live`: a toast can stay up for
-              // long, and still glass takes its picture again whenever something scrolls under it.
               render={<GlassCard />}
               style={
                 {

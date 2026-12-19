@@ -291,7 +291,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const [showModels, setShowModels] = useState(false);
   const compact = docked && effortFirst && !showModels;
   // Docked in the composer, the trigger is liquid glass that becomes the popup over it.
-  const glass = useGlassPopup({ opening: "morph", live: true, clear: true });
+  const glass = useGlassPopup({ opening: "morph", clear: true });
   const glassAnchorRef = useRef<HTMLSpanElement>(null);
   // An effort shown as a word resizes the trigger under the open card, and Floating UI would
   // recenter the card on it. Base UI resolves this once per opening, so the card keeps its x until

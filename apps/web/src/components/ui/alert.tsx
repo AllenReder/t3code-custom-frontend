@@ -56,7 +56,7 @@ function alertChildSlot(child: React.ReactElement): string | undefined {
 }
 
 function GlassAlertSurface(props: React.ComponentProps<"div">) {
-  return <GlassCard {...props} live />;
+  return <GlassCard {...props} />;
 }
 
 function Alert({

@@ -52,7 +52,7 @@ function GrowingMenuCard({
     if (typeof ref === "function") return ref(node);
     if (ref) ref.current = node;
   };
-  return <GlassCard {...props} className={className} ref={setRef} live />;
+  return <GlassCard {...props} className={className} ref={setRef} />;
 }
 
 function renderGrowingMenuCard(props: React.ComponentProps<"div">, state: { open: boolean }) {
@@ -112,8 +112,7 @@ function MenuPopup({
             className,
           )}
           data-slot="menu-popup"
-          // A liquid glass card in place of the fill, border and shadow; `live`, as every popup.
-          render={grow ? renderGrowingMenuCard : <GlassCard live />}
+          render={grow ? renderGrowingMenuCard : <GlassCard />}
           {...props}
         >
           <div

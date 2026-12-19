@@ -2,9 +2,55 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../test/render";
 import { drawDom } from "./components/liquid-glass/dom-snapshot";
-import { watchGlassScroll, watchLiveScene } from "./components/liquid-glass/live-scene";
+import {
+  notifyLiveGlassDraw,
+  watchGlassScroll,
+  watchLiveScene,
+} from "./components/liquid-glass/live-scene";
 import { ScrollArea } from "./components/ui/scroll-area";
 import "./index.css";
+
+it("updates a nested control only from its last completed backdrop", async () => {
+  await using screen = await render(
+    <div data-glass-host="" className="relative isolate size-32">
+      <canvas className="absolute inset-0 size-full" />
+      <button type="button" data-glass-host="" className="absolute inset-4">
+        Open
+      </button>
+      <canvas className="absolute inset-0 size-full" />
+    </div>,
+  );
+  const [lower, upper] = screen.container.querySelectorAll("canvas");
+  const button = screen.getByRole("button").element();
+  const wake = vi.fn();
+  const scene = watchLiveScene(() => [button], wake, undefined, "auto");
+  const region = button.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = (skip: (node: Element) => boolean) =>
+    drawDom(ctx, screen.container, { scene, origin: region, region, under: button, skip });
+  try {
+    scene.setEnabled(true);
+    capture((node) => node === button);
+    notifyLiveGlassDraw(upper!);
+    expect(wake).not.toHaveBeenCalled();
+    expect(() =>
+      capture((node) => {
+        if (node === button) throw new Error("interrupted");
+        return node === lower;
+      }),
+    ).toThrow("interrupted");
+    notifyLiveGlassDraw(lower!);
+    notifyLiveGlassDraw(lower!);
+    expect(wake).toHaveBeenCalledTimes(1);
+
+    capture((node) => node === button || node === lower);
+    notifyLiveGlassDraw(lower!);
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(scene.active()).toBe(false);
+  } finally {
+    scene.stop();
+  }
+});
 
 it("wakes for a late video frame only while the video is in the last capture", async () => {
   await using screen = await render(
@@ -18,13 +64,7 @@ it("wakes for a late video frame only while the video is in the last capture", a
   const watcher = watchLiveScene(() => [screen.container], vi.fn());
   const ctx = document.createElement("canvas").getContext("2d")!;
   const capture = (region: DOMRect) => {
-    watcher.willPaint();
-    drawDom(ctx, screen.container, {
-      origin: region,
-      region,
-      onSource: watcher.sample,
-      onDynamic: watcher.markDynamic,
-    });
+    drawDom(ctx, screen.container, { origin: region, region, scene: watcher });
   };
   try {
     watcher.setEnabled(true);
