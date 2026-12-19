@@ -206,6 +206,38 @@ it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep
   }
 });
 
+it("tracks hidden rows that can shift another row into the capture", async () => {
+  await using screen = await render(
+    <div>
+      <div data-testid="banner" hidden className="h-16" />
+      <div data-testid="row" className="h-16 bg-accent" />
+      <div data-testid="region" className="h-16" />
+    </div>,
+  );
+  const banner = screen.getByTestId("banner").element();
+  const row = screen.getByTestId("row").element();
+  const region = screen.getByTestId("region").element().getBoundingClientRect();
+  const wake = vi.fn();
+  const scene = watchLiveScene(
+    () => [],
+    wake,
+    () => [screen.container],
+    "auto",
+  );
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  try {
+    scene.setEnabled(true);
+    drawDom(ctx, screen.container, { origin: region, region, scene });
+    banner.removeAttribute("hidden");
+    await Promise.resolve();
+    expect(banner.getBoundingClientRect().bottom).toBe(region.top);
+    expect(row.getBoundingClientRect().top).toBe(region.top);
+    expect(wake).toHaveBeenCalled();
+  } finally {
+    scene.stop();
+  }
+});
+
 it("reuses clipped text but tracks spacing and wrapping that move the next row", async () => {
   await using screen = await render(
     <div>
@@ -251,34 +283,40 @@ it("reuses clipped text but tracks spacing and wrapping that move the next row",
   }
 });
 
-it("keeps sampling an animation when a static mutation arrived first in the same batch", async () => {
-  await using screen = await render(
-    <div data-testid="panel" className="size-32">
-      <div data-testid="row" className="size-12" />
-    </div>,
-  );
-  const panel = screen.getByTestId("panel").element();
-  const row = screen.getByTestId("row").element();
-  const scene = watchLiveScene(
-    () => [],
-    vi.fn(),
-    () => [panel],
-    "auto",
-  );
-  const region = panel.getBoundingClientRect();
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  const capture = () => drawDom(ctx, screen.container, { origin: region, region, scene });
-  scene.setEnabled(true);
-  capture();
-  panel.style.backgroundColor = "red";
-  const motion = row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
-  try {
-    row.dataset.moving = "";
-    await Promise.resolve();
+it.each(["existing", "inserted"])(
+  "follows an animation on an %s row after a static change",
+  async (kind) => {
+    await using screen = await render(
+      <div data-testid="panel" className="size-32">
+        <div data-testid="row" className="size-12" />
+      </div>,
+    );
+    const panel = screen.getByTestId("panel").element();
+    const row = screen.getByTestId("row").element();
+    const wrapper = document.createElement("div");
+    if (kind === "inserted") wrapper.append(row);
+    const scene = watchLiveScene(
+      () => [],
+      vi.fn(),
+      () => [panel],
+      "auto",
+    );
+    const region = panel.getBoundingClientRect();
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const capture = () => drawDom(ctx, screen.container, { origin: region, region, scene });
+    scene.setEnabled(true);
     capture();
-    expect(scene.active(undefined, true)).toBe(true);
-  } finally {
-    motion.cancel();
-    scene.stop();
-  }
-});
+    panel.style.backgroundColor = "red";
+    if (kind === "inserted") panel.append(wrapper);
+    const motion = row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
+    try {
+      if (kind === "existing") row.dataset.moving = "";
+      await Promise.resolve();
+      capture();
+      expect(scene.active(undefined, true)).toBe(true);
+    } finally {
+      motion.cancel();
+      scene.stop();
+    }
+  },
+);

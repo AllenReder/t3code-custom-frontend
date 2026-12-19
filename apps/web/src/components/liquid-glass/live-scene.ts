@@ -7,7 +7,7 @@ type Source = HTMLCanvasElement | HTMLVideoElement
 type Capture = {
   root: Element
   region?: Rect
-  seen: WeakMap<Element, DOMRect>
+  seen: WeakMap<Element, DOMRect | undefined>
   outside: WeakMap<Element, DOMRect>
   absolute?: WeakSet<Element>
   sources: Set<Source>
@@ -136,6 +136,18 @@ const onMutations = (records: MutationRecord[]) => {
   if (!activeEntries.size) return
   const targets: Changes = new Map()
   for (const r of records) {
+    // (t3code) A childList record names the parent. Scripted animations on
+    // inserted children have no start event. CSS motion already has one.
+    if (r.type === 'childList') {
+      for (const node of r.addedNodes) {
+        if (!(node instanceof Element) || !node.isConnected) continue
+        for (const animation of node.getAnimations({ subtree: true })) {
+          if (animation instanceof CSSTransition || animation instanceof CSSAnimation) continue
+          const target = (animation.effect as KeyframeEffect | null)?.target
+          if (target && animation.playState === 'running') targets.set(target, null)
+        }
+      }
+    }
     // (t3code) Setting textContent can replace the text node instead of editing it.
     const t = r.type === 'childList' && r.addedNodes.length === 1 && r.addedNodes[0] instanceof Text &&
       r.removedNodes.length === 1 && r.removedNodes[0] instanceof Text ? r.addedNodes[0] : r.target
@@ -192,6 +204,14 @@ const affectsCapture = (entry: Entry, target: Node) => {
   return intersects(el.getBoundingClientRect(), c.region)
 }
 
+// (t3code) A skipped neighbour's fade cannot affect the picture. Geometry
+// changes can still move the glass, and controls can read their own popup.
+const skippedFade = (entry: Entry, target: Element) => {
+  const skipped = target.closest('[data-glass-skip]')
+  return !!skipped && !!entry.capture && entry.capture.root.contains(skipped) &&
+    !skipped.hasAttribute('data-glass-popup') && !entry.capture.seen.has(skipped)
+}
+
 const wakeForChanges = (targets: Changes) => {
   for (const entry of activeEntries) {
     const ex = excludeListOf(entry)
@@ -223,7 +243,8 @@ const wakeForChanges = (targets: Changes) => {
         // (t3code) A later mutation in this batch may start a Web Animation
         // without a CSS start event, even when a static change already woke us.
         hit = true
-        if (!element?.getAnimations().some((a) => a.playState === 'running')) continue
+        if (!element?.getAnimations().some((a) => a.playState === 'running' &&
+          !(a instanceof CSSTransition && a.transitionProperty === 'opacity' && skippedFade(entry, element)))) continue
         animation = true
         break
       }
@@ -274,6 +295,7 @@ export function watchGlassScroll(listener: GlassScroll) {
 const onAnimStart = (e: Event) => {
   if (!activeEntries.size || !(e.target instanceof Element)) return
   const target = e.target
+  const fade = e instanceof TransitionEvent && e.propertyName === 'opacity'
   const now = performance.now()
   let targetRect: DOMRect | undefined
   for (const entry of activeEntries) {
@@ -283,10 +305,11 @@ const onAnimStart = (e: Event) => {
     targetRect ??= target.getBoundingClientRect()
     if (targetRect.width <= 0 && targetRect.height <= 0) continue
     if (!surfs.some((h) => intersects(targetRect!, h.getBoundingClientRect(), 24))) continue
+    if (fade && skippedFade(entry, target)) continue
     // (t3code) Stream indicators can disappear after one frame. Check them
     // on the normal animation poll, keeping the grace period for a running
     // transform that can leave the region and come back. Opacity cannot move it.
-    if (entry.auto && !(e instanceof TransitionEvent && e.propertyName === 'opacity')) {
+    if (entry.auto && !fade) {
       entry.movingUntil ??= new WeakMap()
       entry.movingUntil.set(target, now + SETTLE_MS)
     }
@@ -386,6 +409,7 @@ const hasExternalRunningAnimation = (entry: Entry, now: number) => {
     const target = effect?.target
     if (!(target instanceof Element)) continue
     if (excluded(ex, target)) continue
+    if (anim instanceof CSSTransition && anim.transitionProperty === 'opacity' && skippedFade(entry, target)) continue
     if ((entry.movingUntil?.get(target) ?? 0) > now) return true
     if (target === document.documentElement || target === document.body) return true
     const tr = target.getBoundingClientRect()

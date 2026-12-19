@@ -996,6 +996,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     if (element.localName === 'webview') return
     // (Each of these is read once: a computed value is worked out again on every read.)
     const display = style.display
+    // (t3code) A hidden or boxless row can acquire a box and push its siblings
+    // into the picture. Record it before any of the no-paint exits below.
+    if (measured || display === 'contents' || display === 'none') capture?.seen.set(element, measured)
     if (display === 'none' || style.visibility === 'hidden') return
     const opacity = parentOpacity * Number(style.opacity)
     if (opacity < 0.01) return
@@ -1090,7 +1093,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       return
     }
     if (!intersects(rect)) return
-    capture?.seen.set(element, rect) // (t3code)
+    if (!measured) capture?.seen.set(element, rect) // (t3code)
     if (found) {
       // (t3code) Negative-z fixed elements (wallpaper) paint inline rather than deferred, so count them
       // as touched pinned elements; otherwise `page.painted` stays empty and breaks `holds`/`rides`.
