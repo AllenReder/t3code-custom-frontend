@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import { usePortalContainer } from "../ui/portal-container";
 
 import { updateClientSettings } from "../../hooks/useSettings";
+import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS } from "./threadDetailsPanelStyles";
@@ -27,6 +28,16 @@ import {
 } from "./threadDetailsItems";
 
 type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
+
+// Keep the frame mounted when async content renders nothing. Its child always
+// lays out at natural height, even while the frame is opening or closing.
+function trackUnitHeight(content: HTMLDivElement | null) {
+  const frame = content?.parentElement;
+  if (!content || !frame) return;
+  return observeResize(content, ([entry]) => {
+    if (entry) frame.style.height = `${entry.contentRect.height}px`;
+  });
+}
 
 // A new items array re-renders every grip through the sortable context, and the card renders
 // often, so each list of ids is reused while it stays the same.
@@ -173,23 +184,28 @@ export function ThreadDetailsBlocks(props: {
                 data-thread-details-unit
                 // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
                 className={cn(
-                  "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
+                  "box-content overflow-clip transition-[height] duration-200 ease-out motion-reduce:transition-none not-has-[[data-thread-details-block]:not(:empty)]:border-none",
                   (group !== "versionControl" || props.density === "full") &&
                     "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
                 )}
               >
-                {group === null ? (
-                  rows
-                ) : (
-                  <ThreadDetailsSection
-                    headingId={`thread-details-${run[0]!.id}-group-heading`}
-                    title={groupTitles[group]}
-                    showHeading={false}
-                    separated={false}
-                  >
-                    <div className="flex flex-col">{rows}</div>
-                  </ThreadDetailsSection>
-                )}
+                <div
+                  ref={trackUnitHeight}
+                  className="not-has-[[data-thread-details-block]:not(:empty)]:hidden"
+                >
+                  {group === null ? (
+                    rows
+                  ) : (
+                    <ThreadDetailsSection
+                      headingId={`thread-details-${run[0]!.id}-group-heading`}
+                      title={groupTitles[group]}
+                      showHeading={false}
+                      separated={false}
+                    >
+                      <div className="flex flex-col">{rows}</div>
+                    </ThreadDetailsSection>
+                  )}
+                </div>
               </div>
             );
           })}
