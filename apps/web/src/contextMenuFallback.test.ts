@@ -189,6 +189,7 @@ beforeEach(() => {
   vi.stubGlobal("document", new FakeDocument());
   vi.stubGlobal("HTMLElement", FakeElement);
   vi.stubGlobal("window", {
+    requestAnimationFrame: (callback: FrameRequestCallback) => requestAnimationFrame(callback),
     innerWidth: 1280,
     innerHeight: 800,
     addEventListener: vi.fn(),

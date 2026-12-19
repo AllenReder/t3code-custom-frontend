@@ -8,6 +8,7 @@ import { GlassCard } from "~/components/liquid-glass/glass-card";
 import { GlassInput } from "~/components/liquid-glass/glass-input";
 import { GlassPopupContext, GlassPopupSurface } from "~/components/liquid-glass/glass-popup";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { Spinner } from "~/components/ui/spinner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 import { usePortalContainer } from "./portal-container";
 
@@ -113,10 +114,12 @@ function ComboboxInput({
 }
 
 function ComboboxSearchInput({
+  pending = false,
   well = false,
   ...props
 }: React.ComponentProps<typeof ComboboxInput> & {
   /** On glass: a flat well instead of a glass pill, for a surface kept to one piece. */
+  pending?: boolean;
   well?: boolean;
 }) {
   const glass = React.use(GlassPopupContext);
@@ -126,12 +129,14 @@ function ComboboxSearchInput({
       <label className="mx-[3px] mt-[3px] mb-1 flex h-9 min-w-0 shrink-0 cursor-text items-center gap-2 rounded-full bg-foreground/[0.06] px-3">
         <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground/70" />
         <ComboboxInput
+          aria-label={props.placeholder}
           {...props}
           className="flex w-full min-w-0 [&_input]:h-9 [&_input]:font-sans"
           showTrigger={false}
           size="sm"
           unstyled
         />
+        {pending ? <Spinner size="sm" tone="muted" /> : null}
       </label>
     );
   }
@@ -139,6 +144,7 @@ function ComboboxSearchInput({
     const { size: _size, ...rest } = props;
     return (
       <ComboboxPrimitive.Input
+        aria-label={props.placeholder}
         data-slot="combobox-input"
         render={
           // Focus never leaves it while the menu is open, and its ring would fill the 3px to the rim.
@@ -146,6 +152,7 @@ function ComboboxSearchInput({
             size="xs"
             className="mb-1 w-full outline-none!"
             start={<SearchIcon />}
+            end={pending ? <Spinner size="sm" tone="muted" /> : undefined}
             clearable={false}
           />
         }
@@ -164,11 +171,19 @@ function ComboboxSearchInput({
           // The wrapping label has no text, so without this the field has no accessible name.
           aria-label={props.placeholder}
           {...props}
-          className="flex w-full [&_input]:h-6.5 [&_input]:ps-5 [&_input]:font-sans [&_input]:leading-6.5"
+          className={cn(
+            "flex w-full [&_input]:h-6.5 [&_input]:ps-5 [&_input]:font-sans [&_input]:leading-6.5",
+            pending && "[&_input]:pe-5",
+          )}
           showTrigger={false}
           size="sm"
           unstyled
         />
+        {pending ? (
+          <span className="pointer-events-none absolute top-1.75 end-0 inline-flex">
+            <Spinner size="sm" tone="muted" />
+          </span>
+        ) : null}
       </div>
     </label>
   );
@@ -191,6 +206,7 @@ function ComboboxPopup({
   align = "start",
   collisionAvoidance,
   anchor: anchorProp,
+  maxHeight = "default",
   ...props
 }: ComboboxPrimitive.Popup.Props & {
   align?: ComboboxPrimitive.Positioner.Props["align"];
@@ -199,6 +215,7 @@ function ComboboxPopup({
   side?: ComboboxPrimitive.Positioner.Props["side"];
   anchor?: ComboboxPrimitive.Positioner.Props["anchor"];
   collisionAvoidance?: ComboboxPrimitive.Positioner.Props["collisionAvoidance"];
+  maxHeight?: "default" | "available";
 }) {
   const { chipsRef, multiple } = React.use(ComboboxContext);
   const anchor = anchorProp ?? (multiple ? chipsRef : undefined);
@@ -215,7 +232,10 @@ function ComboboxPopup({
     <ComboboxPrimitive.Popup
       // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
       className={cn(
-        "flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col text-foreground [-webkit-app-region:no-drag]",
+        "flex min-w-0 flex-1 flex-col text-foreground [-webkit-app-region:no-drag]",
+        maxHeight === "available"
+          ? "max-h-(--available-height)"
+          : "max-h-[min(var(--available-height),23rem)]",
         // The corner looks like the 34px circle of the trigger it grows from; the 28px search
         // field 3px in shares that circle's centre. (The trigger and field are px: --eq-px.)
         glass

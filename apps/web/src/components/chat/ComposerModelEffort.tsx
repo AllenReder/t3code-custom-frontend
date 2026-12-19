@@ -3,11 +3,12 @@ import {
   getDescriptorStringValue,
   isReasoningControl,
   selectableProviderOptionChoices,
+  serviceTierSpeed,
 } from "@t3tools/client-runtime/model-traits";
 import type { ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
-import { msg, useGT, useMessages } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { ChevronUpIcon, WorkflowIcon } from "lucide-react";
 import {
   type CSSProperties,
@@ -19,7 +20,8 @@ import {
   useState,
 } from "react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import {
   Menu,
@@ -98,7 +100,7 @@ export function describeComposerEffort(
   traits: TraitsSelectionInput | null,
   effortDisplay: EffortDisplay,
   size: ComposerControlSize,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { suffix: ReactNode; detail: string | null } {
   if (!traits) return { suffix: null, detail: null };
   const visibility = getTraitsSectionVisibility({ ...traits, resolve });
@@ -149,7 +151,6 @@ export function describeComposerEffort(
               modelSelection,
               traits.reportedModelSelection,
             ) ?? (reasoning.id === "thinking" ? reasoning.label : null));
-  const fast = display.speedLabel === "Fast" || display.speedLabel === "Ultrafast";
   // Agent options such as modes live in the picker; the trigger adds only the context window.
   const contextWindow =
     visibility.contextWindowDescriptor &&
@@ -158,7 +159,7 @@ export function describeComposerEffort(
       modelSelection,
       traits.reportedModelSelection,
     );
-  if (!word && !glyph && !fast && !display.ultracode && !contextWindow)
+  if (!word && !glyph && !display.speedIcon && !display.ultracode && !contextWindow)
     return { suffix: null, detail: display.label };
   return {
     detail: display.label,
@@ -192,7 +193,7 @@ export function describeComposerEffort(
             <EffortNudge label={glyph?.label ?? word} spectrum={spectrum} style={toneStyle} />
           </span>
         ) : null}
-        {fast ? <FastBolt ultra={display.speedLabel === "Ultrafast"} /> : null}
+        {display.speedIcon ? <FastBolt ultra={display.speedIcon === "ultrafast"} /> : null}
         {display.ultracode ? (
           <WorkflowIcon aria-hidden="true" data-composer-control-icon className="size-3" />
         ) : null}
@@ -274,7 +275,9 @@ export function nudgeEffortMark(scope: ParentNode | null | undefined) {
   );
   if (!mark) return;
   for (const animation of mark.getAnimations({ subtree: true })) animation.cancel();
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = (mark.ownerDocument.defaultView ?? window).matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
   if (!still) {
     mark.animate([{ scale: 1 }, { scale: 1.3 }, { scale: 1 }], {
       duration: 360,
@@ -298,7 +301,11 @@ export function nudgeEffortMark(scope: ParentNode | null | undefined) {
 
 /** Presses a chip in and lets it spring back, so a toggle answers the click it took. */
 function popChip(chip: HTMLElement) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (
+    (chip.ownerDocument.defaultView ?? window).matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+  )
+    return;
   chip.animate([{ scale: 1 }, { scale: 0.92 }, { scale: 1.05 }, { scale: 1 }], {
     duration: 340,
     easing: "ease-out",
@@ -395,6 +402,36 @@ function PersistentGlyph({ selected }: { selected: boolean }) {
   );
 }
 
+// Up and Down move focus without committing a level, across the track and the option chips.
+function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+  const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+  if (!arrow && (event.key.length !== 1 || !event.key.trim())) return;
+  // A portaled menu handles its own arrow keys.
+  if (!event.currentTarget.contains(event.target as Node)) return;
+  const frame = event.currentTarget.closest("[data-model-picker-frame]");
+  if (!frame) return;
+  const rows = Array.from(
+    frame.querySelectorAll<HTMLElement>(
+      "[data-effort-level]:not(:disabled), [data-effort-row]:not(:disabled)",
+    ),
+  );
+  const index = rows.findIndex((row) => row === frame.ownerDocument.activeElement);
+  if (index < 0) return;
+  // The slider selects by initial itself. From an option chip, just focus the matching level.
+  if (!arrow && rows[index]?.hasAttribute("data-effort-level")) return;
+  const next = arrow
+    ? rows[index + (event.key === "ArrowDown" ? 1 : -1)]
+    : rows.find((row) =>
+        row.dataset.effortLevel?.toLowerCase().startsWith(event.key.toLowerCase()),
+      );
+  if (!next) return;
+  event.preventDefault();
+  event.stopPropagation();
+  next.focus();
+  next.scrollIntoView({ block: "nearest" });
+}
+
 /**
  * The model's reasoning levels as a radio group whose selection is a liquid glass lens. Left and
  * Right step, Home and End jump to the ends, and a typed letter finds a level by its name.
@@ -437,15 +474,18 @@ function EffortSlider(props: {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (locked || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing)
       return;
+    const focusedId =
+      event.currentTarget.ownerDocument.activeElement?.getAttribute("data-level-id");
+    const focused = choices.findIndex((choice) => choice.id === focusedId);
     let next: number | null = null;
-    if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
-    else if (event.key === "ArrowRight") next = Math.min(last, index + 1);
+    if (event.key === "ArrowLeft") next = Math.max(0, focused - 1);
+    else if (event.key === "ArrowRight") next = Math.min(last, focused + 1);
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = last;
     else if (event.key.length === 1 && event.key.trim() !== "") {
       const key = event.key.toLowerCase();
-      const found = [...choices.slice(index + 1), ...choices.slice(0, index + 1)].find((choice) =>
-        choice.label.toLowerCase().startsWith(key),
+      const found = [...choices.slice(focused + 1), ...choices.slice(0, focused + 1)].find(
+        (choice) => choice.label.toLowerCase().startsWith(key),
       );
       next = found ? choices.indexOf(found) : null;
     }
@@ -476,7 +516,7 @@ function EffortSlider(props: {
           aria-describedby={unlistedValue ? valueId : undefined}
           // Locked, no level takes focus: the group does, after a model pick and on the shortcut.
           tabIndex={locked ? -1 : undefined}
-          data-effort-row
+          data-effort-row={locked || undefined}
           data-effort-dense={compact || undefined}
           data-glass-host=""
           className={cn(
@@ -487,12 +527,15 @@ function EffortSlider(props: {
           style={{
             gridTemplateColumns: `repeat(${count}, ${compact ? "auto" : "minmax(0, 1fr)"})`,
           }}
+          onKeyDownCapture={moveBetweenRows}
           onKeyDown={onKeyDown}
           onPointerDown={(event) => {
             if (locked || event.button !== 0) return;
             if (
               getGlassEngine(event.currentTarget) &&
-              !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+              !(event.currentTarget.ownerDocument.defaultView ?? window).matchMedia(
+                "(prefers-reduced-motion: reduce)",
+              ).matches
             )
               return;
             if (dragPointer.current !== null) return;
@@ -628,7 +671,14 @@ function OptionMenuChip(props: { descriptor: SelectDescriptor; traits: TraitsSel
           <button
             ref={triggerRef}
             type="button"
+            data-effort-row
             aria-label={`${descriptor.label}: ${current}`}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowRight") return;
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(true);
+            }}
             className={cn(FOOTER_CHIP, "max-w-full")}
           />
         }
@@ -643,13 +693,19 @@ function OptionMenuChip(props: { descriptor: SelectDescriptor; traits: TraitsSel
         align="start"
         className="max-w-72"
         data-model-picker-option-menu
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft") return;
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+        }}
         {...composerFloatingLayerProps}
         onBlur={(event) => {
           // Base UI skips focus-out dismissal when a shortcut moves focus programmatically.
           // Check the positioner, not the popup, so Tab through its focus guards still works.
           const container = event.currentTarget.parentElement ?? event.currentTarget;
           if (
-            event.relatedTarget instanceof Node &&
+            isElementOfAnyWindow(event.relatedTarget) &&
             !container.contains(event.relatedTarget) &&
             !triggerRef.current?.contains(event.relatedTarget)
           ) {
@@ -702,6 +758,7 @@ function OptionToggleChip(props: { descriptor: BooleanDescriptor; traits: Traits
       type="button"
       aria-pressed={on}
       data-checked={on || undefined}
+      data-effort-row
       className={cn(FOOTER_CHIP, OPTION_ON)}
       onClick={(event) => {
         popChip(event.currentTarget);
@@ -810,12 +867,11 @@ const ULTRACODE_ON =
 function SpeedChip(props: {
   checked: boolean;
   label: string;
-  /** The untranslated speed name that picks the bolt, when `label` is translated. */
-  speed?: string;
+  speed: "fast" | "ultrafast" | null;
   description?: string | undefined;
   onToggle: () => void;
 }) {
-  const speed = props.speed ?? props.label;
+  const { speed } = props;
   const buttonProps = {
     type: "button",
     "aria-pressed": props.checked,
@@ -828,9 +884,7 @@ function SpeedChip(props: {
   } as const;
   const content = (
     <>
-      {speed === "Fast" || speed === "Ultrafast" ? (
-        <FastBolt ultra={speed === "Ultrafast"} />
-      ) : null}
+      {speed ? <FastBolt ultra={speed === "ultrafast"} /> : null}
       {props.label}
     </>
   );
@@ -862,6 +916,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
       <SpeedChip
         key={tier.id}
         checked={tier.id === value}
+        speed={serviceTierSpeed(tier)}
         label={tier.label}
         description={tier.description}
         onToggle={() => traits.changeSelect(speedSelect, tier.id === value ? base.id : tier.id)}
@@ -873,7 +928,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
   return (
     <SpeedChip
       checked={on}
-      speed="Fast"
+      speed="fast"
       label={gt({ context: "response speed" })`Fast`}
       onToggle={() => traits.changeBoolean(fastToggle.id, !on)}
     />
@@ -944,7 +999,7 @@ function PermissionsMenu(props: {
         onBlur={(event) => {
           // Base UI skips focus-out dismissal when focus returns to the pre-open trigger.
           if (
-            event.relatedTarget instanceof Node &&
+            isElementOfAnyWindow(event.relatedTarget) &&
             !event.currentTarget.contains(event.relatedTarget) &&
             !triggerRef.current?.contains(event.relatedTarget)
           ) {
@@ -979,7 +1034,10 @@ export function ComposerPickerFooter(props: {
 }) {
   return (
     // 7px inside the popover's 4px padding: its 28px capsules sit 11px in, concentric with the card's corners.
-    <div className="flex flex-wrap items-center gap-1 px-1.75 pt-0.5 pb-1.75">
+    <div
+      onKeyDownCapture={moveBetweenRows}
+      className="flex flex-wrap items-center gap-1 px-1.75 pt-0.5 pb-1.75"
+    >
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
       {props.traits ? <OptionChips traits={props.traits} /> : null}

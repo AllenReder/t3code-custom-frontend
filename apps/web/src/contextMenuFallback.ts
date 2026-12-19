@@ -1,10 +1,10 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { type M, mSource, msg } from "gt-react";
 
 import { mountContextMenuGlass } from "./contextMenuGlass";
 import { growMenu, hideMenuUntilGrown, settledRect, shrinkMenu } from "./contextMenuMotion";
-import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
+import { focusedThreadPopout } from "./threadPopoutStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -235,24 +235,20 @@ function clampMenuPosition(
   menu: HTMLDivElement,
   preferredLeft: number,
   preferredTop: number,
-): { left: number; top: number } {
+  view: Window,
+) {
   const rect = menu.getBoundingClientRect();
-  const left = Math.min(
-    Math.max(4, preferredLeft),
-    Math.max(4, window.innerWidth - rect.width - 4),
-  );
-  const top = Math.min(
-    Math.max(4, preferredTop),
-    Math.max(4, window.innerHeight - rect.height - 4),
-  );
+  const left = Math.min(Math.max(4, preferredLeft), Math.max(4, view.innerWidth - rect.width - 4));
+  const top = Math.min(Math.max(4, preferredTop), Math.max(4, view.innerHeight - rect.height - 4));
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
   return { left, top };
 }
 
 function isNodeWithinMenuStack(target: EventTarget | null, menuStack: readonly HTMLDivElement[]) {
-  if (typeof Node !== "undefined" && target instanceof Node) {
-    return menuStack.some((menu) => menu.contains(target));
+  // Not `instanceof Node`: a thread pop-out's own nodes belong to its window.
+  if (typeof Node !== "undefined" && target !== null && "nodeType" in target) {
+    return menuStack.some((menu) => menu.contains(target as Node));
   }
   if (!target || typeof target !== "object") {
     return false;
@@ -297,14 +293,27 @@ export function showContextMenuFallback<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position?: { x: number; y: number },
   source?: ContextMenuSource,
+  m: M = mSource,
+  minWidth?: number,
 ): Promise<T | null> {
   dismissContextMenu();
   return new Promise<T | null>((resolve) => {
-    let focusedElement = document.activeElement;
+    // A thread pop-out's chat runs in this page, so the globals name the main window.
+    const popout = focusedThreadPopout();
+    const view = popout?.window ?? window;
+    const ownerDocument = popout?.window.document ?? document;
+    let focusedElement = ownerDocument.activeElement;
     while (focusedElement?.shadowRoot?.activeElement) {
       focusedElement = focusedElement.shadowRoot.activeElement;
     }
-    const previouslyFocusedElement = focusedElement instanceof HTMLElement ? focusedElement : null;
+    // Not `instanceof HTMLElement`: markup parsed in a pop-out belongs to its window.
+    const previouslyFocusedElement =
+      focusedElement !== null && "focus" in focusedElement ? (focusedElement as HTMLElement) : null;
+    // The button that opened this menu reports it open and names it, like the app's other menus.
+    const menuButton =
+      previouslyFocusedElement?.getAttribute("aria-haspopup") === "menu"
+        ? previouslyFocusedElement
+        : null;
     const menuStack: HTMLDivElement[] = [];
     const submenuTriggerStack: Array<HTMLButtonElement | undefined> = [];
     const safePolygonByLevel: Array<SubmenuSafePolygon | undefined> = [];
@@ -332,13 +341,14 @@ export function showContextMenuFallback<T extends string>(
       if (activeContextMenuDismiss === dismiss) {
         activeContextMenuDismiss = null;
       }
-      document.removeEventListener("keydown", onKeyDown, true);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("contextmenu", onContextMenu, true);
-      document.removeEventListener("focusin", onFocusIn);
-      window.removeEventListener("blur", onWindowBlur);
+      ownerDocument.removeEventListener("keydown", onKeyDown, true);
+      ownerDocument.removeEventListener("pointerdown", onPointerDown, true);
+      ownerDocument.removeEventListener("contextmenu", onContextMenu, true);
+      ownerDocument.removeEventListener("focusin", onFocusIn);
+      view.removeEventListener("blur", onWindowBlur);
+      menuButton?.setAttribute("aria-expanded", "false");
       const shouldRestoreFocus =
-        restoreFocus && isNodeWithinMenuStack(document.activeElement, menuStack);
+        restoreFocus && isNodeWithinMenuStack(ownerDocument.activeElement, menuStack);
       for (const menu of menuStack) {
         removeMenu(menu);
       }
@@ -358,14 +368,14 @@ export function showContextMenuFallback<T extends string>(
       )
         return;
       const level = menuStack.findIndex((menu) =>
-        isNodeWithinMenuStack(document.activeElement, [menu]),
+        isNodeWithinMenuStack(ownerDocument.activeElement, [menu]),
       );
       if (level < 0) return;
       const menu = menuStack[level]!;
       const buttons = [...menu.querySelectorAll<HTMLButtonElement>("button")].filter(
         (button) => !button.disabled,
       );
-      const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const index = buttons.indexOf(ownerDocument.activeElement as HTMLButtonElement);
       let target: HTMLButtonElement | undefined;
       switch (event.key) {
         case "ArrowDown":
@@ -442,7 +452,7 @@ export function showContextMenuFallback<T extends string>(
       if (
         level > 0 &&
         menuStack.length > level &&
-        isNodeWithinMenuStack(document.activeElement, menuStack.slice(level))
+        isNodeWithinMenuStack(ownerDocument.activeElement, menuStack.slice(level))
       ) {
         menuStack[level - 1]?.focus({ preventScroll: true });
       }
@@ -463,15 +473,24 @@ export function showContextMenuFallback<T extends string>(
       closeMenusFromLevel(level);
 
       const menu = document.createElement("div");
-      menu.className = "fixed z-[10000] min-w-32 max-w-sm text-popover-foreground outline-none";
+      menu.className =
+        "fixed z-[10000] min-w-32 max-w-sm text-popover-foreground outline-none [-webkit-app-region:no-drag]";
       menu.style.cssText =
-        "position:fixed;z-index:10000;min-width:8rem;max-width:24rem;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+        "position:fixed;z-index:10000;min-width:8rem;max-width:min(24rem, calc(100vw - 0.5rem));color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+      if (level === 0 && minWidth !== undefined) {
+        menu.style.minWidth = `min(${minWidth}px, calc(100vw - 0.5rem))`;
+      }
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);
       menu.dataset.contextMenu = "true";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", parentTrigger?.textContent ?? m(msg("Context menu")));
+      menu.setAttribute(
+        "aria-label",
+        parentTrigger?.textContent ??
+          menuButton?.getAttribute("aria-label") ??
+          m(msg("Context menu")),
+      );
       menu.tabIndex = -1;
 
       const inner = document.createElement("div");
@@ -762,31 +781,31 @@ export function showContextMenuFallback<T extends string>(
       menu.addEventListener("mousedown", swallowThumbButton);
       menu.addEventListener("mouseup", swallowThumbButton);
 
-      document.body.appendChild(menu);
+      ownerDocument.body.appendChild(menu);
       menuStack[level] = menu;
       submenuTriggerStack[level] = parentTrigger;
 
-      requestAnimationFrame(() => {
+      view.requestAnimationFrame(() => {
         if (!parentTrigger) {
-          const { left, top } = clampMenuPosition(menu, preferredLeft, preferredTop);
+          const { left, top } = clampMenuPosition(menu, preferredLeft, preferredTop, view);
           growMenu(menu, inner, { x: preferredLeft - left, y: preferredTop - top }, 0.2);
           return;
         }
         // A fixed menu near the right edge shrinks to the space left; measure its real width.
         menu.style.width = "max-content";
-        menu.style.maxWidth = "min(24rem, calc(100vw - 0.5rem))";
         const { width } = menu.getBoundingClientRect();
         const triggerRect = settledRect(
           menuStack[level - 1],
           parentTrigger.getBoundingClientRect(),
         );
         const roomLeft = triggerRect.left - 4;
-        const roomRight = window.innerWidth - preferredLeft;
+        const roomRight = view.innerWidth - preferredLeft;
         const flipLeft = width > roomRight && roomLeft > roomRight;
         const { top } = clampMenuPosition(
           menu,
           flipLeft ? roomLeft - width : preferredLeft,
           preferredTop,
+          view,
         );
         // A submenu grows out of the side of the row that opened it.
         const originY = triggerRect.top + triggerRect.height / 2 - top;
@@ -794,10 +813,11 @@ export function showContextMenuFallback<T extends string>(
       });
     };
 
-    document.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("contextmenu", onContextMenu, true);
+    ownerDocument.addEventListener("keydown", onKeyDown, true);
+    ownerDocument.addEventListener("pointerdown", onPointerDown, true);
+    ownerDocument.addEventListener("contextmenu", onContextMenu, true);
     openMenu(items, position?.x ?? 0, position?.y ?? 0, 0);
+    menuButton?.setAttribute("aria-expanded", "true");
     activeContextMenuDismiss = dismiss;
     // A keyboard-opened menu starts on its first action, a pointer-opened one on the menu itself.
     // Without a source, guess from :focus-visible, which screen reader browse mode does not set.
@@ -810,10 +830,10 @@ export function showContextMenuFallback<T extends string>(
       ? menuStack[0]?.querySelector<HTMLButtonElement>("button:not(:disabled)")
       : null;
     (firstAction ?? menuStack[0])?.focus({ preventScroll: true });
-    document.addEventListener("focusin", onFocusIn);
-    window.addEventListener("blur", onWindowBlur);
+    ownerDocument.addEventListener("focusin", onFocusIn);
+    view.addEventListener("blur", onWindowBlur);
 
-    requestAnimationFrame(() => {
+    view.requestAnimationFrame(() => {
       canDismissFromPointer = true;
     });
   });
