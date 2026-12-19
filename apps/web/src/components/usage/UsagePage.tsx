@@ -61,7 +61,7 @@ import {
   makeWindow,
 } from "@t3tools/shared/usageFormat";
 import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
-import { Button, InlineButton } from "../ui/button";
+import { Button, GlassButtons, InlineButton } from "../ui/button";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -392,10 +392,13 @@ export function UsagePage() {
   const windowOptionLabel = WINDOW_OPTIONS.find((option) => option.days === windowDays)?.label;
   const metricOptionLabel = METRIC_OPTIONS.find((option) => option.value === metric)?.label;
   const topbarContent = (
-    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 @4xl/usage-header:flex">
-      <WorkspaceBreadcrumb ariaLabel={gt`Usage breadcrumb`} className="min-w-0">
-        <WorkspaceBreadcrumbItem>
-          <h1>
+    <div className="grid w-full min-w-0 grid-cols-1 items-center gap-x-3 @max-md/usage-header:py-2 @md/usage-header:grid-cols-[minmax(0,1fr)_auto] @4xl/usage-header:flex">
+      <WorkspaceBreadcrumb
+        ariaLabel={gt`Usage breadcrumb`}
+        className="min-w-0 @max-md/usage-header:min-h-8 @max-md/usage-header:content-center"
+      >
+        <WorkspaceBreadcrumbItem className="shrink">
+          <h1 className="truncate">
             <T>Usage</T>
           </h1>
         </WorkspaceBreadcrumbItem>
@@ -454,16 +457,6 @@ export function UsagePage() {
             title: shortcutTitle(option),
           }))}
         />
-        <Button
-          onClick={refreshWindow}
-          aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
-          aria-busy={isRefreshing}
-          disabled={isRefreshing || (!showingLimits && !canReadDiagnostics)}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <RefreshIcon size="sm" refreshing={isRefreshing} />
-        </Button>
       </div>
       <div className="ms-auto flex shrink-0 items-center justify-end gap-1 @4xl/usage-header:hidden">
         {showingLimits ? null : (
@@ -511,16 +504,6 @@ export function UsagePage() {
             ))}
           </SelectPopup>
         </Select>
-        <Button
-          onClick={refreshWindow}
-          aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
-          aria-busy={isRefreshing}
-          disabled={isRefreshing || (!showingLimits && !canReadDiagnostics)}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <RefreshIcon size="sm" refreshing={isRefreshing} />
-        </Button>
       </div>
     </div>
   );
@@ -528,9 +511,23 @@ export function UsagePage() {
   return (
     <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
+        <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2 sm:pe-2.5">
           {topbarContent}
-          <AppRouteModalClose />
+          <GlassButtons value>
+            <div className="mt-2 flex shrink-0 items-center gap-1 self-start sm:mt-2.5 @4xl/usage-header:ms-1">
+              <Button
+                onClick={refreshWindow}
+                aria-label={showingLimits ? gt`Refresh limits` : gt`Refresh usage`}
+                aria-busy={isRefreshing}
+                disabled={isRefreshing || (!showingLimits && !canReadDiagnostics)}
+                size="icon-sm"
+                variant="ghost"
+              >
+                <RefreshIcon size="sm" refreshing={isRefreshing} />
+              </Button>
+              <AppRouteModalClose />
+            </div>
+          </GlassButtons>
         </header>
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
