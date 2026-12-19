@@ -475,9 +475,31 @@ html[data-wallpaper][data-wallpaper-sidebar] [data-sidebar-backdrop] {
    Each of its views stacks more full-bleed layers of the panel's colour, which are cleared. Kept:
    what covers scrolling content (overlays, sticky headers), controls and cards (ui/ primitives
    carry data-slot, the rest are rounded), and a side chat's own content. */
-html[data-wallpaper] [data-preview-panel-mode="inline"] {
+html[data-wallpaper] [data-preview-panel-mode="inline"],
+html[data-wallpaper] [data-panel-backdrop] {
   background: color-mix(in srgb, var(--background) 45%, transparent);
   backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+}
+[data-panel-backdrop] {
+  display: none;
+}
+/* A filter on the panel would stop the reading area's extra blur from reaching the wallpaper.
+   Keep the base tint and blur on a sibling that liquid glass can sample. */
+html[data-wallpaper][data-panel-readability="balanced"]
+  [data-preview-panel-mode="inline"]:has(.panel-reading) {
+  isolation: isolate;
+  background: transparent;
+  backdrop-filter: none;
+  --panel-reading-background: color-mix(in srgb, var(--background) 42%, transparent);
+  --panel-reading-filter: blur(16px);
+
+  & > [data-panel-backdrop] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
 }
 /* A side chat or subagent, once its canvas portals the band here, follows the main chat's backdrop
    (the band or turn cards) instead: the panel's own blur would be a backdrop root the chat's blur
@@ -492,7 +514,14 @@ html[data-wallpaper]
   .bg-background:not(.absolute, .sticky, [data-slot], [class*="rounded"], [data-chat-column] *) {
   background: transparent;
 }
-@custom-variant panel-wallpaper (html[data-wallpaper] [data-preview-panel-mode="inline"] [data-right-panel-surface-content] &);
+@custom-variant panel-wallpaper (html[data-wallpaper]:not([data-panel-readability="clear"]) [data-preview-panel-mode="inline"] &);
+
+@utility panel-reading {
+  @variant panel-wallpaper {
+    background-color: var(--panel-reading-background, var(--background));
+    backdrop-filter: var(--panel-reading-filter, none);
+  }
+}
 
 /* The accent of the kit's glass controls (switch and checkbox fills, the slider's filled track).
    The canvas reads its computed value, so a var() reference resolves here, at the root. */

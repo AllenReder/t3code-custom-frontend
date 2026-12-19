@@ -42,6 +42,15 @@ export function useChatSurface() {
   return useLocalStorage(CHAT_SURFACE_KEY, DEFAULT_CHAT_SURFACE, ChatSurfaceSchema);
 }
 
+const PANEL_READABILITY_KEY = "t3code:wallpaper-panel-readability";
+const PanelReadabilitySchema = Schema.Literals(["clear", "balanced", "high"]);
+export type PanelReadability = typeof PanelReadabilitySchema.Type;
+export const DEFAULT_PANEL_READABILITY: PanelReadability = "high";
+
+export function usePanelReadability() {
+  return useLocalStorage(PANEL_READABILITY_KEY, DEFAULT_PANEL_READABILITY, PanelReadabilitySchema);
+}
+
 function withStore<A>(
   mode: IDBTransactionMode,
   use: (store: IDBObjectStore) => IDBRequest<A> | void,
@@ -159,6 +168,11 @@ export function startWallpaper() {
       DEFAULT_CHAT_SURFACE,
       ChatSurfaceSchema,
     );
+    root.dataset.panelReadability = readLocalStorageValue(
+      PANEL_READABILITY_KEY,
+      DEFAULT_PANEL_READABILITY,
+      PanelReadabilitySchema,
+    );
     // A layer that would change nothing is not drawn: liquid glass repaints each one it meets.
     root.dataset.wallpaperChat = chatBlur > 0 ? "blur" : readLook("chatTint") > 0 ? "tint" : "off";
   };
@@ -169,6 +183,7 @@ export function startWallpaper() {
     subscribeLocalStorageKey(REVISION_KEY, () => void loadImage()),
     ...Object.values(WALLPAPER_LOOK).map(({ key }) => subscribeLocalStorageKey(key, applyLook)),
     subscribeLocalStorageKey(CHAT_SURFACE_KEY, applyLook),
+    subscribeLocalStorageKey(PANEL_READABILITY_KEY, applyLook),
   ];
   return () => {
     for (const stop of stops) stop();

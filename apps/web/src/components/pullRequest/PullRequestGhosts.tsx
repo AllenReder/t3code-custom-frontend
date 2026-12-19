@@ -140,9 +140,6 @@ export function PullRequestDetailGhost({
   const changedFiles = summary?.changedFiles ?? null;
   const selectedTab =
     tabs.find((item) => item.value === activeTab)?.value ?? tabs[0]?.value ?? "summary";
-  // The issue panel shares this placeholder without a pull request tab.
-  const hasDetailTab = activeTab !== undefined;
-  const pulseContent = hasDetailTab && !seed;
 
   return (
     <div
@@ -157,14 +154,13 @@ export function PullRequestDetailGhost({
       )}`}
       className={cn(
         "flex h-full min-h-0 flex-col overflow-hidden bg-background",
-        !seed && "motion-safe:animate-skeleton",
-        pulseContent && "panel-wallpaper:animate-none",
+        !seed && "motion-safe:animate-skeleton panel-wallpaper:animate-none",
       )}
     >
       <div
         className={cn(
           "@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-border/60",
-          pulseContent && "panel-wallpaper:motion-safe:animate-skeleton",
+          !seed && "panel-wallpaper:motion-safe:animate-skeleton",
         )}
       >
         <div className="pl-4 grid h-7 min-w-0 items-center overflow-hidden">
@@ -405,9 +401,8 @@ export function PullRequestDetailGhost({
         tabIndex={-1}
         data-workspace-focus-default
         className={cn(
-          "min-h-0 flex-1 overflow-hidden outline-none",
-          hasDetailTab && "panel-wallpaper:bg-background",
-          pulseContent && "panel-wallpaper:motion-safe:*:animate-skeleton",
+          "panel-reading min-h-0 flex-1 overflow-hidden outline-none",
+          !seed && "panel-wallpaper:motion-safe:*:animate-skeleton",
         )}
       >
         <section className="px-4 pt-2.5 pb-1">

@@ -427,6 +427,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "panel-readability",
+    title: msg("Right sidebar readability"),
+    to: "/settings/appearance",
+    searchTerms: [msg("Wallpaper"), msg("right panel translucent balanced high readability")],
+  },
+  {
     id: "glass-tempo",
     title: msg("Liquid glass animations"),
     to: "/settings/appearance",

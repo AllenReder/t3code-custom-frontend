@@ -3,13 +3,15 @@ import { useGT } from "gt-react";
 
 import {
   DEFAULT_CHAT_SURFACE,
+  DEFAULT_PANEL_READABILITY,
   WALLPAPER_LOOK,
   WALLPAPER_MAX_BYTES,
+  type PanelReadability,
   type WallpaperLook,
   setWallpaper,
   useChatSurface,
+  usePanelReadability,
   useWallpaperLook,
-  useWallpaperRevision,
 } from "../../wallpaper";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -104,12 +106,57 @@ function ChatSurfaceRow() {
   );
 }
 
-export function WallpaperSettingsRows() {
+function PanelReadabilityRow() {
+  const gt = useGT();
+  const [readability, setReadability] = usePanelReadability();
+  const searchableSetting = useSearchableSetting();
+  const setting = searchableSetting("panel-readability");
+  const labels = {
+    clear: gt({ context: "right sidebar readability" })`Translucent`,
+    balanced: gt({ context: "right sidebar readability" })`Balanced`,
+    high: gt`High readability`,
+  };
+  return (
+    <SettingsRow
+      {...setting}
+      description={gt`Choose how much wallpaper shows behind Markdown, the file tree, linked items, pull requests and issues.`}
+      resetAction={
+        readability !== DEFAULT_PANEL_READABILITY ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset right sidebar readability to default`}
+            onClick={() => setReadability(DEFAULT_PANEL_READABILITY)}
+          />
+        ) : null
+      }
+      control={
+        <div className="w-full sm:w-52">
+          <Select<PanelReadability>
+            value={readability}
+            onValueChange={(value) => {
+              if (value !== null) setReadability(value);
+            }}
+          >
+            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={setting.title}>
+              <SelectValue>{labels[readability]}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {Object.entries(labels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+      }
+    />
+  );
+}
+
+export function WallpaperSettingsRows({ hasWallpaper }: { hasWallpaper: boolean }) {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const revision = useWallpaperRevision();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const hasWallpaper = revision !== null;
 
   const choose = (file: File | undefined) => {
     if (!file) return;
@@ -195,6 +242,7 @@ export function WallpaperSettingsRows() {
             description={gt`Blur the wallpaper behind the left sidebar and the right panel to at least this much. A side chat or subagent there follows the chat backdrop instead.`}
             resetLabel={gt`Reset sidebar blur to default`}
           />
+          <PanelReadabilityRow />
         </>
       ) : null}
     </>
