@@ -169,6 +169,8 @@ function HistoryNavigationButton({
   );
 }
 
+const utilityItemClassName = "relative w-9.5 min-w-6! shrink! px-0!";
+
 function SidebarUtilityItem({
   icon,
   label,
@@ -181,11 +183,7 @@ function SidebarUtilityItem({
   return (
     <SharedTooltipTrigger
       render={
-        <GlassButtonGroupItem
-          aria-label={label}
-          onClick={onClick}
-          className="relative @max-[14.5rem]:min-w-6! @max-[14.5rem]:px-0!"
-        >
+        <GlassButtonGroupItem aria-label={label} onClick={onClick} className={utilityItemClassName}>
           {icon}
         </GlassButtonGroupItem>
       }
@@ -205,7 +203,7 @@ function SidebarUsageItem({ label, onClick }: { label: string; onClick: () => vo
           <GlassButtonGroupItem
             aria-label={label}
             onClick={onClick}
-            className="relative @max-[14.5rem]:min-w-6! @max-[14.5rem]:px-0!"
+            className={utilityItemClassName}
           >
             <ChartNoAxesColumnIcon />
           </GlassButtonGroupItem>
@@ -276,8 +274,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           </SidebarMenuButton>
         </SidebarMenuItem>
       ) : (
-        <SidebarMenuItem className="shrink-0">
-          <GlassButtonGroup size="sm" material="clear">
+        <SidebarMenuItem className="flex min-w-0">
+          <GlassButtonGroup size="sm" material="clear" className="min-w-0 shrink!">
             <SidebarUtilityItem
               icon={
                 <>
