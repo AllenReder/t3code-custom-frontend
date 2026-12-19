@@ -178,7 +178,9 @@ export function describeComposerEffort(
             data-glass-tint=""
             className="relative flex min-w-0 items-center"
           >
-            {word ? (
+            {level === "persistent" ? (
+              <PersistentGlyph selected />
+            ) : word ? (
               <span
                 data-composer-control-label
                 data-glass-char={spectrum ? "" : undefined}
@@ -383,6 +385,7 @@ function PersistentGlyph({ selected }: { selected: boolean }) {
       // The glass lens caches each SVG by element and text color, even when its stroke changes.
       key={selected ? "gradient" : "neutral"}
       aria-hidden="true"
+      data-composer-control-icon
       className="h-2.5 w-4.5 shrink-0 @max-[24rem]/effort:w-3.5"
       viewBox="0 0 24 14"
       fill="none"
