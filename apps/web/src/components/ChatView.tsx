@@ -4190,6 +4190,7 @@ export default function ChatView(props: ChatViewProps) {
               COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
           >
+            <div aria-hidden data-chat-header-backdrop />
             {isElectron && !rightPanelControlsInPanel ? (
               <span
                 aria-hidden

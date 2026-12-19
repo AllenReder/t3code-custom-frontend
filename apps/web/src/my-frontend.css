@@ -175,8 +175,11 @@ html[data-wallpaper] [data-chat-header],
 html[data-wallpaper] [data-workspace-area="conversation"] {
   background: transparent;
 }
-html[data-wallpaper] [data-chat-header]::before {
-  content: "";
+[data-chat-header-backdrop] {
+  display: none;
+}
+html[data-wallpaper] [data-chat-header-backdrop] {
+  display: block;
   position: absolute;
   inset: 0 0 -3rem;
   z-index: -1;
