@@ -195,8 +195,8 @@ html[data-wallpaper] [data-chat-header-backdrop] {
   );
 }
 /* The wallpaper is tinted and blurred more behind the conversation lane, easing out to its sides.
-   ChatCanvas portals it into the chat column with the lane's insets, or a side chat's into the
-   whole right panel. It sits under the content (z-index -1), so it never blurs the header. */
+   ChatCanvas portals it into the chat column or below the headers of the inline right panel.
+   It sits under the content (z-index -1), so it never blurs the header. */
 [data-chat-backdrop] {
   display: none;
 }
@@ -490,13 +490,21 @@ html[data-wallpaper][data-wallpaper-sidebar] [data-sidebar-backdrop] {
   pointer-events: none;
   backdrop-filter: var(--app-wallpaper-sidebar-filter);
 }
+[data-preview-panel-mode] {
+  --side-thread-header-height: calc(var(--spacing) * 9);
+}
 /* The right panel is tinted like the left sidebar, and blurred as one surface by the sidebar blur.
    Each of its views stacks more full-bleed layers of the panel's colour, which are cleared. Kept:
    what covers scrolling content (overlays, sticky headers), controls and cards (ui/ primitives
    carry data-slot, the rest are rounded), and a side chat's own content. */
 html[data-wallpaper] [data-preview-panel-mode="inline"] {
-  background: color-mix(in srgb, var(--background) 45%, transparent);
+  --right-panel-tint: color-mix(in srgb, var(--background) 45%, transparent);
+  background: var(--right-panel-tint);
   backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+
+  & > [data-chat-backdrop] {
+    top: calc(var(--workspace-topbar-height) + var(--side-thread-header-height));
+  }
 }
 /* A side chat or subagent, once its canvas portals the band here, follows the main chat's backdrop
    (the band or turn cards) instead: the panel's own blur would be a backdrop root the chat's blur
@@ -505,6 +513,11 @@ html[data-wallpaper]
   [data-preview-panel-mode="inline"]:not([data-workspace-unavailable]):has(> [data-chat-backdrop]) {
   background: transparent;
   backdrop-filter: none;
+
+  & :is([data-right-panel-tabbar], [data-side-thread-header]) {
+    background: var(--right-panel-tint);
+    backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+  }
 }
 html[data-wallpaper]
   [data-preview-panel-mode="inline"]
