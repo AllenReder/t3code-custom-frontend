@@ -21,7 +21,7 @@ export const WALLPAPER_MAX_BYTES = 16 * 1024 * 1024;
 
 /**
  * The sliders under the wallpaper: dim and blur cover the whole window, chat ones the
- * conversation, sidebar blur the left sidebar and the right panel.
+ * conversation, sidebar blur the left sidebar, chat headers and right panel.
  */
 export const WALLPAPER_LOOK = {
   dim: { key: "t3code:wallpaper-dim", max: 90, fallback: 20, unit: "%" },
@@ -40,6 +40,15 @@ const ChatSurfaceSchema = Schema.Literals(["lane", "turn"]);
 
 export function useChatSurface() {
   return useLocalStorage(CHAT_SURFACE_KEY, DEFAULT_CHAT_SURFACE, ChatSurfaceSchema);
+}
+
+const PANEL_READABILITY_KEY = "t3code:wallpaper-panel-readability";
+const PanelReadabilitySchema = Schema.Literals(["clear", "balanced", "high"]);
+export type PanelReadability = typeof PanelReadabilitySchema.Type;
+export const DEFAULT_PANEL_READABILITY: PanelReadability = "high";
+
+export function usePanelReadability() {
+  return useLocalStorage(PANEL_READABILITY_KEY, DEFAULT_PANEL_READABILITY, PanelReadabilitySchema);
 }
 
 function withStore<A>(
@@ -149,7 +158,9 @@ export function startWallpaper() {
       filter(Math.sqrt(chatBlur ** 2 - soft ** 2)),
     );
     root.style.setProperty("--app-wallpaper-chat-tint", `${readLook("chatTint")}%`);
-    const sidebarBlur = Math.sqrt(Math.max(0, readLook("sidebarBlur") ** 2 - blur ** 2));
+    const headerBlur = Math.max(blur, readLook("sidebarBlur"));
+    root.style.setProperty("--app-wallpaper-header-blur", `${headerBlur}px`);
+    const sidebarBlur = Math.sqrt(headerBlur ** 2 - blur ** 2);
     root.style.setProperty("--app-wallpaper-sidebar-filter", filter(sidebarBlur));
     root.toggleAttribute("data-wallpaper-sidebar", sidebarBlur > 0);
     root.style.setProperty("--app-wallpaper-chat-card-filter", filter(chatBlur));
@@ -158,6 +169,11 @@ export function startWallpaper() {
       CHAT_SURFACE_KEY,
       DEFAULT_CHAT_SURFACE,
       ChatSurfaceSchema,
+    );
+    root.dataset.panelReadability = readLocalStorageValue(
+      PANEL_READABILITY_KEY,
+      DEFAULT_PANEL_READABILITY,
+      PanelReadabilitySchema,
     );
     // A layer that would change nothing is not drawn: liquid glass repaints each one it meets.
     root.dataset.wallpaperChat = chatBlur > 0 ? "blur" : readLook("chatTint") > 0 ? "tint" : "off";
@@ -169,6 +185,7 @@ export function startWallpaper() {
     subscribeLocalStorageKey(REVISION_KEY, () => void loadImage()),
     ...Object.values(WALLPAPER_LOOK).map(({ key }) => subscribeLocalStorageKey(key, applyLook)),
     subscribeLocalStorageKey(CHAT_SURFACE_KEY, applyLook),
+    subscribeLocalStorageKey(PANEL_READABILITY_KEY, applyLook),
   ];
   return () => {
     for (const stop of stops) stop();

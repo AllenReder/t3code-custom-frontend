@@ -153,11 +153,7 @@
   position: absolute;
   inset: 0;
   backdrop-filter: var(--app-wallpaper-filter, none);
-  background-color: color-mix(
-    in srgb,
-    var(--background) var(--app-wallpaper-dim, 40%),
-    transparent
-  );
+  background-color: var(--wallpaper-dim-color);
 }
 /* useTheme writes the chrome colour on body inline (syncBrowserChromeTheme). */
 html[data-wallpaper] body {
@@ -167,6 +163,12 @@ html[data-wallpaper] body {
    button as the page's colour, light or dark. With the window cleared that is html, whose inline
    colour syncBrowserChromeTheme stops updating once the surfaces it reads are transparent. */
 html[data-wallpaper] {
+  --wallpaper-dim-color: color-mix(
+    in srgb,
+    var(--background) var(--app-wallpaper-dim, 40%),
+    transparent
+  );
+  --chat-header-tint: color-mix(in srgb, var(--background) 45%, transparent);
   background-color: var(--background) !important;
 }
 html[data-wallpaper] [data-slot="sidebar-inset"],
@@ -175,9 +177,29 @@ html[data-wallpaper] [data-chat-header],
 html[data-wallpaper] [data-workspace-area="conversation"] {
   background: transparent;
 }
+[data-chat-header-backdrop] {
+  display: none;
+}
+html[data-wallpaper] [data-chat-header-backdrop] {
+  display: block;
+  position: absolute;
+  inset: 0 0 -3rem;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--chat-header-tint);
+  backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 3rem),
+    rgb(0 0 0 / 0.5) calc(100% - 2.5rem),
+    rgb(0 0 0 / 0.15) calc(100% - 1.75rem),
+    rgb(0 0 0 / 0.03) calc(100% - 0.875rem),
+    transparent
+  );
+}
 /* The wallpaper is tinted and blurred more behind the conversation lane, easing out to its sides.
-   ChatCanvas portals it into the chat column with the lane's insets, or a side chat's into the
-   whole right panel. It sits under the content (z-index -1), so it never blurs the header. */
+   ChatCanvas portals it into the chat column or below the headers of the inline right panel.
+   It sits under the content (z-index -1), so it never blurs the header. */
 [data-chat-backdrop] {
   display: none;
 }
@@ -332,6 +354,43 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-turn-cards] .messages-timeline-scroll {
   mask-image: none;
 }
+html[data-wallpaper] [data-timeline-fade] {
+  [data-workspace-area="conversation"]:has(.messages-timeline-scroll[data-overflow-y-start]) + & {
+    --top-fade-opacity: 1;
+  }
+  &::before,
+  &::after {
+    position: absolute;
+    inset: 0;
+    opacity: var(--top-fade-opacity, 0);
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 120ms ease-out;
+    }
+    mask: linear-gradient(
+        black,
+        rgb(0 0 0 / 50%) 16%,
+        rgb(0 0 0 / 15%) 42%,
+        rgb(0 0 0 / 3%) 72%,
+        transparent
+      )
+      content-box no-repeat;
+  }
+  &::before {
+    content: "";
+    backdrop-filter: blur(min(5px, var(--app-wallpaper-header-blur)));
+  }
+  &:where([data-turn-cards] *)::after {
+    content: "";
+    --overscan: calc(3 * var(--app-wallpaper-header-blur));
+    inset: calc(-1 * var(--overscan));
+    padding: var(--overscan);
+    background:
+      linear-gradient(var(--chat-header-tint), var(--chat-header-tint)),
+      linear-gradient(var(--wallpaper-dim-color), var(--wallpaper-dim-color)),
+      var(--app-wallpaper) center / cover fixed no-repeat;
+    filter: blur(var(--app-wallpaper-header-blur));
+  }
+}
 [data-turn-cards] .legend-list-content-container > div {
   isolation: isolate;
 }
@@ -471,13 +530,41 @@ html[data-wallpaper][data-wallpaper-sidebar] [data-sidebar-backdrop] {
   pointer-events: none;
   backdrop-filter: var(--app-wallpaper-sidebar-filter);
 }
-/* The right panel is tinted like the left sidebar, and blurred as one surface by the sidebar blur.
-   Each of its views stacks more full-bleed layers of the panel's colour, which are cleared. Kept:
-   what covers scrolling content (overlays, sticky headers), controls and cards (ui/ primitives
-   carry data-slot, the rest are rounded), and a side chat's own content. */
+[data-preview-panel-mode] {
+  --side-thread-header-height: calc(var(--spacing) * 9);
+}
 html[data-wallpaper] [data-preview-panel-mode="inline"] {
-  background: color-mix(in srgb, var(--background) 45%, transparent);
-  backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+  --right-panel-tint: color-mix(in srgb, var(--background) 45%, transparent);
+
+  &,
+  & > [data-panel-backdrop] {
+    background: var(--right-panel-tint);
+    backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+  }
+
+  & > [data-chat-backdrop] {
+    top: calc(var(--workspace-topbar-height) + var(--side-thread-header-height));
+  }
+}
+[data-panel-backdrop] {
+  display: none;
+}
+/* A backdrop filter on the parent would block the reading area's blur from sampling the wallpaper. */
+html[data-wallpaper][data-panel-readability="balanced"]
+  [data-preview-panel-mode="inline"]:has(.panel-reading) {
+  isolation: isolate;
+  background: transparent;
+  backdrop-filter: none;
+  --panel-reading-background: color-mix(in srgb, var(--background) 42%, transparent);
+  --panel-reading-filter: blur(16px);
+
+  & > [data-panel-backdrop] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
 }
 /* A side chat or subagent, once its canvas portals the band here, follows the main chat's backdrop
    (the band or turn cards) instead: the panel's own blur would be a backdrop root the chat's blur
@@ -486,11 +573,24 @@ html[data-wallpaper]
   [data-preview-panel-mode="inline"]:not([data-workspace-unavailable]):has(> [data-chat-backdrop]) {
   background: transparent;
   backdrop-filter: none;
+
+  & :is([data-right-panel-tabbar], [data-side-thread-header]) {
+    background: var(--right-panel-tint);
+    backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+  }
 }
 html[data-wallpaper]
   [data-preview-panel-mode="inline"]
   .bg-background:not(.absolute, .sticky, [data-slot], [class*="rounded"], [data-chat-column] *) {
   background: transparent;
+}
+@custom-variant panel-wallpaper (html[data-wallpaper]:not([data-panel-readability="clear"]) [data-preview-panel-mode="inline"] &);
+
+@utility panel-reading {
+  @variant panel-wallpaper {
+    background-color: var(--panel-reading-background, var(--background));
+    backdrop-filter: var(--panel-reading-filter, none);
+  }
 }
 
 /* The accent of the kit's glass controls (switch and checkbox fills, the slider's filled track).

@@ -117,8 +117,7 @@ export function ChatCanvas({
   useLayoutEffect(() => {
     const column = elementRef.current?.closest<HTMLElement>("[data-chat-column]") ?? null;
     setChatColumn(column);
-    // A side chat's backdrop covers the whole right panel, its tabs and header too, as the main
-    // chat's reaches under the thread header.
+    // The inline panel uses the portaled backdrop to switch its blur to the tabs and thread header.
     setBackdropHost(
       elementRef.current?.closest<HTMLElement>('[data-preview-panel-mode="inline"]') ?? column,
     );

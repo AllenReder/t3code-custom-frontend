@@ -152,6 +152,17 @@ function PreviewPanelShellFrame(
       [{ transform: `translateX(${-fromX}px)` }, { transform: `translateX(${-toX}px)` }],
       timing,
     );
+    // The chat already has its final width. Move only the backdrops' right edges with the
+    // panel, adding to their own insets so the timeline keeps its scrollbar gutter.
+    const backdrops = host.parentElement?.querySelectorAll(
+      "html[data-wallpaper] :scope > [data-chat-column] :is([data-chat-header-backdrop], [data-timeline-fade])",
+    );
+    const edgeAnimations = Array.from(backdrops ?? [], (backdrop) =>
+      backdrop.animate([{ right: `${toX - fromX}px` }, { right: "0px" }], {
+        ...timing,
+        composite: "add",
+      }),
+    );
     let disposed = false;
     void outerAnim.finished.then(
       () => {
@@ -172,6 +183,7 @@ function PreviewPanelShellFrame(
       }
       outerAnim.cancel();
       innerAnim.cancel();
+      for (const animation of edgeAnimations) animation.cancel();
       host.style.willChange = "";
       content.style.willChange = "";
     };
@@ -265,6 +277,7 @@ function PreviewPanelShellFrame(
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
+      {isInline ? <div aria-hidden data-panel-backdrop /> : null}
       {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat
           instead of sliding the tab bar under the title bar controls. The width
