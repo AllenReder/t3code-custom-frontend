@@ -365,13 +365,14 @@ html[data-wallpaper] [data-chat-column]:has(> [data-chat-header]) [data-timeline
     @media (prefers-reduced-motion: no-preference) {
       transition: opacity 120ms ease-out;
     }
-    mask-image: linear-gradient(
-      black,
-      rgb(0 0 0 / 90%) 20%,
-      rgb(0 0 0 / 40%) 55%,
-      rgb(0 0 0 / 5%) 84%,
-      transparent
-    );
+    mask: linear-gradient(
+        black,
+        rgb(0 0 0 / 90%) 20%,
+        rgb(0 0 0 / 40%) 55%,
+        rgb(0 0 0 / 5%) 84%,
+        transparent
+      )
+      content-box no-repeat;
   }
   &::before {
     content: "";
@@ -382,7 +383,6 @@ html[data-wallpaper] [data-chat-column]:has(> [data-chat-header]) [data-timeline
     --overscan: calc(3 * var(--app-wallpaper-header-blur));
     inset: calc(-1 * var(--overscan));
     padding: var(--overscan);
-    mask-origin: content-box;
     background:
       linear-gradient(var(--chat-header-tint), var(--chat-header-tint)),
       linear-gradient(var(--wallpaper-dim-color), var(--wallpaper-dim-color)),
