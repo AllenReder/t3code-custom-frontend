@@ -153,11 +153,7 @@
   position: absolute;
   inset: 0;
   backdrop-filter: var(--app-wallpaper-filter, none);
-  background-color: color-mix(
-    in srgb,
-    var(--background) var(--app-wallpaper-dim, 40%),
-    transparent
-  );
+  background-color: var(--wallpaper-dim-color);
 }
 /* useTheme writes the chrome colour on body inline (syncBrowserChromeTheme). */
 html[data-wallpaper] body {
@@ -167,6 +163,12 @@ html[data-wallpaper] body {
    button as the page's colour, light or dark. With the window cleared that is html, whose inline
    colour syncBrowserChromeTheme stops updating once the surfaces it reads are transparent. */
 html[data-wallpaper] {
+  --wallpaper-dim-color: color-mix(
+    in srgb,
+    var(--background) var(--app-wallpaper-dim, 40%),
+    transparent
+  );
+  --chat-header-tint: color-mix(in srgb, var(--background) 45%, transparent);
   background-color: var(--background) !important;
 }
 html[data-wallpaper] [data-slot="sidebar-inset"],
@@ -184,7 +186,7 @@ html[data-wallpaper] [data-chat-header-backdrop] {
   inset: 0 0 -3rem;
   z-index: -1;
   pointer-events: none;
-  background: color-mix(in srgb, var(--background) 45%, transparent);
+  background: var(--chat-header-tint);
   backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
   mask-image: linear-gradient(
     to bottom,
@@ -350,6 +352,43 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
    scroller's own content, never the wallpaper. */
 [data-turn-cards] .messages-timeline-scroll {
   mask-image: none;
+}
+html[data-wallpaper]
+  [data-chat-header]
+  + div
+  > [data-chat-canvas]
+  [data-assistant-citation-viewport]:not([data-thread-find-highlights]):has(
+    > .messages-timeline-scroll.topbar-scroll-fade
+  ) {
+  &::before,
+  &::after {
+    position: absolute;
+    inset: 0 var(--app-scrollbar-width) auto 0;
+    height: var(--workspace-titlebar-scroll-fade-height);
+    z-index: 1;
+    pointer-events: none;
+    mask-image: linear-gradient(black, rgb(0 0 0 / 42%) 42%, rgb(0 0 0 / 4%) 82%, transparent);
+  }
+  &::before {
+    content: "";
+    backdrop-filter: blur(min(5px, var(--app-wallpaper-header-blur)));
+  }
+  /* Turn cards can't use the scroller mask. Fade to the header's wallpaper instead,
+     giving the blur room to sample beyond the visible strip. */
+  &:where([data-turn-cards] *)::after {
+    content: "";
+    --overscan: calc(3 * var(--app-wallpaper-header-blur));
+    box-sizing: content-box;
+    margin: calc(-1 * var(--overscan));
+    padding: var(--overscan);
+    mask-origin: content-box;
+    mask-clip: content-box;
+    background:
+      linear-gradient(var(--chat-header-tint), var(--chat-header-tint)),
+      linear-gradient(var(--wallpaper-dim-color), var(--wallpaper-dim-color)),
+      var(--app-wallpaper) center / cover fixed no-repeat;
+    filter: blur(var(--app-wallpaper-header-blur));
+  }
 }
 [data-turn-cards] .legend-list-content-container > div {
   isolation: isolate;
