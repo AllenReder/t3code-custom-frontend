@@ -1511,9 +1511,16 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const snap = still || (now !== wasOpen && byKey)
         wasOpen = now
         // The popup first: the control's swell reads where it has got to.
+        const wasMoving = moving
         const morphing = advance(dt, snap)
+        // (t3code) A single change already requests a repaint. If the morph
+        // deferred that capture, flush it on the surface that stays visible.
+        if (wasMoving && !morphing) {
+          const settled = now ? panelView : view
+          if (settled) settled.repaint = true
+        }
         page.scene?.setEnabled(view.visible && !now && !morphing)
-        return stepSwell(dt, snap) || morphing || !!page.scene?.active(undefined, view.scrollingUnder)
+        return stepSwell(dt, snap) || morphing || !!page.scene?.active(undefined, true)
       },
       lens: (refresh) => {
         if (refresh) readColours()
@@ -1802,7 +1809,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       choices: grows,
       step: () => {
         page.scene?.setEnabled(isOpen() && view.visible)
-        return moving || !!page.scene?.active()
+        return moving || !!page.scene?.active(undefined, true) // (t3code) only ongoing motion needs another frame
       },
       lens: (refresh) => {
         if (refresh) readColours()
