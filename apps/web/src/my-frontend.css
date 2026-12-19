@@ -175,6 +175,22 @@ html[data-wallpaper] [data-chat-header],
 html[data-wallpaper] [data-workspace-area="conversation"] {
   background: transparent;
 }
+html[data-wallpaper] [data-chat-header]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -3rem;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--background) 45%, transparent);
+  backdrop-filter: var(--app-wallpaper-sidebar-filter, none);
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - 3rem),
+    rgb(0 0 0 / 0.9) calc(100% - 2.25rem),
+    rgb(0 0 0 / 0.1) calc(100% - 0.75rem),
+    transparent
+  );
+}
 /* The wallpaper is tinted and blurred more behind the conversation lane, easing out to its sides.
    ChatCanvas portals it into the chat column with the lane's insets, or a side chat's into the
    whole right panel. It sits under the content (z-index -1), so it never blurs the header. */
