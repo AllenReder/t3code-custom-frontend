@@ -704,76 +704,75 @@ export default function FileBrowserPanel({
           </SharedTooltipTrigger>
         ) : null}
       </div>
-      {error || pathSearch.error ? (
-        <button
-          type="button"
-          onClick={handleRefresh}
-          className="p-4 text-left text-xs leading-relaxed text-destructive"
-        >
-          {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
-        </button>
-      ) : null}
-      {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
-        <div className="px-3 py-1 text-xs text-muted-foreground">
-          <T>More matches available. Refine your search.</T>
-        </div>
-      ) : null}
-      {(!ready || pathSearch.isPending) && (
-        <div
-          role="status"
-          className={
-            entries.length > 0 && !hasNoSearchMatches
-              ? "sr-only"
-              : "px-3 py-1 text-xs text-muted-foreground"
-          }
-        >
-          <T>Loading files…</T>
-        </div>
-      )}
-      {hasNoSearchMatches ? (
-        ready && !isPending && !pathSearch.isPending && !error && !pathSearch.error ? (
+      <div className="flex min-h-0 flex-1 flex-col panel-wallpaper:bg-background">
+        {error || pathSearch.error ? (
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="p-4 text-left text-xs leading-relaxed text-destructive"
+          >
+            {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
+          </button>
+        ) : null}
+        {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
+          <div className="px-3 py-1 text-xs text-muted-foreground">
+            <T>More matches available. Refine your search.</T>
+          </div>
+        ) : null}
+        {(!ready || pathSearch.isPending) && (
           <div
             role="status"
-            className="px-3 py-4 text-xs text-muted-foreground panel-wallpaper:flex-1 panel-wallpaper:bg-background"
-          >
-            <T>No matching files.</T>
-          </div>
-        ) : null
-      ) : (
-        <FileTree
-          model={model}
-          aria-label={gt`${{ projectName }} files`}
-          className="min-h-0 flex-1 overflow-hidden panel-wallpaper:bg-background"
-          onClickCapture={(event) => {
-            if (
-              event.defaultPrevented ||
-              event.button !== 0 ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey ||
-              event.altKey ||
-              dragMention.isDragInProgress()
-            ) {
-              return;
+            className={
+              entries.length > 0 && !hasNoSearchMatches
+                ? "sr-only"
+                : "px-3 py-1 text-xs text-muted-foreground"
             }
-            // Pierre emits no change for its sole selected row; read before the click to avoid double opens.
-            const selected = model.getSelectedPaths();
-            const path = selected.length === 1 ? selected[0] : undefined;
-            if (!path || entryKindsRef.current.get(path) !== "file") return;
-            const clickedSelectedRow = event.nativeEvent
-              .composedPath()
-              .some(
-                (node) =>
-                  node instanceof HTMLElement && node.getAttribute("data-item-path") === path,
-              );
-            if (!clickedSelectedRow) return;
-            treeSelectionPathRef.current = path;
-            onOpenFile(panelPath(path), event.detail >= 2 ? "kept" : "preview");
-          }}
-          style={pierreTreeStyle(resolvedTheme)}
-          onPointerOver={titleClippedPierreTreeRow}
-        />
-      )}
+          >
+            <T>Loading files…</T>
+          </div>
+        )}
+        {hasNoSearchMatches ? (
+          ready && !isPending && !pathSearch.isPending && !error && !pathSearch.error ? (
+            <div role="status" className="px-3 py-4 text-xs text-muted-foreground">
+              <T>No matching files.</T>
+            </div>
+          ) : null
+        ) : (
+          <FileTree
+            model={model}
+            aria-label={gt`${{ projectName }} files`}
+            className="min-h-0 flex-1 overflow-hidden"
+            onClickCapture={(event) => {
+              if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey ||
+                dragMention.isDragInProgress()
+              ) {
+                return;
+              }
+              // Pierre emits no change for its sole selected row; read before the click to avoid double opens.
+              const selected = model.getSelectedPaths();
+              const path = selected.length === 1 ? selected[0] : undefined;
+              if (!path || entryKindsRef.current.get(path) !== "file") return;
+              const clickedSelectedRow = event.nativeEvent
+                .composedPath()
+                .some(
+                  (node) =>
+                    node instanceof HTMLElement && node.getAttribute("data-item-path") === path,
+                );
+              if (!clickedSelectedRow) return;
+              treeSelectionPathRef.current = path;
+              onOpenFile(panelPath(path), event.detail >= 2 ? "kept" : "preview");
+            }}
+            style={pierreTreeStyle(resolvedTheme)}
+            onPointerOver={titleClippedPierreTreeRow}
+          />
+        )}
+      </div>
     </div>
   );
 }
