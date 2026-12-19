@@ -1692,14 +1692,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
         handleContentSizeChanged(laidOutData);
       });
     };
-    const stopListeningToContentSize = list
-      ?.getState()
-      .listen("totalSize", () => scheduleContentSizeChanged());
-    const stopListeningToHeaderSize = list?.getState().listen("headerSize", (size) => {
+    const state = list?.getState();
+    const updateTopEdge = (atStart: boolean) => {
+      scrollNode?.toggleAttribute("data-overflow-y-start", !atStart);
+    };
+    if (state) updateTopEdge(state.isAtStart);
+    const stopListeningToStart = state?.listen("isAtStart", updateTopEdge);
+    const stopListeningToContentSize = state?.listen("totalSize", scheduleContentSizeChanged);
+    const stopListeningToHeaderSize = state?.listen("headerSize", (size) => {
       headerSizeRef.current = Number.isFinite(size) ? size : 0;
     });
     scheduleContentSizeChanged();
     return () => {
+      stopListeningToStart?.();
       stopListeningToContentSize?.();
       stopListeningToHeaderSize?.();
       stopListeningToViewportNavigation?.();
@@ -1986,6 +1991,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
             />
+            {topFadeEnabled && !findActive ? (
+              <div
+                aria-hidden
+                data-timeline-fade
+                className="pointer-events-none absolute top-0 right-(--app-scrollbar-width) left-0 z-1 h-9 overflow-clip"
+              />
+            ) : null}
             <TimelineMinimap
               ref={minimapRef}
               items={minimapItems}

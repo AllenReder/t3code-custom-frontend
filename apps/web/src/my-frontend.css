@@ -353,36 +353,36 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-turn-cards] .messages-timeline-scroll {
   mask-image: none;
 }
-html[data-wallpaper]
-  [data-chat-header]
-  + div
-  > [data-chat-canvas]
-  [data-assistant-citation-viewport]:not([data-thread-find-highlights]):has(
-    > .messages-timeline-scroll.topbar-scroll-fade
-  ) {
+html[data-wallpaper] [data-chat-column]:has(> [data-chat-header]) [data-timeline-fade] {
+  [data-overflow-y-start] + & {
+    --top-fade-opacity: 1;
+  }
   &::before,
   &::after {
     position: absolute;
-    inset: 0 var(--app-scrollbar-width) auto 0;
-    height: var(--workspace-titlebar-scroll-fade-height);
-    z-index: 1;
-    pointer-events: none;
-    mask-image: linear-gradient(black, rgb(0 0 0 / 42%) 42%, rgb(0 0 0 / 4%) 82%, transparent);
+    inset: 0;
+    opacity: var(--top-fade-opacity, 0);
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 120ms ease-out;
+    }
+    mask-image: linear-gradient(
+      black,
+      rgb(0 0 0 / 90%) 20%,
+      rgb(0 0 0 / 40%) 55%,
+      rgb(0 0 0 / 5%) 84%,
+      transparent
+    );
   }
   &::before {
     content: "";
     backdrop-filter: blur(min(5px, var(--app-wallpaper-header-blur)));
   }
-  /* Turn cards can't use the scroller mask. Fade to the header's wallpaper instead,
-     giving the blur room to sample beyond the visible strip. */
   &:where([data-turn-cards] *)::after {
     content: "";
     --overscan: calc(3 * var(--app-wallpaper-header-blur));
-    box-sizing: content-box;
-    margin: calc(-1 * var(--overscan));
+    inset: calc(-1 * var(--overscan));
     padding: var(--overscan);
     mask-origin: content-box;
-    mask-clip: content-box;
     background:
       linear-gradient(var(--chat-header-tint), var(--chat-header-tint)),
       linear-gradient(var(--wallpaper-dim-color), var(--wallpaper-dim-color)),
