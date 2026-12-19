@@ -7,7 +7,7 @@ type Source = HTMLCanvasElement | HTMLVideoElement
 type Capture = {
   root: Element
   region?: Rect
-  seen: WeakSet<Element>
+  seen: WeakMap<Element, DOMRect>
   outside: WeakMap<Element, DOMRect>
   sources: Set<Source>
   nested: boolean
@@ -49,6 +49,7 @@ type Entry = {
   outside: WeakMap<Element, DOMRect> | undefined
   dynamic: boolean
   settleUntil: number
+  movingUntil?: WeakMap<Element, number>
   lastAnimCheck: number
   wasNearPointer: boolean
 }
@@ -86,6 +87,18 @@ const wakeEntry = (entry: Entry, settleUntil = 0) => {
 
 const sameBox = (a: DOMRect, b: DOMRect) =>
   a.width > 0 && a.height > 0 && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+
+// (t3code) A wide viewport can run under a toolbar while its single content
+// column misses the picture. Test both ends so entering and leaving still wake it.
+const seesScroll = (entry: Entry, box: Element) => {
+  const c = entry.capture
+  if (!entry.auto || !c) return true
+  if (!c.seen.has(box)) return false
+  const child = box.firstChild
+  if (!c.region || child !== box.lastChild || !(child instanceof Element) || !c.outside.has(child)) return true
+  const rect = child.getBoundingClientRect()
+  return rect.width <= 1 || rect.height <= 1 || intersects(rect, c.region)
+}
 
 // (t3code) A line wrap can push another row under the glass. Only a box the
 // last walk skipped, still clipping the same rectangle, confines a text edit.
@@ -157,7 +170,19 @@ const affectsCapture = (entry: Entry, target: Node) => {
     if (!previous) continue
     // A changed row outside the picture can push its next sibling into view.
     const now = box.getBoundingClientRect()
-    return now.width !== previous.width || now.height !== previous.height || intersects(now, c.region)
+    if (intersects(now, c.region)) return true
+    if (now.width === previous.width && now.height === previous.height) return false
+    // (t3code) In a block scroller, text growing down from the last row
+    // below the viewport has no following sibling to push into the picture.
+    const parent = box.parentElement
+    if (!(target instanceof Text) || el !== box || parent?.lastChild !== box ||
+        now.width !== previous.width || now.left !== previous.left || now.top !== previous.top ||
+        previous.height <= 1 || now.height <= previous.height) return true
+    const viewport = c.seen.get(parent)
+    if (!viewport || now.top < viewport.bottom || !sameBox(viewport, parent.getBoundingClientRect())) return true
+    const style = getComputedStyle(parent)
+    return style.display !== 'block' || style.writingMode !== 'horizontal-tb' ||
+      (style.overflowY !== 'auto' && style.overflowY !== 'scroll')
   }
   return intersects(el.getBoundingClientRect(), c.region)
 }
@@ -250,7 +275,14 @@ const onAnimStart = (e: Event) => {
     targetRect ??= target.getBoundingClientRect()
     if (targetRect.width <= 0 && targetRect.height <= 0) continue
     if (!surfs.some((h) => intersects(targetRect!, h.getBoundingClientRect(), 24))) continue
-    wakeEntry(entry, now + SETTLE_MS)
+    // (t3code) Stream indicators can disappear after one frame. Check them
+    // on the normal animation poll, keeping the grace period for a running
+    // transform that can leave the region and come back. Opacity cannot move it.
+    if (entry.auto && !(e instanceof TransitionEvent && e.propertyName === 'opacity')) {
+      entry.movingUntil ??= new WeakMap()
+      entry.movingUntil.set(target, now + SETTLE_MS)
+    }
+    wakeEntry(entry, now + (entry.auto ? ANIM_POLL_MS : SETTLE_MS))
   }
 }
 
@@ -332,7 +364,7 @@ const stopListeningIfIdle = () => {
   lastPointerTarget = null
 }
 
-const hasExternalRunningAnimation = (entry: Entry) => {
+const hasExternalRunningAnimation = (entry: Entry, now: number) => {
   if (typeof document === 'undefined' || typeof document.getAnimations !== 'function') return true
   const anims = document.getAnimations()
   if (!anims.length) return false
@@ -346,6 +378,7 @@ const hasExternalRunningAnimation = (entry: Entry) => {
     const target = effect?.target
     if (!(target instanceof Element)) continue
     if (excluded(ex, target)) continue
+    if ((entry.movingUntil?.get(target) ?? 0) > now) return true
     if (target === document.documentElement || target === document.body) return true
     const tr = target.getBoundingClientRect()
     if (tr.width <= 0 && tr.height <= 0) continue
@@ -400,6 +433,7 @@ export function watchLiveScene(
     entry.enabled = false
     replaceSources(entry, new Set())
     entry.capture = undefined
+    entry.movingUntil = undefined
     entry.outside = undefined
     entry.dynamic = false
     entry.wasNearPointer = false
@@ -407,14 +441,14 @@ export function watchLiveScene(
     stopListeningIfIdle()
   }
   return {
-    sees: (box) => !entry.auto || !entry.capture || entry.capture.seen.has(box),
+    sees: (box) => seesScroll(entry, box),
     shouldRead(now, last, scrollingUnder) {
       if (entry.auto && scrollingUnder && entry.capture?.nested && now - last < 120 && !entry.dynamic && !entry.settleUntil) return false
       return this.active(now)
     },
     get sources() { return entry.sources },
     begin: (root, region) => entry.enabled
-      ? { root, region, seen: new WeakSet(), outside: new WeakMap(), sources: new Set(), nested: false, dynamic: false }
+      ? { root, region, seen: new WeakMap(), outside: new WeakMap(), sources: new Set(), nested: false, dynamic: false }
       : undefined,
     commit: (capture) => {
       if (!entry.enabled) return
@@ -431,7 +465,7 @@ export function watchLiveScene(
       if (entry.dirty || entry.dynamic || now < entry.settleUntil) return true
       if (now - entry.lastAnimCheck >= ANIM_POLL_MS) {
         entry.lastAnimCheck = now
-        if (hasExternalRunningAnimation(entry)) {
+        if (hasExternalRunningAnimation(entry, now)) {
           entry.settleUntil = now + ANIM_POLL_MS
           return true
         }

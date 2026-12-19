@@ -10,6 +10,81 @@ import {
 import { ScrollArea } from "./components/ui/scroll-area";
 import "./index.css";
 
+it("reuses a streaming spacer only while nothing inside its clip paints", async () => {
+  await using screen = await render(
+    <div className="size-32">
+      <div data-testid="spacer" className="h-12 overflow-clip">
+        <div data-testid="line" className="pt-20">
+          Reply
+        </div>
+      </div>
+    </div>,
+  );
+  const spacer = screen.getByTestId("spacer").element();
+  const line = screen.getByTestId("line").element();
+  const region = spacer.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = () => {
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    return drawDom(ctx, screen.container, { origin: region, region, keepBlurs: true });
+  };
+  const empty = capture();
+  expect(empty).not.toBeNull();
+  spacer.style.height = "64px";
+  expect(capture()).toBe(empty);
+  line.style.backgroundColor = "red";
+  const painted = capture();
+  expect(painted).not.toBe(empty);
+  spacer.style.height = "24px";
+  expect(capture()).not.toBe(painted);
+  line.style.paddingTop = "0";
+  expect(capture()).toBeNull();
+});
+
+it("ignores a growing row below the viewport until it scrolls in and back out", async () => {
+  await using screen = await render(
+    <div data-testid="viewport" className="size-32 overflow-auto">
+      <div data-testid="row" className="mt-40 leading-6">
+        Reply
+      </div>
+    </div>,
+  );
+  const viewport = screen.getByTestId("viewport").element();
+  const row = screen.getByTestId("row").element();
+  const wake = vi.fn();
+  const watcher = watchLiveScene(
+    () => [],
+    wake,
+    () => [viewport],
+    "auto",
+  );
+  const region = viewport.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = () => drawDom(ctx, screen.container, { origin: region, region, scene: watcher });
+  try {
+    watcher.setEnabled(true);
+    capture();
+    const height = row.getBoundingClientRect().height;
+    row.textContent = "More words in the streaming reply ".repeat(12);
+    await Promise.resolve();
+    expect(row.getBoundingClientRect().height).toBeGreaterThan(height);
+    expect(wake).not.toHaveBeenCalled();
+    viewport.scrollTop = 8;
+    expect(watcher.sees(viewport)).toBe(false);
+    viewport.scrollTop = 96;
+    expect(watcher.sees(viewport)).toBe(true);
+    capture();
+    row.textContent = "Visible reply ".repeat(20);
+    await vi.waitFor(() => expect(wake).toHaveBeenCalled());
+    viewport.scrollTop = 0;
+    expect(watcher.sees(viewport)).toBe(true);
+    capture();
+    expect(watcher.sees(viewport)).toBe(false);
+  } finally {
+    watcher.stop();
+  }
+});
+
 it("updates a nested control only from its last completed backdrop", async () => {
   await using screen = await render(
     <div data-glass-host="" className="relative isolate size-32">

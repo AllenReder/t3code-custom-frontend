@@ -575,6 +575,7 @@ function drawText(
     const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent
     ctx.fillText(line, rect.left - originX + lead, baseline)
   })
+  return true // (t3code) Only text reaching the picture invalidates its signature.
 }
 
 let scratch: HTMLCanvasElement | undefined
@@ -1070,9 +1071,8 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       for (const { node, childStyle, rect } of children) {
         if (childStyle) walk(node as Element, opacity, false, childStyle, rect)
         else if (node.nodeType === Node.TEXT_NODE) {
-          if ((node as Text).data.trim()) beneath = null // (t3code) see `keepBlurs`; blank text paints nothing
           ctx.globalAlpha = opacity
-          drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)
+          if (drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)) beneath = null // (t3code)
         }
       }
     }
@@ -1089,7 +1089,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       return
     }
     if (!intersects(rect)) return
-    capture?.seen.add(element)
+    capture?.seen.set(element, rect) // (t3code)
     if (found) {
       // (t3code) Negative-z fixed elements (wallpaper) paint inline rather than deferred, so count them
       // as touched pinned elements; otherwise `page.painted` stays empty and breaks `holds`/`rides`.
@@ -1114,12 +1114,20 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       // A mask that is one gradient weighs the element against what is under it.
       const mask = maskOf(style, box)
       // (t3code) What this box's backdrop blur is checked against (see `keepBlurs`).
+      const before = beneath
       const own = beneath === null ? null : signatureOf(element, style, box, opacity)
       const blurKey = own === null ? null : `${beneath}#${own}`
-      beneath = blurKey === null ? null : `${blurKey}(`
+      const open = blurKey === null ? null : `${blurKey}(`
+      beneath = open
       if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren, blurKey))
       else paintBox(element, style, rect, box, opacity, drawChildren, blurKey)
-      if (beneath !== null) beneath += ')'
+      if (beneath !== null) {
+        // (t3code) A spacer can move every time the stream grows. Its clip only
+        // matters if something inside painted. A mask also rewrites the backdrop.
+        if (beneath === open && !mask && style.backgroundImage === 'none' && !isVisibleColor(style.backgroundColor) &&
+            style.borderWidth === '0px' && style.backdropFilter === 'none') beneath = before
+        else beneath += ')'
+      }
     } finally {
       if (shape) ctx.restore()
     }

@@ -1298,9 +1298,9 @@ export function GlassLayer({
                       onDynamic: () => { found.loose = true },
                       found,
                     })
-                    // (t3code) Streaming wakes the composer even when only the same wallpaper is underneath.
-                    // A partial signature (text, media, another canvas) always needs a new texture.
-                    if (liveRef.current !== false && host.hasAttribute('data-composer-card')) {
+                    // (t3code) A stream can wake multiple surfaces over the same background.
+                    // A partial signature (visible text, media, another canvas) always needs a new texture.
+                    if (liveOn()) {
                       changed = signature === null || signature !== page.signature
                       page.signature = signature
                     } else page.signature = null
