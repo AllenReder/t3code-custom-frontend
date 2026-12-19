@@ -158,11 +158,13 @@ it("wakes for a late video frame only while the video is in the last capture", a
 
 it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep", async () => {
   await using screen = await render(
-    <div className="relative h-48 w-48">
-      <ScrollArea hideScrollbars scrollFade>
-        <div className="h-96" />
-      </ScrollArea>
-      <div data-testid="menu" className="absolute inset-4" />
+    <div className="relative h-48 w-96">
+      <div data-testid="sidebar" className="size-48">
+        <ScrollArea hideScrollbars scrollFade>
+          <div className="h-96" />
+        </ScrollArea>
+      </div>
+      <div data-testid="menu" className="absolute top-4 left-4 size-40" />
       <div data-testid="chat" className="absolute top-0 left-64 size-24" />
     </div>,
   );
@@ -173,8 +175,13 @@ it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep
   const chat = screen.getByTestId("chat").element();
   const wakeMenu = vi.fn();
   const wakeChat = vi.fn();
-  const overlay = watchLiveScene(() => [menu], wakeMenu);
-  const adjacent = watchLiveScene(() => [chat], wakeChat);
+  const overlay = watchLiveScene(() => [menu], wakeMenu, undefined, "auto");
+  const adjacent = watchLiveScene(() => [chat], wakeChat, undefined, "auto");
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = (host: Element, scene: typeof overlay) => {
+    const region = host.getBoundingClientRect();
+    drawDom(ctx, screen.container, { origin: region, region, scene, under: host });
+  };
   const unwatch = watchGlassScroll((_, touches) => {
     if (touches(menu)) overlay.poke();
     if (touches(chat)) adjacent.poke();
@@ -182,15 +189,15 @@ it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep
   try {
     overlay.setEnabled(true);
     adjacent.setEnabled(true);
-    overlay.willPaint();
-    adjacent.willPaint();
+    capture(menu, overlay);
+    capture(chat, adjacent);
     viewport.scrollTop = 48;
     await vi.waitFor(() => expect(wakeMenu).toHaveBeenCalled());
     expect(viewport.style.getPropertyValue("--scroll-area-overflow-y-start")).toBe("48px");
     expect(wakeChat).not.toHaveBeenCalled();
     expect(adjacent.active()).toBe(false);
 
-    viewport.style.transform = "translateX(256px)";
+    screen.getByTestId("sidebar").element().style.transform = "translateX(256px)";
     await vi.waitFor(() => expect(wakeChat).toHaveBeenCalled());
   } finally {
     unwatch();
@@ -199,7 +206,7 @@ it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep
   }
 });
 
-it("reuses the background for clipped text until wrapping moves the next row", async () => {
+it("reuses clipped text but tracks spacing and wrapping that move the next row", async () => {
   await using screen = await render(
     <div>
       <div data-testid="row" className="w-32 overflow-hidden leading-6">
@@ -214,23 +221,64 @@ it("reuses the background for clipped text until wrapping moves the next row", a
   const next = screen.getByTestId("next").element();
   const region = next.getBoundingClientRect();
   const wake = vi.fn();
-  const watcher = watchLiveScene(() => [next], wake);
+  const watcher = watchLiveScene(
+    () => [],
+    wake,
+    () => [next],
+    "auto",
+  );
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = () => drawDom(ctx, screen.container, { origin: region, region, scene: watcher });
   try {
     watcher.setEnabled(true);
-    drawDom(document.createElement("canvas").getContext("2d")!, screen.container, {
-      origin: region,
-      region,
-      outside: watcher.willPaint(),
-    });
+    capture();
     row.textContent = "Still short";
     await Promise.resolve();
     expect(wake).not.toHaveBeenCalled();
+    row.style.marginBottom = "12px";
+    await Promise.resolve();
+    expect(next.getBoundingClientRect().top).toBe(region.top + 12);
+    expect(wake).toHaveBeenCalled();
+    capture();
+    wake.mockClear();
     row.textContent = "Wrap onto the next line ".repeat(8);
     await vi.waitFor(() => expect(wake).toHaveBeenCalled());
-    expect(next.getBoundingClientRect().top).toBeGreaterThan(region.top);
-    watcher.willPaint();
+    expect(next.getBoundingClientRect().top).toBeGreaterThan(region.top + 12);
+    capture();
     expect(watcher.active()).toBe(false);
   } finally {
     watcher.stop();
+  }
+});
+
+it("keeps sampling an animation when a static mutation arrived first in the same batch", async () => {
+  await using screen = await render(
+    <div data-testid="panel" className="size-32">
+      <div data-testid="row" className="size-12" />
+    </div>,
+  );
+  const panel = screen.getByTestId("panel").element();
+  const row = screen.getByTestId("row").element();
+  const scene = watchLiveScene(
+    () => [],
+    vi.fn(),
+    () => [panel],
+    "auto",
+  );
+  const region = panel.getBoundingClientRect();
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = () => drawDom(ctx, screen.container, { origin: region, region, scene });
+  scene.setEnabled(true);
+  capture();
+  panel.style.backgroundColor = "red";
+  const motion = row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000 });
+  try {
+    row.dataset.moving = "";
+    await Promise.resolve();
+    capture();
+    expect(scene.active(undefined, true)).toBe(true);
+  } finally {
+    motion.cancel();
+    scene.stop();
   }
 });

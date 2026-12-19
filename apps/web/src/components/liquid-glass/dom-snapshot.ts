@@ -1042,6 +1042,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           // (Base UI's, empty) holds every menu, popover and dialog, all pinned or positioned.
           if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) {
             outside?.set(node, rect)
+            if (capture && position === 'absolute') (capture.absolute ??= new WeakSet()).add(node) // (t3code)
             continue
           }
         }

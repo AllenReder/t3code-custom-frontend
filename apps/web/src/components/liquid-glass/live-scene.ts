@@ -9,6 +9,7 @@ type Capture = {
   region?: Rect
   seen: WeakMap<Element, DOMRect>
   outside: WeakMap<Element, DOMRect>
+  absolute?: WeakSet<Element>
   sources: Set<Source>
   nested: boolean
   dynamic: boolean
@@ -171,7 +172,11 @@ const affectsCapture = (entry: Entry, target: Node) => {
     // A changed row outside the picture can push its next sibling into view.
     const now = box.getBoundingClientRect()
     if (intersects(now, c.region)) return true
-    if (now.width === previous.width && now.height === previous.height) return false
+    // (t3code) Margins can move a visible sibling without resizing this box.
+    // A box that stayed absolutely positioned was out of flow at both ends.
+    if (now.width === previous.width && now.height === previous.height) {
+      return target === box && !(c.absolute?.has(box) && getComputedStyle(box).position === 'absolute')
+    }
     // (t3code) In a block scroller, text growing down from the last row
     // below the viewport has no following sibling to push into the picture.
     const parent = box.parentElement
@@ -201,7 +206,8 @@ const wakeForChanges = (targets: Changes) => {
         if (entry.auto && (surfs.every((h) => t.contains(h)) || (entry.capture && !entry.capture.seen.has(t as Element)))) continue
         if (!surfs.some((h) => touches(h.querySelector(':scope > canvas') ?? h))) continue
         hit = true
-        break
+        if (!entry.auto) break
+        continue
       }
       // (t3code) A sibling chat can stream while this one is still. A change to its
       // outer box can move both chats, so only skip changes inside a separate canvas.
@@ -214,9 +220,11 @@ const wakeForChanges = (targets: Changes) => {
       if (t instanceof Text && outsideText(entry, t)) continue
       if (entry.auto) {
         if (!affectsCapture(entry, t)) continue
-        // (t3code) A Web Animation started with a DOM change has no CSS start event.
-        animation = !!element?.getAnimations().some((a) => a.playState === 'running')
+        // (t3code) A later mutation in this batch may start a Web Animation
+        // without a CSS start event, even when a static change already woke us.
         hit = true
+        if (!element?.getAnimations().some((a) => a.playState === 'running')) continue
+        animation = true
         break
       }
       // Pure style/attribute changes on another glass host (hover swell/transform) only affect
