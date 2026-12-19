@@ -270,7 +270,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let triggerPage: Page | null = null // (t3code)
   let panelView: GlassView | null = null
   // (t3code) GPU-driven resize between two layout sizes while open (avoids animating DOM width/height).
-  let resize: { from: Edges; cover: Edges; spring: Spring; omega: number; zeta: number } | null = null
+  let resize: { from: Edges; radius: number; exponent: number; cover: Edges; spring: Spring; omega: number; zeta: number } | null = null
 
   const open: Spring = { x: 0, v: 0 }
   const bridge: Spring = { x: 0, v: 0 }
@@ -464,6 +464,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (last[name] === value) return
     last[name] = value
     el.style.setProperty(name, value)
+  }
+  // (t3code) Scale would stretch the shadow's corners during a resize. Follow the glass bounds
+  // directly. CSS superellipse(k) uses the shader's exponent n = 2^k.
+  const placeShadow = (el: HTMLElement, top: number, right: number, bottom: number, left: number, r: number, n?: number) => {
+    write(el, 'inset', `${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px`)
+    write(el, 'border-radius', `${r.toFixed(1)}px`)
+    if (SQUIRCLE && n !== undefined) write(el, 'corner-shape', `superellipse(${Math.log2(n).toFixed(4)})`)
   }
   let listEl: HTMLElement | null = null
   const listOf = () => (listEl?.isConnected && content?.contains(listEl) ? listEl : (listEl = content?.querySelector<HTMLElement>(LIST) ?? null))
@@ -721,8 +728,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         hy = Math.max((rB - rT) / 2, 1)
         cx = (rL + rR) / 2
         cy = (rT + rB) / 2
-        r = Math.min(panelRadius, hx, hy)
-        n = 4
+        // (t3code) A resize can take over before the button has finished rounding into the card.
+        r = Math.min(lerp(resize.radius, panelRadius, clamp(p)), hx, hy)
+        n = lerp(resize.exponent, 4, clamp(p))
         zoomX = 1
         zoomY = 1
       } else {
@@ -1841,26 +1849,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         if (cardShadow && s.blob) {
           const bx = s.body.cx + s.blob.x
           const by = s.body.cy + s.blob.y
-          if (resize) {
-            // (t3code) Composite shadow via transform during resize so box-shadow is never re-rasterized per frame.
-            const sx = (2 * s.blob.hx) / Math.max(c.width, 1)
-            const sy = (2 * s.blob.hy) / Math.max(c.height, 1)
-            const dx = bx - (c.left + c.width / 2)
-            const dy = by - (c.top + c.height / 2)
-            write(cardShadow, 'inset', '0px')
-            write(cardShadow, 'transform', `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`)
-            write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
-            write(cardShadow, 'opacity', s.out.toFixed(3))
-          } else {
-            write(cardShadow, 'transform', '')
-            write(
-              cardShadow,
-              'inset',
-              `${(by - s.blob.hy - c.top - s.edge.top).toFixed(1)}px ${(c.right - bx - s.blob.hx - s.edge.left).toFixed(1)}px ${(c.bottom - by - s.blob.hy - s.edge.top).toFixed(1)}px ${(bx - s.blob.hx - c.left - s.edge.left).toFixed(1)}px`,
-            )
-            write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
-            write(cardShadow, 'opacity', s.out.toFixed(3))
-          }
+          placeShadow(cardShadow, by - s.blob.hy - c.top - s.edge.top, c.right - bx - s.blob.hx - s.edge.left,
+            c.bottom - by - s.blob.hy - s.edge.top, bx - s.blob.hx - c.left - s.edge.left, s.blob.r, s.morph?.n)
+          write(cardShadow, 'opacity', s.out.toFixed(3))
         }
         // Parted, this canvas (above the control) draws the card alone: a control thrown past its
         // own box by the jolt must not show up here, on top of its glass.
@@ -2025,6 +2016,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const expanding = to.height > start.bottom - start.top + 1
     resize = {
       from: start,
+      radius: measured?.morph?.r ?? panelRadius,
+      exponent: measured?.morph?.n ?? 4,
       cover,
       spring: { x: 0, v: 0 },
       omega: expanding ? 16 : 30,
@@ -2039,14 +2032,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       panelCanvas.style.top = `${curTop + (from.top - to.top)}px`
     }
     if (panelShadow) {
-      const sw = start.right - start.left
-      const sh = start.bottom - start.top
-      const sx = sw / Math.max(to.width, 1)
-      const sy = sh / Math.max(to.height, 1)
-      const dx = (start.left + start.right) / 2 - (to.left + to.width / 2)
-      const dy = (start.top + start.bottom) / 2 - (to.top + to.height / 2)
-      write(panelShadow, 'inset', '0px')
-      write(panelShadow, 'transform', `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`)
+      const x = content.clientLeft
+      const y = content.clientTop
+      placeShadow(panelShadow, start.top - to.top - y, to.right - start.right - x,
+        to.bottom - start.bottom - y, start.left - to.left - x, resize.radius, resize.exponent)
     }
     const list = listOf()
     if (list) {
