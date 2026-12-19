@@ -34,7 +34,7 @@ const glassProps = (glass: boolean, children: ReactNode) =>
         "data-glass-host": "",
         children: (
           <>
-            <GlassLayer material="clear" blur={GLASS_FIELD_FROST.blur} live />
+            <GlassLayer material="clear" blur={GLASS_FIELD_FROST.blur} />
             {children}
           </>
         ),

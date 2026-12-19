@@ -29,7 +29,7 @@ export function MessageActionGroup({
   send?: ReactNode;
 }) {
   const gt = useGT();
-  const glass = { size: "sm", material: "clear", live: true } as const;
+  const glass = { size: "sm", material: "clear" } as const;
   const label = gt`Message actions`;
   if (!moves && !send) {
     return (

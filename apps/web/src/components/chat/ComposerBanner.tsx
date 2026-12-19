@@ -25,7 +25,7 @@ function Surface({
   return (
     <GlassCard
       {...props}
-      live={!hidden}
+      {...(hidden && { live: false })}
       data-composer-banner-surface={detached ? "detached" : "attached"}
       data-variant={variant}
       className={cn(

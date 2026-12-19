@@ -41,9 +41,7 @@ function PreviewCardPopup({
             className,
           )}
           data-slot="preview-card-popup"
-          // `live`: the card follows its trigger, which may swell under the pointer, so the glass
-          // reads the page behind it on every frame while it is open.
-          render={<GlassCard live />}
+          render={<GlassCard />}
           {...props}
         />
       </PreviewCardPrimitive.Positioner>

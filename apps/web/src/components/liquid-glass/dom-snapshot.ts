@@ -15,6 +15,8 @@
 //
 // COPY THIS FILE VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
 
+import { isGlassCanvas, type LiveWatcher } from './live-scene' // (t3code)
+
 type Box = { x: number; y: number; w: number; h: number }
 type Drawable = HTMLImageElement | HTMLCanvasElement | HTMLVideoElement
 /** A box's corners: one length when the four are alike, else each corner's two radii, clockwise from the top left. */
@@ -573,6 +575,7 @@ function drawText(
     const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent
     ctx.fillText(line, rect.left - originX + lead, baseline)
   })
+  return true // (t3code) Only text reaching the picture invalidates its signature.
 }
 
 let scratch: HTMLCanvasElement | undefined
@@ -773,10 +776,14 @@ function layerOf(style: CSSStyleDeclaration, inFlexOrGrid: boolean): [layer: num
 
 // (t3code) A solid dialog is the back of the scene, including for its triggers and lenses.
 export function captureRoot(host: Element | null, selector = '[data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]') {
-  return host?.closest(selector) ?? document.body
+  return host?.closest(selector) ?? host?.ownerDocument.body ?? document.body
 }
 
 export type DomSnapshotOptions = {
+  /** (t3code) Refraction only. Commit what was sampled once the whole walk succeeds. */
+  scene?: LiveWatcher | null
+  /** (t3code) Rims sample neighbouring colours without mirroring later clear glass back. */
+  reflection?: boolean
   /**
    * The viewport point that lands on the context's origin, in CSS px.
    * Pass a `getBoundingClientRect()` result; only `left` and `top` are read.
@@ -794,16 +801,20 @@ export type DomSnapshotOptions = {
   skip?: (element: Element) => boolean
   /**
    * (t3code) The glass the picture is for. What lies over it is left out, so it cannot stay in the
-   * picture once it has gone (a dialog, a popup, a toast, a panel dragged over it): glass later in the
-   * document, and boxes that CSS stacks over the glass, by z-index and then document order.
+   * picture once it has gone (a dialog, a popup, a toast, a panel dragged over it). A stacking
+   * context's z-index takes precedence over document order.
    */
   under?: Element
   /** Called when an image or an SVG that was not ready has loaded: draw again. */
   onStale?: () => void
   /** (t3code) Called when a playing video or a canvas other than glass is drawn: it may change without a DOM change. */
   onDynamic?: () => void
-  /** (t3code) Report only canvases the stacking and clipping walk actually painted. */
-  onCanvas?: (canvas: HTMLCanvasElement) => void
+  /** (t3code) A video can enter the capture before its first frame is decoded. */
+  onSource?: (source: HTMLCanvasElement | HTMLVideoElement) => void
+  /** (t3code) Boxes culled at the boundary of a live capture, for later text edits. */
+  outside?: WeakMap<Element, DOMRect> | undefined
+  /** (t3code) Rounded ancestors can cut into an otherwise rectangular scroll viewport. */
+  viewport?: { element: Element; inset: number }
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
@@ -887,9 +898,21 @@ const blurs = new WeakMap<HTMLCanvasElement, KeptBlurs>()
  */
 function signatureOf(element: Element, style: CSSStyleDeclaration, box: Box, opacity: number) {
   if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return null
+  const measured = boxes?.get(element)
+  const geometry = [element.localName, box.x, box.y, box.w, box.h, opacity].join('|')
+  if (measured?.ink) return geometry + '|' + measured.ink
   const backgrounds = style.backgroundImage
   if (backgrounds !== 'none' && imagesOf(style).some((image) => image?.kind === 'url' && !(imageCopy(image.src).complete && imageCopy(image.src).naturalWidth > 0))) return null
-  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.maskRepeat, style.clipPath, style.overflow].join('|')
+  // (t3code) Only read the sizing, placement and ink of layers the box can paint.
+  const border = style.borderWidth
+  const mask = style.maskImage || style.webkitMaskImage
+  const parts = [style.color, style.backgroundColor, style.backgroundClip, style.borderRadius, style.backdropFilter, style.clipPath, style.overflow, backgrounds, border, mask]
+  if (backgrounds !== 'none') parts.push(style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment)
+  if (border !== '0px') parts.push(style.borderStyle, style.borderColor)
+  if (mask && mask !== 'none') parts.push(style.maskSize, style.maskPosition, style.maskRepeat)
+  const ink = parts.join('|')
+  if (measured) measured.ink = ink
+  return geometry + '|' + ink
 }
 
 let locale: { of: string; is: string | undefined } | undefined
@@ -909,8 +932,29 @@ function localeOf(lang: string) {
 // (t3code) The lazy controls renderer notifies consumers when it replaces these pixels.
 export const glassControlCanvases = new WeakSet<HTMLCanvasElement>()
 
+// (t3code) Multiple readers often cross the same ordinary DOM in one synchronous
+// paint pass. Glass can move its own subtree during that pass, so measure it afresh.
+type MeasuredBox = {
+  style: CSSStyleDeclaration
+  rect: DOMRect
+  position: string
+  layer?: ReturnType<typeof layerOf>
+  ink?: string
+}
+let boxes: Map<Element, MeasuredBox> | undefined
+export function withGlassMeasurements(paint: () => void) {
+  boxes = new Map()
+  try {
+    paint()
+  } finally {
+    boxes = undefined
+  }
+}
+
 export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: DomSnapshotOptions) {
   const { origin, region, pinnedIn, skip, under, onStale, onDynamic, cacheKey = document.documentElement.className, found, keepBlurs } = options
+  const capture = options.scene?.begin(root, region)
+  const outside = capture?.outside ?? options.outside
   const originX = origin.left
   const originY = origin.top
   // (t3code) All the walk has painted so far, as text, for a kept blur to be checked against (see
@@ -944,12 +988,17 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
   const range = document.createRange()
 
   const walk = (element: Element, parentOpacity: number, isDeferred = false, style = getComputedStyle(element), measured?: DOMRect) => {
-    if (skip?.(element)) return
+    // (t3code) A morphing popup is skipped from outside, but its own controls
+    // need the surface canvas painted underneath them.
+    if (skip?.(element) && !(path.has(element) && element.matches('[data-glass-popup][data-glass-skip]'))) return
     // (t3code) An Electron <webview> shows a page from another process that cannot be read. Its own
     // background (bg-white) is only seen before that page paints: drawn here, it whitened the glass.
     if (element.localName === 'webview') return
     // (Each of these is read once: a computed value is worked out again on every read.)
     const display = style.display
+    // (t3code) A hidden or boxless row can acquire a box and push its siblings
+    // into the picture. Record it before any of the no-paint exits below.
+    if (measured || display === 'contents' || display === 'none') capture?.seen.set(element, measured)
     if (display === 'none' || style.visibility === 'hidden') return
     const opacity = parentOpacity * Number(style.opacity)
     if (opacity < 0.01) return
@@ -977,31 +1026,42 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           children.push({ node, childStyle: null, layer: 1, z: 0 })
           continue
         }
-        const childStyle = getComputedStyle(node)
+        let cached = boxes?.get(node)
+        const childStyle = cached?.style ?? getComputedStyle(node)
         // Most siblings on the way down to the region lie outside it, and nothing of such a box is
         // painted (see `walk`): it is left out here, before its place among its siblings is worked
         // out, which takes most of what is read of an element. Kept whatever its box: an element
         // pinned to the viewport (it is met again at the end, and reported in `found`) and one
         // without a box of its own (`display: contents`).
         let rect: DOMRect | undefined
-        const position = childStyle.position
-        if (position !== 'fixed' && position !== 'sticky' && childStyle.display !== 'contents') {
-          rect = node.getBoundingClientRect()
+        const position = cached?.position ?? childStyle.position
+        if (cached || (position !== 'fixed' && position !== 'sticky' && childStyle.display !== 'contents')) {
+          rect = cached?.rect ?? node.getBoundingClientRect()
+          if (!cached && boxes && !node.closest('[data-glass-host], [data-glass-popup], [data-glass-anchor]')) {
+            cached = { style: childStyle, rect, position }
+            boxes.set(node, cached)
+          }
           // (t3code) An empty box that lets its content spill out is kept: a portal's container
           // (Base UI's, empty) holds every menu, popover and dialog, all pinned or positioned.
-          if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) continue
+          if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) {
+            outside?.set(node, rect)
+            if (capture && position === 'absolute') (capture.absolute ??= new WeakSet()).add(node) // (t3code)
+            continue
+          }
         }
-        const [layer, z] = layerOf(childStyle, inFlexOrGrid)
+        const [layer, z] = cached ? (cached.layer ??= layerOf(childStyle, inFlexOrGrid)) : layerOf(childStyle, inFlexOrGrid)
         // (t3code) Tinted glass reads nothing of the page, so clear glass beside it (not under it) can
         // show it on both sides without the two feeding back.
         if (under && !(node.hasAttribute('data-glass-tinted') && rect && underRect && !overlaps(rect, underRect))) {
-          // (t3code) Later glass is left out wherever it paints: two live glasses that saw each other
-          // would feed back until both were one colour.
-          if (node.hasAttribute('data-glass-host') && follows(node)) continue
+          // (t3code) Preserve the one-way mirror order. A later clear neighbour can
+          // refract this rim, so reflecting it back would start another fade.
+          if (options.reflection && node.hasAttribute('data-glass-host') && follows(node)) continue
           const against = path.get(element) ?? branch.get(element)
           if (against !== undefined && node !== under && !path.has(node)) {
             const own = stackZ(childStyle, inFlexOrGrid)
-            if (own === null && position === 'static') branch.set(node, against)
+            // (t3code) Glass in a lower stacking context may mount later. At equal
+            // depth only the later surface reads the earlier one, never both ways.
+            if (own === null && position === 'static' && !node.hasAttribute('data-glass-host')) branch.set(node, against)
             else {
               if ((own ?? 0) > against || ((own ?? 0) === against && follows(node))) continue
               if (own === null) branch.set(node, against)
@@ -1015,9 +1075,8 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       for (const { node, childStyle, rect } of children) {
         if (childStyle) walk(node as Element, opacity, false, childStyle, rect)
         else if (node.nodeType === Node.TEXT_NODE) {
-          if ((node as Text).data.trim()) beneath = null // (t3code) see `keepBlurs`; blank text paints nothing
           ctx.globalAlpha = opacity
-          drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)
+          if (drawText(ctx, node as Text, style, originX, originY, lang, intersects, range)) beneath = null // (t3code)
         }
       }
     }
@@ -1034,6 +1093,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       return
     }
     if (!intersects(rect)) return
+    if (!measured) capture?.seen.set(element, rect) // (t3code)
     if (found) {
       // (t3code) Negative-z fixed elements (wallpaper) paint inline rather than deferred, so count them
       // as touched pinned elements; otherwise `page.painted` stays empty and breaks `holds`/`rides`.
@@ -1058,12 +1118,20 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       // A mask that is one gradient weighs the element against what is under it.
       const mask = maskOf(style, box)
       // (t3code) What this box's backdrop blur is checked against (see `keepBlurs`).
+      const before = beneath
       const own = beneath === null ? null : signatureOf(element, style, box, opacity)
       const blurKey = own === null ? null : `${beneath}#${own}`
-      beneath = blurKey === null ? null : `${blurKey}(`
+      const open = blurKey === null ? null : `${blurKey}(`
+      beneath = open
       if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren, blurKey))
       else paintBox(element, style, rect, box, opacity, drawChildren, blurKey)
-      if (beneath !== null) beneath += ')'
+      if (beneath !== null) {
+        // (t3code) A spacer can move every time the stream grows. Its clip only
+        // matters if something inside painted. A mask also rewrites the backdrop.
+        if (beneath === open && !mask && style.backgroundImage === 'none' && !isVisibleColor(style.backgroundColor) &&
+            style.borderWidth === '0px' && style.backdropFilter === 'none') beneath = before
+        else beneath += ')'
+      }
     } finally {
       if (shape) ctx.restore()
     }
@@ -1151,9 +1219,15 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     }
     if (element instanceof HTMLCanvasElement) {
       if (element.width && element.height && isClean(element)) {
-        if (!element.parentElement?.hasAttribute('data-glass-host') && !glassControlCanvases.has(element)) onDynamic?.() // (t3code)
+        const glass = isGlassCanvas(element)
+        if (glass && capture && under && element.parentElement?.contains(under)) capture.nested = true
+        if (!glass && !glassControlCanvases.has(element)) {
+          if (capture) capture.dynamic = true
+          onDynamic?.()
+        }
         ctx.drawImage(element, box.x, box.y, box.w, box.h)
-        options.onCanvas?.(element)
+        capture?.sources.add(element)
+        options.onSource?.(element)
       }
       return
     }
@@ -1166,9 +1240,14 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       return
     }
     if (element instanceof HTMLVideoElement) {
+      capture?.sources.add(element)
+      options.onSource?.(element) // (t3code)
       // The current frame; `live` glass follows the playback.
       if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) {
-        if (!element.paused && !element.ended) onDynamic?.() // (t3code)
+        if (!element.paused && !element.ended) {
+          if (capture) capture.dynamic = true
+          onDynamic?.()
+        }
         drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, rounded(), style)
       }
       return
@@ -1177,7 +1256,13 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     if (clips) {
       ctx.save()
       ctx.beginPath()
-      ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
+      const radius = rounded()
+      const viewport = options.viewport
+      if (viewport && isRounded(radius) && element.contains(viewport.element)) {
+        const inset = typeof radius === 'number' ? radius : Math.max(...radius.map((corner) => Math.max(corner.x, corner.y)))
+        viewport.inset = Math.max(viewport.inset, inset)
+      }
+      ctx.roundRect(box.x, box.y, box.w, box.h, radius)
       ctx.clip()
     }
     drawChildren()
@@ -1192,6 +1277,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     walk(deferred[i].element, deferred[i].opacity, true)
   }
   ctx.globalAlpha = 1
+  if (capture) options.scene!.commit(capture)
   return beneath // (t3code) Complete picture signature, or null if any source fell outside it.
 }
 
@@ -1208,6 +1294,7 @@ export function drawAround(
 ) {
   drawDom(ctx, root, {
     ...options,
+    reflection: true,
     origin: box,
     region: { left: box.left - reach, top: box.top - reach, right: box.left + box.width + reach, bottom: box.top + box.height + reach },
   })

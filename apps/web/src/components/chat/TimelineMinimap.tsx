@@ -280,8 +280,7 @@ export function TimelineMinimap({
                 className="pointer-events-none absolute left-8 w-80 -translate-y-1/2"
                 style={{ top: `${activeTopPercent}%` }}
               >
-                {/* A liquid glass card with a tooltip's corner; `live`: it follows the pointer. */}
-                <GlassCard live className="block rounded-2xl p-3 text-left text-popover-foreground">
+                <GlassCard className="block rounded-2xl p-3 text-left text-popover-foreground">
                   <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium leading-5">
                     {activeItem.userText ?? <T>User message</T>}
                   </span>

@@ -26,7 +26,7 @@ export type GlassCardProps = {
   tint?: number
   /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3). `0` shows it sharp. */
   blur?: number
-  /** (t3code) Watch for changes behind the card while visible. */
+  /** (t3code) Automatic by default. True also follows nearby pointer motion, false opts out. */
   live?: boolean
   /** (t3code) Nothing scrolls behind the card (see GlassLayer's `still`). */
   still?: boolean
@@ -82,7 +82,7 @@ const fallback: Record<GlassMaterial, string> = {
   tinted: '',
 }
 
-export function GlassCard({ children, material = 'clear', tint, blur = BLUR, live = false, still = false, off = false, optics, className = '', style, ...rest }: GlassCardProps) {
+export function GlassCard({ children, material = 'clear', tint, blur = BLUR, live, still = false, off = false, optics, className = '', style, ...rest }: GlassCardProps) {
   // Rounded unless you bring your own corners: any `rounded-*` class replaces the default
   // (the stylesheet's order, not the class order, would otherwise decide which one wins).
   const corners = /(^|\s)!?rounded-/.test(className) ? '' : 'rounded-[28px]'

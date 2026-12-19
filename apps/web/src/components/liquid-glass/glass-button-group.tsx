@@ -70,7 +70,7 @@ export type GlassButtonGroupProps = {
   tint?: number
   /** (t3code) Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 0, sharp). */
   blur?: number
-  /** (t3code) Watch the backdrop while visible (GlassLayer). */
+  /** (t3code) Automatic by default. True also follows nearby pointer motion, false opts out. */
   live?: boolean
   /** (t3code) Room kept around the group's backdrop picture so a width transition avoids per-frame DOM snapshots (GlassLayer's `slack`). */
   slack?: GlassLayerProps['slack']

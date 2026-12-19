@@ -41,7 +41,7 @@ export type GlassButtonProps = {
   pull?: boolean
   /** (t3code) Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 0, sharp). */
   blur?: number
-  /** (t3code) Watch the backdrop while visible (GlassLayer). */
+  /** (t3code) Automatic by default. True also follows nearby pointer motion, false opts out. */
   live?: boolean
   /** Render the glass on the single child element (e.g. a router `<Link>`) instead of a `<button>`. */
   asChild?: boolean
@@ -73,7 +73,7 @@ export function GlassButton({
   iconPosition = 'end',
   tint,
   pull = true,
-  live = false,
+  live,
   blur,
   asChild = false,
   tempo,

@@ -159,8 +159,7 @@ function PopoverPopup({
           data-glass-scaled={variant === "panel-slide" || undefined}
           data-slot="popover-popup"
           {...(glass && { "data-glass-popup": "", "data-glass-skip": "" })}
-          // A liquid glass card in place of the fill, border and shadow; `live`, as every popup.
-          render={surface ? <GlassCard live /> : undefined}
+          render={surface ? <GlassCard /> : undefined}
           {...props}
         >
           {glass ? <GlassPopupSurface popup={glass} /> : null}

@@ -42,10 +42,9 @@ import {
   useTraitsSelection,
 } from "./TraitsPicker";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { getGlassEngine } from "../liquid-glass/engine";
 import { GlassCard } from "../liquid-glass/glass-card";
 import { followGlass } from "../liquid-glass/glass-layer";
-import { GlassLens } from "../liquid-glass/glass-lens";
+import { canDragGlassLens, GlassLens } from "../liquid-glass/glass-lens";
 import { GlassPopupText } from "../liquid-glass/glass-popup";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
@@ -253,7 +252,7 @@ function EffortNudge(props: {
     >
       {shown ? (
         // The app's tooltip look: rounded-2xl is over half the tip's height, so it draws as a capsule.
-        <GlassCard live className="rounded-2xl px-2.5 py-1 text-xs font-semibold whitespace-nowrap">
+        <GlassCard className="rounded-2xl px-2.5 py-1 text-xs font-semibold whitespace-nowrap">
           {/* Drawn from an attribute so the trigger carries no hidden text. */}
           <span
             data-label={props.label}
@@ -464,8 +463,7 @@ function EffortSlider(props: {
     const choice = choices[Math.min(last, Math.max(0, next))];
     if (choice && choice.id !== value) props.onPick(choice.id);
   };
-  // The lens drags the level itself, but not without WebGL2 or under reduced motion: then the
-  // level under the pointer is picked as it moves.
+  // Without an active lens, pick the level under the pointer as it moves.
   const dragPointer = useRef<number | null>(null);
   const pickAt = (track: HTMLElement, clientX: number) => {
     const buttons = track.querySelectorAll<HTMLElement>('[role="radio"]');
@@ -533,14 +531,7 @@ function EffortSlider(props: {
           onKeyDownCapture={moveBetweenRows}
           onKeyDown={onKeyDown}
           onPointerDown={(event) => {
-            if (locked || event.button !== 0) return;
-            if (
-              getGlassEngine(event.currentTarget) &&
-              !(event.currentTarget.ownerDocument.defaultView ?? window).matchMedia(
-                "(prefers-reduced-motion: reduce)",
-              ).matches
-            )
-              return;
+            if (locked || event.button !== 0 || canDragGlassLens(event.currentTarget)) return;
             if (dragPointer.current !== null) return;
             dragPointer.current = event.pointerId;
             event.currentTarget.setPointerCapture(event.pointerId);

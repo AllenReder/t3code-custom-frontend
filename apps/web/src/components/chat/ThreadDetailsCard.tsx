@@ -201,9 +201,6 @@ export function ThreadDetailsCard({
   ]);
   const card = (
     <GlassCard
-      // `live` only as a popover, over the chat that may stream beneath it; docked, only the
-      // background lies behind the card, so its glass is read once and kept.
-      live={mode === "popover"}
       // Docked, it sits in the gutter the chat keeps clear of it: nothing scrolls behind it.
       still={mode === "inline"}
       className={cn(

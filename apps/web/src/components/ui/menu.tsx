@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import type * as React from "react";
 
 import { GlassCard } from "~/components/liquid-glass/glass-card";
+import { followGlass } from "~/components/liquid-glass/glass-layer";
 import { regrowMenu, shrinkMenu } from "~/contextMenuMotion";
 import { cn } from "~/lib/utils";
 import { buttonVariants } from "./button";
@@ -46,13 +47,14 @@ function GrowingMenuCard({
     // Before paint, so the first frame is already small; base-ui waits for the shrink to unmount.
     if (open) regrowMenu(card, rows, 0.2);
     else shrinkMenu(card, rows, () => {});
+    if (card.hasAttribute("data-glass-scaled")) followGlass(card);
   }, [open]);
   const setRef = (node: HTMLDivElement | null) => {
     own.current = node;
     if (typeof ref === "function") return ref(node);
     if (ref) ref.current = node;
   };
-  return <GlassCard {...props} className={className} ref={setRef} live />;
+  return <GlassCard {...props} className={className} ref={setRef} />;
 }
 
 function renderGrowingMenuCard(props: React.ComponentProps<"div">, state: { open: boolean }) {
@@ -112,8 +114,7 @@ function MenuPopup({
             className,
           )}
           data-slot="menu-popup"
-          // A liquid glass card in place of the fill, border and shadow; `live`, as every popup.
-          render={grow ? renderGrowingMenuCard : <GlassCard live />}
+          render={grow ? renderGrowingMenuCard : <GlassCard />}
           {...props}
         >
           <div

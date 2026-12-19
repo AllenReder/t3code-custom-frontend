@@ -114,7 +114,6 @@ function MainSurface({
       data-composer-card={glass ? "" : "frosted"}
       ref={ref}
       off={!glass}
-      live
       className={composerMainSurfaceClassName(cn(!glass && frostedClasses, className))}
     />
   );

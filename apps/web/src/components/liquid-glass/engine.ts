@@ -17,7 +17,8 @@
 // COPY THIS FILE VERBATIM. Do not rewrite or "simplify" the shader: the look comes
 // from the exact constants below. MIT — https://github.com/bilalgursen/liquid-glass
 
-import { notifyLiveGlassDraw } from './live-scene' // (t3code)
+import { withGlassMeasurements } from './dom-snapshot' // (t3code)
+import { notifyLiveGlassDraw, type LiveWatcher } from './live-scene' // (t3code)
 
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
@@ -213,6 +214,8 @@ export type GlassLens = {
 }
 
 export type GlassView = {
+  /** (t3code) Lower canvases sampled by the last complete refraction. */
+  scene?: LiveWatcher | null
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D
   dirty: boolean
@@ -231,6 +234,8 @@ export type GlassView = {
    * whoever changes the surroundings some other way sets `'changed'`.
    */
   around?: 'moving' | 'changed'
+  /** (t3code) An independent scroller actually overlaps this view, not just its mirror. */
+  scrollingUnder?: boolean
   visible: boolean
   /** Advance springs; return true while anything still moves. */
   step: (dt: number, reducedMotion: boolean) => boolean
@@ -2305,6 +2310,7 @@ function createEngine(): GlassEngine | null {
   const shown = new WeakMap<GlassView, { sent: number[]; box: string }>()
 
   const views = new Set<GlassView>()
+  const byCanvas = new WeakMap<Element, GlassView>() // (t3code)
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   let dead = false
 
@@ -2611,7 +2617,7 @@ function createEngine(): GlassEngine | null {
     v: GlassView
     m: GlassLens
     host: Element
-    /** (t3code) The page or the portal it is in (see `layerOf`). */
+    /** (t3code) The interaction surface it is in (see `layerOf`). */
     layer: Element
     /** Screen px per canvas px, and the lens centre on screen (the canvas's own (cx, cy)). */
     g: number
@@ -2643,12 +2649,11 @@ function createEngine(): GlassEngine | null {
     const deep = Math.max(0.01, MIRROR.depth) * Math.max(1, Math.min(m.hx, m.hy, reached || Infinity))
     return { deep, reach: mirrorOf(m) > 0 && m.reflection ? reached : 0, soft: Math.max(0, MIRROR.soft) * reached }
   }
-  /**
-   * (t3code) The page or the portal (a dialog, a menu, a toast) a host is in: its ancestor that is a child
-   * of <body>. Buttons in different ones never melt: a dialog's button would reach for the page's
-   * buttons it covers.
-   */
+  // (t3code) A portal may hold several menus or toasts. Buttons melt within
+  // their own surface, never with controls in another one behind it.
   const layerOf = (host: Element) => {
+    const surface = host.parentElement?.closest('[data-glass-host], [data-glass-popup], [data-slot$="-popup"]')
+    if (surface) return surface
     let el = host
     while (el.parentElement && el.parentElement !== el.ownerDocument.body) el = el.parentElement
     return el
@@ -2869,6 +2874,7 @@ function createEngine(): GlassEngine | null {
     if (!on) shown.set(v, (on = { sent: [], box: '' }))
     if (!m || m.width < 2 || m.height < 2) {
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
+      if (on.sent.length) notifyLiveGlassDraw(v.canvas) // (t3code) The lens disappeared.
       on.sent.length = 0
       return
     }
@@ -3031,6 +3037,11 @@ function createEngine(): GlassEngine | null {
             AROUND_EVERY - (now - a.at),
           )
       } else if (a.due) {
+        // (t3code) A fade frame can take this picture before the scheduled retry fires.
+        if (a.timer) {
+          clearTimeout(a.timer)
+          a.timer = 0
+        }
         a.due = false
         if (around.canvas.width !== aw || around.canvas.height !== ah) {
           around.canvas.width = aw
@@ -3316,7 +3327,7 @@ function createEngine(): GlassEngine | null {
       v.ctx.drawImage(glCanvas, only.x, glCanvas.height - devH + only.y, only.w, only.h, only.x, only.y, only.w, only.h)
     } else v.ctx.drawImage(glCanvas, 0, glCanvas.height - devH, devW, devH, 0, 0, devW, devH)
     // (t3code) Live glass over this one sees it in its picture: the frame just drawn may change that.
-    if (!kept) notifyLiveGlassDraw(v.canvas)
+    notifyLiveGlassDraw(v.canvas)
     v.drawn?.()
   }
 
@@ -3375,7 +3386,9 @@ function createEngine(): GlassEngine | null {
       }
       nears.clear()
     }
-    const due: { v: GlassView; refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean }[] = []
+    const due = new Map<GlassView, { refresh: boolean; repaint: boolean; kept: boolean; lightOnly: boolean }>()
+    const lensOf = new Map<GlassView, GlassLens | null>()
+    let measureButtons = false
     /** A picture of the surroundings was asked for on this frame (`around`), and other glass waits for the next frame to ask for its own. */
     let walked = false
     let waiting = false
@@ -3420,20 +3433,42 @@ function createEngine(): GlassEngine | null {
         v.repaint = false
         // Only the light moved: the layers are as they were, so they are not painted again.
         const lightOnly = !(moving || glowing || refresh || again)
-        if (melts) due.push({ v, refresh, repaint: moving || refresh || again, kept, lightOnly })
-        else draw(v, refresh, moving || refresh || again, undefined, kept, lightOnly)
+        due.set(v, { refresh, repaint: moving || refresh || again, kept, lightOnly })
+        if (melts) measureButtons = true
       }
     }
-    if (melting && (due.length || regroup)) {
-      const lensOf = new Map<GlassView, GlassLens | null>()
-      for (const d of due) lensOf.set(d.v, d.v.lens(d.refresh))
+    if (melting && (measureButtons || regroup)) {
+      for (const [v, d] of due) if (v.button === true) lensOf.set(v, v.lens(d.refresh))
       const { changed, regrouped } = cohere(lensOf)
-      // A button whose neighbours moved is drawn again too; one that melts into other glass now (or
-      // no longer) paints what lies behind it again, leaving that glass out (or taking it back in).
-      for (const d of due) draw(d.v, d.refresh, d.repaint || regrouped.has(d.v), lensOf.get(d.v), d.kept, d.lightOnly && !changed.has(d.v) && !regrouped.has(d.v))
-      // (t3code) Non-due neighbours whose `near` set did not change only need fresh uniforms, not a backdrop re-snapshot.
-      for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v), !regrouped.has(v))
+      for (const v of changed) {
+        if (!v.visible) continue
+        const d = due.get(v) ?? { refresh: false, repaint: false, kept: true, lightOnly: false }
+        d.lightOnly = false
+        due.set(v, d)
+      }
+      for (const v of regrouped) {
+        if (v.visible) v.repaint = true
+      }
     }
+    // (t3code) Mount order need not be paint order. A source finishing this frame
+    // can wake an otherwise idle reader, even a card over a melting button.
+    const visited = new Set<GlassView>()
+    const present = (v: GlassView) => {
+      if (visited.has(v) || !v.visible) return
+      visited.add(v)
+      if (v.scene) for (const source of v.scene.sources) {
+        const lower = byCanvas.get(source)
+        if (lower) present(lower)
+      }
+      const d = due.get(v)
+      if (!d && !v.repaint) return
+      const repaint = v.repaint || !!d?.repaint
+      v.repaint = false
+      draw(v, !!d?.refresh, repaint, lensOf.get(v), !repaint && d?.kept, !repaint && d?.lightOnly)
+    }
+    withGlassMeasurements(() => {
+      for (const v of views) present(v)
+    })
     // A view may have woken the engine during this frame (a popup that has just gone back in
     // does): the next frame is then already asked for, and asking again would start a second
     // loop beside this one, for as long as anything on the page moves.
@@ -3495,11 +3530,20 @@ function createEngine(): GlassEngine | null {
     for (const v of scrolling.beside) {
       if (!views.has(v)) continue
       v.around = 'changed'
+      // (t3code) A stationary control can still hold a throttled mid-scroll
+      // backdrop when the glass under it stops drawing.
+      if (v.scrollingUnder) v.repaint = true
+      v.scrollingUnder = false
       any = true
     }
     scrolling.beside.clear()
     if (any) wake()
   }
+  // (t3code) A new engine takes over after context loss. Global listeners would keep this one alive.
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  const capture = { capture: true, signal }
+  const passiveCapture = { passive: true, capture: true, signal }
   window.addEventListener(
     'scroll',
     (e) => {
@@ -3510,11 +3554,12 @@ function createEngine(): GlassEngine | null {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined
         for (const [v, a] of mirrored) {
-          if (!v.visible || !a.w || scrolling.beside.has(v) || box.contains(v.canvas)) continue
+          if (!v.visible || !a.w || v.scrollingUnder || box.contains(v.canvas)) continue
           b ??= box.getBoundingClientRect()
           const c = v.canvas.getBoundingClientRect()
           if (!(b.right > c.left - a.reach && b.left < c.right + a.reach && b.bottom > c.top - a.reach && b.top < c.bottom + a.reach)) continue
           scrolling.beside.add(v)
+          v.scrollingUnder = b.right > c.left && b.left < c.right && b.bottom > c.top && b.top < c.bottom
           v.around = 'moving'
         }
       }
@@ -3522,7 +3567,7 @@ function createEngine(): GlassEngine | null {
       scrolling.at = e.timeStamp
       if (!scrolling.timer) scrolling.timer = window.setTimeout(rested, AROUND_REST)
     },
-    { passive: true, capture: true },
+    passiveCapture,
   )
 
   window.addEventListener(
@@ -3535,13 +3580,13 @@ function createEngine(): GlassEngine | null {
       pointer.moved = true
       wake()
     },
-    { passive: true },
+    { passive: true, signal },
   )
   document.documentElement.addEventListener('pointerleave', () => {
     pointer.active = false
     pointer.moved = true
     wake()
-  })
+  }, { signal })
   // Pull (PULL): a press holds the innermost glass under it that asks to be pulled, and it is
   // followed over the whole window until it lets go.
   window.addEventListener(
@@ -3572,7 +3617,7 @@ function createEngine(): GlassEngine | null {
       held.held = true
       wake()
     },
-    { passive: true, capture: true },
+    passiveCapture,
   )
   window.addEventListener(
     'pointermove',
@@ -3584,7 +3629,7 @@ function createEngine(): GlassEngine | null {
         wake()
       }
     },
-    { passive: true, capture: true },
+    passiveCapture,
   )
   const unhold = (e: PointerEvent) => {
     for (const [v, p] of pulls) {
@@ -3593,8 +3638,8 @@ function createEngine(): GlassEngine | null {
       wake()
     }
   }
-  window.addEventListener('pointerup', unhold, { passive: true, capture: true })
-  window.addEventListener('pointercancel', unhold, { passive: true, capture: true })
+  window.addEventListener('pointerup', unhold, passiveCapture)
+  window.addEventListener('pointercancel', unhold, passiveCapture)
   // Pointer light (LIGHT): where the lighting pointer is, what it is over and whether it is held.
   // Which glass that lights is decided when each glass is drawn, so every change asks for a frame.
   const lightMoved = () => {
@@ -3611,7 +3656,7 @@ function createEngine(): GlassEngine | null {
       beam.over = e.target
       lightMoved()
     },
-    { passive: true, capture: true },
+    passiveCapture,
   )
   window.addEventListener(
     'pointerdown',
@@ -3623,16 +3668,17 @@ function createEngine(): GlassEngine | null {
       beam.id = e.pointerId
       lightMoved()
     },
-    { passive: true, capture: true },
+    passiveCapture,
   )
   const lift = (e: PointerEvent) => {
     if (e.pointerId !== beam.id) return
     beam.id = -1
+    beam.over = null // (t3code) Release the pressed element with the pointer.
     for (const s of lights.values()) s.press = false
     lightMoved()
   }
-  window.addEventListener('pointerup', lift, { passive: true, capture: true })
-  window.addEventListener('pointercancel', lift, { passive: true, capture: true })
+  window.addEventListener('pointerup', lift, passiveCapture)
+  window.addEventListener('pointercancel', lift, passiveCapture)
   // A button's flash (GLOW): a press lights the innermost button under it where it lands, and
   // holds it until that pointer lets go; Space or Enter lights the focused button's centre.
   window.addEventListener(
@@ -3656,7 +3702,7 @@ function createEngine(): GlassEngine | null {
       const f = hit && flash(hit, e.clientX, e.clientY, hit.button === true ? undefined : (chosen ?? undefined))
       if (f) f.by = e.pointerId
     },
-    { passive: true, capture: true },
+    passiveCapture,
   )
   const unflash = (e: PointerEvent) => {
     for (const f of flashes.values()) {
@@ -3665,8 +3711,8 @@ function createEngine(): GlassEngine | null {
       wake()
     }
   }
-  window.addEventListener('pointerup', unflash, { passive: true, capture: true })
-  window.addEventListener('pointercancel', unflash, { passive: true, capture: true })
+  window.addEventListener('pointerup', unflash, passiveCapture)
+  window.addEventListener('pointercancel', unflash, passiveCapture)
   const flashKey = (e: KeyboardEvent) => {
     if (e.key !== ' ' && e.key !== 'Enter') return
     const down = e.type === 'keydown'
@@ -3701,15 +3747,15 @@ function createEngine(): GlassEngine | null {
     }
     wake()
   }
-  window.addEventListener('keydown', flashKey, true)
-  window.addEventListener('keyup', flashKey, true)
+  window.addEventListener('keydown', flashKey, capture)
+  window.addEventListener('keyup', flashKey, capture)
   window.addEventListener(
     'focusout',
     () => {
       for (const f of flashes.values()) f.key = false
       wake()
     },
-    true,
+    capture,
   )
   // Space or Enter on the focused control lights the middle of its glass while the key is down.
   const key = (e: KeyboardEvent) => {
@@ -3727,27 +3773,33 @@ function createEngine(): GlassEngine | null {
     }
     wake()
   }
-  window.addEventListener('keydown', key, true)
-  window.addEventListener('keyup', key, true)
+  window.addEventListener('keydown', key, capture)
+  window.addEventListener('keyup', key, capture)
   window.addEventListener(
     'focusout',
     () => {
       for (const s of lights.values()) s.key = false
       wake()
     },
-    true,
+    capture,
   )
   // Theme switches (class="dark", data-theme, color-scheme) re-read every colour.
-  new MutationObserver(invalidateAll).observe(document.documentElement, {
+  const themeObserver = new MutationObserver(invalidateAll)
+  themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class', 'data-theme', 'style'],
   })
-  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)
+  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll, { signal })
   // A radial bend scales with the viewport.
-  window.addEventListener('resize', invalidateAll, { passive: true })
+  window.addEventListener('resize', invalidateAll, { passive: true, signal })
   glCanvas.addEventListener('webglcontextlost', () => {
     dead = true
+    lifetime.abort()
+    themeObserver.disconnect()
+    cancelAnimationFrame(raf)
+    clearTimeout(scrolling.timer)
+    for (const a of mirrored.values()) clearTimeout(a.timer)
     for (const v of views) {
       v.lost()
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
@@ -3762,16 +3814,19 @@ function createEngine(): GlassEngine | null {
     pulls.clear()
     startCoast()
     engine = undefined
-  })
+  }, { signal })
 
   return {
     add: (v) => {
       views.add(v)
+      byCanvas.set(v.canvas, v)
       meltsChanged = true
       wake()
     },
     remove: (v) => {
       views.delete(v)
+      byCanvas.delete(v.canvas)
+      scrolling.beside.delete(v)
       lights.delete(v)
       flashes.delete(v)
       // The glass that melted into it lets go.

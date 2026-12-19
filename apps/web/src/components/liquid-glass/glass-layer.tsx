@@ -171,7 +171,7 @@ export type GlassLayerProps = {
   blur?: number
   /** Clear glass: CSS selector of the ancestor whose content is refracted (default: the page). */
   backdrop?: string
-  /** (t3code) Watch for changes behind clear glass while it is visible. */
+  /** (t3code) Omit for automatic sampling. True also tracks nearby pointer motion, false opts out. */
   live?: boolean
   /**
    * (t3code) Clear glass beside the content that scrolls, never over it (a card docked in a gutter):
@@ -553,7 +553,7 @@ export function GlassLayer({
   tint = 0.6,
   blur = 0,
   backdrop,
-  live = false,
+  live,
   still = false,
   slack = 0,
   except,
@@ -584,9 +584,9 @@ export function GlassLayer({
   const stillRef = useRef(still)
   stillRef.current = still
   const pokeRef = useRef<(() => void) | null>(null)
-  useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight, live])
+  useEffect(() => pokeRef.current?.(), [droplet, tint, blur, optics, restHeight, live, still])
   const syncLiveRef = useRef<(() => void) | null>(null) // (t3code)
-  useEffect(() => syncLiveRef.current?.(), [live])
+  useEffect(() => syncLiveRef.current?.(), [live, still])
   // A pulse plays when the value changes, never for the one the glass was mounted with.
   const pulseRef = useRef<(() => void) | null>(null)
   const pulseHoldRef = useRef(pulseHold)
@@ -617,6 +617,7 @@ export function GlassLayer({
     // (t3code) Only the solid Settings sheet carries its entire backdrop with the scroller.
     const settings = host.closest<HTMLElement>('[data-app-modal] [data-settings-page-scroll]')
     const scroller = settings && host.closest<HTMLElement>('[data-slot="scroll-area-viewport"], [data-settings-page-scroll]')
+    const nested = scroller !== settings
     const version = clear && settings ? settingsVersion(settings) : null
     if (!clear) host.dataset.glassTinted = ''
     let w = 0
@@ -665,6 +666,10 @@ export function GlassLayer({
       sx: 0,
       sy: 0,
       contentY: 0,
+      clipY: 0,
+      clipInset: 0,
+      clip: undefined as DOMRect | undefined,
+      outer: undefined as DOMRect | undefined,
       version: 0,
       inside: false,
       pinned: [] as Element[],
@@ -763,10 +768,14 @@ export function GlassLayer({
           },
         )
       : null
-    const liveOn = () => liveRef.current && view.visible
-    const syncLive = () => liveWatcher?.setEnabled(liveOn())
+    const liveOn = () => (liveRef.current ?? !stillRef.current) && view.visible
+    // (t3code) A single invalidation already requests a draw. Treating it as motion
+    // restarts the reflection fade and schedules another capture after the frame.
+    const following = () => !!liveWatcher && liveOn() && liveWatcher.active(undefined, true)
+    const syncLive = () => liveWatcher?.setEnabled(liveOn(), liveRef.current ? 'live' : 'auto')
     syncLiveRef.current = syncLive
     const view: GlassView = {
+      scene: liveWatcher,
       canvas,
       ctx,
       dirty: true,
@@ -795,7 +804,7 @@ export function GlassLayer({
           view.grow = 1
           if (colorT !== 1) view.dirty = true
           colorT = 1
-          return false
+          return following()
         }
         const greeting = settle > 0
         settle = Math.max(0, settle - dt)
@@ -832,7 +841,7 @@ export function GlassLayer({
         const fading = 1 - colorT > 0.004
         colorT = fading ? colorT + (1 - colorT) * Math.min(1, dt * 14) : 1
         syncLive()
-        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (!!liveWatcher && liveOn() && liveWatcher.active())
+        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || following()
       },
       lens: (refresh) => {
         if (refresh) {
@@ -1182,20 +1191,32 @@ export function GlassLayer({
                   // (t3code) Both samples must fit inside the clip. At either edge the
                   // stationary header or a clipped row may enter the refraction.
                   const clip = scroller?.getBoundingClientRect()
-                  const outer = scroller === settings ? clip : settings?.getBoundingClientRect()
-                  const inside = !!clip && !!outer &&
+                  const outer = nested ? settings?.getBoundingClientRect() : clip
+                  const inside = (inset: number) => !!clip && !!outer &&
                     region.top >= outer.top && region.bottom <= outer.bottom &&
                     region.left >= outer.left && region.right <= outer.right &&
                     region.top >= clip.top && region.bottom <= clip.bottom &&
-                    region.left >= clip.left && region.right <= clip.right
-                  const contentY = ly + (scroller?.scrollTop ?? 0)
-                  const withContent = page.scrolled && inside && page.inside && page.rigid &&
+                    region.left >= clip.left && region.right <= clip.right &&
+                    ((region.left >= clip.left + inset && region.right <= clip.right - inset) ||
+                      (region.top >= clip.top + inset && region.bottom <= clip.bottom - inset))
+                  // (t3code) The inner viewport must stay put in Settings content coordinates,
+                  // even when opposite scrolls leave the glass at the same screen position.
+                  const outerY = nested ? settings.scrollTop : 0
+                  const clipY = (clip?.top ?? 0) + outerY
+                  const contentY = ly + (scroller?.scrollTop ?? 0) + outerY
+                  const sameClip = !nested || (clip && page.clip && outer && page.outer &&
+                    outer.top === page.outer.top && outer.left === page.outer.left &&
+                    outer.width === page.outer.width && outer.height === page.outer.height &&
+                    clip.left === page.clip.left && Math.abs(clipY - page.clipY) < 0.05 &&
+                    clip.width === page.clip.width && clip.height === page.clip.height)
+                  const withContent = page.scrolled && page.inside && sameClip && inside(page.clipInset) && page.rigid &&
                     page.version === version?.value &&
                     !liveRef.current && !recoloured && !touching.length && !page.painted.length &&
                     sa === 1 && page.sa === 1 && page.size === `${target.width}:${target.height}` &&
                     Math.abs(dx) < 0.05 && Math.abs(contentY - page.contentY) < 0.05
                   const byScroll = page.scrolled
                   page.scrolled = false
+                  if (nested && byScroll && !withContent) page.stale = true
                   // Glass this one melts into (COHESION) is the same body now: the picture leaves it out.
                   if (page.near !== view.near) {
                     page.near = view.near
@@ -1208,9 +1229,15 @@ export function GlassLayer({
                   // phone. It takes one once the scroll has ended instead, for what the scroll brought in.
                   // (Glass inside its picture takes the next one where it comes to rest, or at once
                   // when the colour of the page itself has changed: a theme.)
-                  const aged = liveRef.current ? !!liveWatcher?.active(now) && now - page.at > 12 : now - page.at > 120
+                  // (t3code) A light-only frame can arrive long after the last
+                  // capture. For watched glass, age alone never invalidates it.
+                  const aged = liveOn()
+                    ? !!liveWatcher?.shouldRead(now, page.at, view.button && view.scrollingUnder) && (!liveRef.current || now - page.at > 12)
+                    : now - page.at > 120
                   const carried = withContent || (rides && byScroll)
-                  const again = !!page.ctx && (page.stale || (holds ? recoloured : (moved && !rides && !withContent) || (aged && !carried)))
+                  // (t3code) Even a stationary button can be looking through a moving parent.
+                  const invalidated = liveRef.current === undefined && liveOn() && aged
+                  const again = !!page.ctx && (page.stale || invalidated || (holds ? recoloured : (moved && !rides && !withContent) || (aged && !carried)))
                   let changed = again
                   clearTimeout(page.timer)
                   page.timer = 0
@@ -1225,8 +1252,10 @@ export function GlassLayer({
                     page.sx = scrollX
                     page.sy = scrollY
                     page.contentY = contentY
+                    page.clipY = clipY
+                    page.clip = clip
+                    page.outer = outer
                     page.version = version?.value ?? 0
-                    page.inside = inside
                     const rx = liveRef.current ? 0 : roomX
                     const ry = liveRef.current ? 0 : roomY
                     const ex = Math.round(rx * at.a)
@@ -1249,8 +1278,10 @@ export function GlassLayer({
                     pc2.setTransform(at.a, at.b, at.c, at.d, at.e + ex, at.f + ey)
                     if (sa !== 1) pc2.scale(1 / sa, 1 / sa) // (t3code)
                     const found = { pinned: [] as Element[], touched: false, loose: false }
-                    liveWatcher?.willPaint() // (t3code)
+                    const viewport = nested && scroller ? { element: scroller, inset: 0 } : undefined
                     const signature = drawDom(pc2, root, {
+                      viewport,
+                      scene: liveWatcher, // (t3code)
                       origin: { left: lx, top: ly },
                       region: reach,
                       keepBlurs: true, // (t3code) cleared above
@@ -1263,22 +1294,18 @@ export function GlassLayer({
                         view.dirty = true
                         engine.wake()
                       },
-                      onCanvas: scroller ? (source) => {
-                        found.loose = true
-                        liveWatcher?.sample(source)
-                      } : liveWatcher?.sample,
-                      onDynamic: () => {
-                        found.loose = true
-                        liveWatcher?.markDynamic()
-                      },
+                      onSource: scroller ? () => { found.loose = true } : undefined,
+                      onDynamic: () => { found.loose = true },
                       found,
                     })
-                    // (t3code) Streaming wakes the composer even when only the same wallpaper is underneath.
-                    // A partial signature (text, media, another canvas) always needs a new texture.
-                    if (liveRef.current && host.hasAttribute('data-composer-card')) {
+                    // (t3code) A stream can wake multiple surfaces over the same background.
+                    // A partial signature (visible text, media, another canvas) always needs a new texture.
+                    if (liveOn()) {
                       changed = signature === null || signature !== page.signature
                       page.signature = signature
                     } else page.signature = null
+                    page.clipInset = viewport?.inset ?? 0
+                    page.inside = inside(page.clipInset)
                     page.pinned = found.pinned
                     page.rigid = !found.loose
                     page.painted = []
@@ -1358,6 +1385,7 @@ export function GlassLayer({
         host.dataset.glassReady = ''
       },
       lost: () => {
+        liveWatcher?.stop()
         delete host.dataset.glassReady
         view.grow = 1
         single?.style.removeProperty('--glass-drop-x')
@@ -1500,11 +1528,10 @@ export function GlassLayer({
     // (t3code) Scrolling inside a host cannot affect its own picture.
     const stopScroll = clear ? watchGlassScroll((box, touches) => {
       if (!view.visible || host.closest('[inert], [data-glass-pause]')) return
-      if (!box) page.scrolled = true
-      else if (box === scroller) page.scrolled = true
+      if (!box || box === scroller || box === settings) page.scrolled = true
       else if (box.contains(host)) page.stale = true
-      else if (stillRef.current || host.contains(box) || !touches(canvas)) return
-      if (liveOn()) liveWatcher?.poke()
+      else if (stillRef.current || host.contains(box) || !liveWatcher?.sees(box) || !touches(canvas)) return
+      if (liveOn() && (liveRef.current || (box && !box.contains(host)))) liveWatcher?.poke()
       view.repaint = true
       engine.wake()
     }) : null
