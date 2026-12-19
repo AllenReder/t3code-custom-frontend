@@ -140,6 +140,8 @@ export function PullRequestDetailGhost({
   const changedFiles = summary?.changedFiles ?? null;
   const selectedTab =
     tabs.find((item) => item.value === activeTab)?.value ?? tabs[0]?.value ?? "summary";
+  const readingTab = activeTab !== undefined && activeTab !== "code";
+  const pulseContent = readingTab && !seed;
 
   return (
     <div
@@ -155,9 +157,15 @@ export function PullRequestDetailGhost({
       className={cn(
         "flex h-full min-h-0 flex-col overflow-hidden bg-background",
         !seed && "motion-safe:animate-skeleton",
+        pulseContent && "panel-wallpaper:animate-none",
       )}
     >
-      <div className="@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-border/60">
+      <div
+        className={cn(
+          "@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-border/60",
+          pulseContent && "panel-wallpaper:motion-safe:animate-skeleton",
+        )}
+      >
         <div className="pl-4 grid h-7 min-w-0 items-center overflow-hidden">
           <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground sm:text-xs">
             {onBack ? (
@@ -395,7 +403,11 @@ export function PullRequestDetailGhost({
       <div
         tabIndex={-1}
         data-workspace-focus-default
-        className="min-h-0 flex-1 overflow-hidden outline-none"
+        className={cn(
+          "min-h-0 flex-1 overflow-hidden outline-none",
+          readingTab && "panel-wallpaper:bg-background",
+          pulseContent && "panel-wallpaper:motion-safe:*:animate-skeleton",
+        )}
       >
         <section className="px-4 pt-2.5 pb-1">
           <div className="space-y-2">

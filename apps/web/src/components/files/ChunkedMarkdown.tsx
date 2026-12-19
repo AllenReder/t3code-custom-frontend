@@ -644,7 +644,7 @@ export function ChunkedMarkdown(props: {
         ownerDocument.addEventListener("copy", copyWholeFile);
         return () => ownerDocument.removeEventListener("copy", copyWholeFile);
       }}
-      className="flex min-h-0 flex-1 flex-col panel-wallpaper:bg-background"
+      className="flex min-h-0 flex-1 flex-col"
       onClickCapture={handleFragmentClickCapture}
       onKeyDown={selectRenderedContentOnSelectAll}
     >
