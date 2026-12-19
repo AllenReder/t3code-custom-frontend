@@ -140,8 +140,9 @@ export function PullRequestDetailGhost({
   const changedFiles = summary?.changedFiles ?? null;
   const selectedTab =
     tabs.find((item) => item.value === activeTab)?.value ?? tabs[0]?.value ?? "summary";
-  const readingTab = activeTab !== undefined && activeTab !== "code";
-  const pulseContent = readingTab && !seed;
+  // The issue panel shares this placeholder without a pull request tab.
+  const hasDetailTab = activeTab !== undefined;
+  const pulseContent = hasDetailTab && !seed;
 
   return (
     <div
@@ -405,7 +406,7 @@ export function PullRequestDetailGhost({
         data-workspace-focus-default
         className={cn(
           "min-h-0 flex-1 overflow-hidden outline-none",
-          readingTab && "panel-wallpaper:bg-background",
+          hasDetailTab && "panel-wallpaper:bg-background",
           pulseContent && "panel-wallpaper:motion-safe:*:animate-skeleton",
         )}
       >
