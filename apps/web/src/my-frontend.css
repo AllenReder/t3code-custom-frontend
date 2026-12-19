@@ -191,8 +191,9 @@ html[data-wallpaper] [data-chat-header-backdrop] {
   mask-image: linear-gradient(
     to bottom,
     black calc(100% - 3rem),
-    rgb(0 0 0 / 0.9) calc(100% - 2.25rem),
-    rgb(0 0 0 / 0.1) calc(100% - 0.75rem),
+    rgb(0 0 0 / 0.5) calc(100% - 2.5rem),
+    rgb(0 0 0 / 0.15) calc(100% - 1.75rem),
+    rgb(0 0 0 / 0.03) calc(100% - 0.875rem),
     transparent
   );
 }
@@ -367,9 +368,9 @@ html[data-wallpaper] [data-chat-column]:has(> [data-chat-header]) [data-timeline
     }
     mask: linear-gradient(
         black,
-        rgb(0 0 0 / 90%) 20%,
-        rgb(0 0 0 / 40%) 55%,
-        rgb(0 0 0 / 5%) 84%,
+        rgb(0 0 0 / 50%) 16%,
+        rgb(0 0 0 / 15%) 42%,
+        rgb(0 0 0 / 3%) 72%,
         transparent
       )
       content-box no-repeat;
