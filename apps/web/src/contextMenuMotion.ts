@@ -1,3 +1,5 @@
+import { followGlass } from "./components/liquid-glass/glass-layer";
+
 /** A damped spring from 0 to 1 as a CSS `linear()` easing, sampled until it has settled. */
 function springEasing(period: number, bounce: number) {
   const omega = (2 * Math.PI) / period;
@@ -43,6 +45,11 @@ function currentScale(menu: HTMLElement): number {
   return Number(/^matrix\(([^,]+)/.exec(getComputedStyle(menu).transform)?.[1] ?? 1);
 }
 
+function glassHostsOf(root: Element): Element[] {
+  const hosts = [...root.querySelectorAll("[data-glass-host]")];
+  return root.matches("[data-glass-host]") ? [root, ...hosts] : hosts;
+}
+
 /**
  * The menu grows out of `origin` (px from its own top left: the pointer, or a submenu's trigger;
  * null keeps its CSS transform-origin) on a spring that lands a little past full size, and its
@@ -62,10 +69,11 @@ export function growMenu(
   // Liquid glass reads the page it covers on screen while this is set, not its unscaled box.
   menu.dataset.glassScaled = "";
   const grow = menu.animate([{ transform: `scale(${fromScale})` }, { transform: "none" }], GROW);
+  followGlass(menu);
   grow.addEventListener("finish", () => {
     delete menu.dataset.glassScaled;
     // The spring's last fractional scale can round to the same capture key as full size.
-    menu.dispatchEvent(new Event("glass-repaint"));
+    for (const host of glassHostsOf(menu)) host.dispatchEvent(new Event("glass-repaint"));
   });
   openAnimations.set(menu, [
     grow,
@@ -108,6 +116,7 @@ export function shrinkMenu(menu: HTMLElement, content: HTMLElement | null, remov
     ],
     { duration: 220, easing: EASE_OUT, fill: "forwards" },
   );
+  followGlass(menu);
   const fade = content?.animate([rowsFrom, { opacity: 0, filter: rowsFrom.filter }], {
     duration: 100,
     easing: "ease-out",
