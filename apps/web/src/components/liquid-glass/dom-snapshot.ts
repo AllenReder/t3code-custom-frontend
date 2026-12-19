@@ -802,10 +802,12 @@ export type DomSnapshotOptions = {
   onStale?: () => void
   /** (t3code) Called when a playing video or a canvas other than glass is drawn: it may change without a DOM change. */
   onDynamic?: () => void
-  /** (t3code) Report only canvases the stacking and clipping walk actually painted. */
-  onCanvas?: (canvas: HTMLCanvasElement) => void
+  /** (t3code) A video can enter the capture before its first frame is decoded. */
+  onSource?: (source: HTMLCanvasElement | HTMLVideoElement) => void
   /** (t3code) Boxes culled at the boundary of a live capture, for later text edits. */
   outside?: WeakMap<Element, DOMRect> | undefined
+  /** (t3code) Rounded ancestors can cut into an otherwise rectangular scroll viewport. */
+  viewport?: { element: Element; inset: number }
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
@@ -891,7 +893,14 @@ function signatureOf(element: Element, style: CSSStyleDeclaration, box: Box, opa
   if (element instanceof SVGSVGElement || element instanceof HTMLCanvasElement || element instanceof HTMLImageElement || element instanceof HTMLVideoElement) return null
   const backgrounds = style.backgroundImage
   if (backgrounds !== 'none' && imagesOf(style).some((image) => image?.kind === 'url' && !(imageCopy(image.src).complete && imageCopy(image.src).naturalWidth > 0))) return null
-  return [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, backgrounds, style.backgroundClip, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment, style.borderWidth, style.borderStyle, style.borderColor, style.borderRadius, style.backdropFilter, style.maskImage, style.maskSize, style.maskPosition, style.maskRepeat, style.clipPath, style.overflow].join('|')
+  // (t3code) Only read the sizing, placement and ink of layers the box can paint.
+  const border = style.borderWidth
+  const mask = style.maskImage || style.webkitMaskImage
+  const parts = [element.localName, box.x, box.y, box.w, box.h, opacity, style.color, style.backgroundColor, style.backgroundClip, style.borderRadius, style.backdropFilter, style.clipPath, style.overflow, backgrounds, border, mask]
+  if (backgrounds !== 'none') parts.push(style.backgroundSize, style.backgroundPosition, style.backgroundRepeat, style.backgroundAttachment)
+  if (border !== '0px') parts.push(style.borderStyle, style.borderColor)
+  if (mask && mask !== 'none') parts.push(style.maskSize, style.maskPosition, style.maskRepeat)
+  return parts.join('|')
 }
 
 let locale: { of: string; is: string | undefined } | undefined
@@ -1158,7 +1167,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       if (element.width && element.height && isClean(element)) {
         if (!element.parentElement?.hasAttribute('data-glass-host') && !glassControlCanvases.has(element)) onDynamic?.() // (t3code)
         ctx.drawImage(element, box.x, box.y, box.w, box.h)
-        options.onCanvas?.(element)
+        options.onSource?.(element)
       }
       return
     }
@@ -1171,6 +1180,7 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
       return
     }
     if (element instanceof HTMLVideoElement) {
+      options.onSource?.(element) // (t3code)
       // The current frame; `live` glass follows the playback.
       if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) {
         if (!element.paused && !element.ended) onDynamic?.() // (t3code)
@@ -1182,7 +1192,13 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     if (clips) {
       ctx.save()
       ctx.beginPath()
-      ctx.roundRect(box.x, box.y, box.w, box.h, rounded())
+      const radius = rounded()
+      const viewport = options.viewport
+      if (viewport && isRounded(radius) && element.contains(viewport.element)) {
+        const inset = typeof radius === 'number' ? radius : Math.max(...radius.map((corner) => Math.max(corner.x, corner.y)))
+        viewport.inset = Math.max(viewport.inset, inset)
+      }
+      ctx.roundRect(box.x, box.y, box.w, box.h, radius)
       ctx.clip()
     }
     drawChildren()

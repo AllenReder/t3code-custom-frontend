@@ -387,15 +387,13 @@ function setVec3(u: Vec3, hex: string) {
 
 async function createRuntime() {
   const glCanvas = document.createElement('canvas')
-  const context = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
-  if (!context) throw new Error('WebGL2 is not available')
-  const gl = context
+  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   let glW = 0
   let glH = 0
   /** Where each member of the Lens block starts, in floats, and the block as it is sent. */
   let at: Record<(typeof UNIFORMS)[number], number>
   let block = new Float32Array(0)
-  /** False between a lost context and its return: nothing is drawn. */
+  /** (t3code) Use the 2D layers while WebGL is unavailable. */
   let alive = false
 
   /** The program, the quad and the state every draw shares. Again after a lost context comes back. */
@@ -445,7 +443,7 @@ async function createRuntime() {
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
     return true
   }
-  alive = setUp()
+  alive = !!gl && setUp() // (t3code) Keep the control's 2D layers usable without WebGL2.
 
   /** Uploads a layer into its texture (made on first use), the backdrop with its mipmaps for the blur. */
   function upload(tex: WebGLTexture | null, unit: number, layer: HTMLCanvasElement, mipmapped: boolean) {
@@ -474,11 +472,10 @@ async function createRuntime() {
   }
 
   // A lost context takes the program and every texture with it. When it comes back they are
-  // made again and every view is drawn again; until then the canvases keep their last picture.
+  // made again and every view is drawn again.
   glCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     alive = false
-    for (const v of views) glassControlCanvases.delete(v.canvas) // (t3code)
   })
   glCanvas.addEventListener('webglcontextrestored', () => {
     for (const v of views) {
@@ -603,6 +600,7 @@ async function createRuntime() {
   const lift = (e: PointerEvent) => {
     if (e.pointerId !== beam.id) return
     beam.id = -1
+    beam.over = null // (t3code) Release the pressed element with the pointer.
     for (const v of views) v.light.press = false
   }
   window.addEventListener('pointerup', lift, { passive: true, capture: true })
@@ -743,7 +741,11 @@ async function createRuntime() {
     gl.drawArrays(gl.TRIANGLES, 0, 6)
     v.ctx.clearRect(0, 0, v.devW, v.devH)
     v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH)
-    // (t3code) Includes the first successful copy after a context restore and light-only updates.
+    didDraw(v)
+  }
+
+  // (t3code) Includes the first successful copy after a context restore and light-only updates.
+  function didDraw(v: View) {
     glassControlCanvases.add(v.canvas)
     notifyLiveGlassDraw(v.canvas)
   }
@@ -765,10 +767,29 @@ async function createRuntime() {
       ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0)
     }
     const lens = spec.draw(bg, fg, tokens, theme)
-    if (alive) {
-      v.bgTex = upload(v.bgTex, 0, v.bgCanvas, true)
-      v.fgTex = upload(v.fgTex, 1, v.fgCanvas, false)
+    if (!alive) {
+      // (t3code) The checkbox mark is already on the track. Sliders and switches
+      // supply a separate thumb colour for the part normally drawn by the shader.
+      if (lens.frostCenter && lens.visible !== false) {
+        bg.save()
+        bg.scale(spec.unit, spec.unit)
+        bg.beginPath()
+        bg.roundRect(lens.x - lens.hx, lens.y - lens.hy, lens.hx * 2, lens.hy * 2, lens.radius)
+        bg.fillStyle = lens.frostCenter
+        bg.fill()
+        bg.strokeStyle = lens.frostEdge ?? tokens.frostEdge
+        bg.lineWidth = 1 / spec.unit
+        bg.stroke()
+        bg.restore()
+      }
+      v.ctx.clearRect(0, 0, v.devW, v.devH)
+      v.ctx.drawImage(v.bgCanvas, 0, 0)
+      v.ctx.drawImage(v.fgCanvas, 0, 0)
+      didDraw(v)
+      return
     }
+    v.bgTex = upload(v.bgTex, 0, v.bgCanvas, true)
+    v.fgTex = upload(v.fgTex, 1, v.fgCanvas, false)
 
     const u = v.u
     u.size[0] = v.devW
@@ -897,8 +918,8 @@ async function createRuntime() {
           views.delete(view)
           glassControlCanvases.delete(canvas) // (t3code)
           io.unobserve(canvas)
-          gl.deleteTexture(view.bgTex)
-          gl.deleteTexture(view.fgTex)
+          gl?.deleteTexture(view.bgTex)
+          gl?.deleteTexture(view.fgTex)
         },
       }
     },

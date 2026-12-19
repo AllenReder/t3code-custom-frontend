@@ -6,6 +6,41 @@ import { watchGlassScroll, watchLiveScene } from "./components/liquid-glass/live
 import { ScrollArea } from "./components/ui/scroll-area";
 import "./index.css";
 
+it("wakes for a late video frame only while the video is in the last capture", async () => {
+  await using screen = await render(
+    <div>
+      <video muted className="block size-24" />
+      <div data-testid="below" className="size-24" />
+    </div>,
+  );
+  const video = screen.container.querySelector("video")!;
+  const below = screen.getByTestId("below").element();
+  const watcher = watchLiveScene(() => [screen.container], vi.fn());
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const capture = (region: DOMRect) => {
+    watcher.willPaint();
+    drawDom(ctx, screen.container, {
+      origin: region,
+      region,
+      onSource: watcher.sample,
+      onDynamic: watcher.markDynamic,
+    });
+  };
+  try {
+    watcher.setEnabled(true);
+    capture(video.getBoundingClientRect());
+    expect(watcher.active()).toBe(false);
+    video.dispatchEvent(new Event("loadeddata"));
+    expect(watcher.active()).toBe(true);
+
+    capture(below.getBoundingClientRect());
+    video.dispatchEvent(new Event("playing"));
+    expect(watcher.active()).toBe(false);
+  } finally {
+    watcher.stop();
+  }
+});
+
 it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep", async () => {
   await using screen = await render(
     <div className="relative h-48 w-48">

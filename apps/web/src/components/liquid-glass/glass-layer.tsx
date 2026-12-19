@@ -617,6 +617,7 @@ export function GlassLayer({
     // (t3code) Only the solid Settings sheet carries its entire backdrop with the scroller.
     const settings = host.closest<HTMLElement>('[data-app-modal] [data-settings-page-scroll]')
     const scroller = settings && host.closest<HTMLElement>('[data-slot="scroll-area-viewport"], [data-settings-page-scroll]')
+    const nested = scroller !== settings
     const version = clear && settings ? settingsVersion(settings) : null
     if (!clear) host.dataset.glassTinted = ''
     let w = 0
@@ -665,6 +666,10 @@ export function GlassLayer({
       sx: 0,
       sy: 0,
       contentY: 0,
+      clipY: 0,
+      clipInset: 0,
+      clip: undefined as DOMRect | undefined,
+      outer: undefined as DOMRect | undefined,
       version: 0,
       inside: false,
       pinned: [] as Element[],
@@ -1182,20 +1187,32 @@ export function GlassLayer({
                   // (t3code) Both samples must fit inside the clip. At either edge the
                   // stationary header or a clipped row may enter the refraction.
                   const clip = scroller?.getBoundingClientRect()
-                  const outer = scroller === settings ? clip : settings?.getBoundingClientRect()
-                  const inside = !!clip && !!outer &&
+                  const outer = nested ? settings?.getBoundingClientRect() : clip
+                  const inside = (inset: number) => !!clip && !!outer &&
                     region.top >= outer.top && region.bottom <= outer.bottom &&
                     region.left >= outer.left && region.right <= outer.right &&
                     region.top >= clip.top && region.bottom <= clip.bottom &&
-                    region.left >= clip.left && region.right <= clip.right
-                  const contentY = ly + (scroller?.scrollTop ?? 0)
-                  const withContent = page.scrolled && inside && page.inside && page.rigid &&
+                    region.left >= clip.left && region.right <= clip.right &&
+                    ((region.left >= clip.left + inset && region.right <= clip.right - inset) ||
+                      (region.top >= clip.top + inset && region.bottom <= clip.bottom - inset))
+                  // (t3code) The inner viewport must stay put in Settings content coordinates,
+                  // even when opposite scrolls leave the glass at the same screen position.
+                  const outerY = nested ? settings.scrollTop : 0
+                  const clipY = (clip?.top ?? 0) + outerY
+                  const contentY = ly + (scroller?.scrollTop ?? 0) + outerY
+                  const sameClip = !nested || (clip && page.clip && outer && page.outer &&
+                    outer.top === page.outer.top && outer.left === page.outer.left &&
+                    outer.width === page.outer.width && outer.height === page.outer.height &&
+                    clip.left === page.clip.left && Math.abs(clipY - page.clipY) < 0.05 &&
+                    clip.width === page.clip.width && clip.height === page.clip.height)
+                  const withContent = page.scrolled && page.inside && sameClip && inside(page.clipInset) && page.rigid &&
                     page.version === version?.value &&
                     !liveRef.current && !recoloured && !touching.length && !page.painted.length &&
                     sa === 1 && page.sa === 1 && page.size === `${target.width}:${target.height}` &&
                     Math.abs(dx) < 0.05 && Math.abs(contentY - page.contentY) < 0.05
                   const byScroll = page.scrolled
                   page.scrolled = false
+                  if (nested && byScroll && !withContent) page.stale = true
                   // Glass this one melts into (COHESION) is the same body now: the picture leaves it out.
                   if (page.near !== view.near) {
                     page.near = view.near
@@ -1225,8 +1242,10 @@ export function GlassLayer({
                     page.sx = scrollX
                     page.sy = scrollY
                     page.contentY = contentY
+                    page.clipY = clipY
+                    page.clip = clip
+                    page.outer = outer
                     page.version = version?.value ?? 0
-                    page.inside = inside
                     const rx = liveRef.current ? 0 : roomX
                     const ry = liveRef.current ? 0 : roomY
                     const ex = Math.round(rx * at.a)
@@ -1249,7 +1268,9 @@ export function GlassLayer({
                     pc2.setTransform(at.a, at.b, at.c, at.d, at.e + ex, at.f + ey)
                     if (sa !== 1) pc2.scale(1 / sa, 1 / sa) // (t3code)
                     const found = { pinned: [] as Element[], touched: false, loose: false }
+                    const viewport = nested && scroller ? { element: scroller, inset: 0 } : undefined
                     const signature = drawDom(pc2, root, {
+                      viewport,
                       outside: liveWatcher?.willPaint(), // (t3code)
                       origin: { left: lx, top: ly },
                       region: reach,
@@ -1263,7 +1284,7 @@ export function GlassLayer({
                         view.dirty = true
                         engine.wake()
                       },
-                      onCanvas: scroller ? (source) => {
+                      onSource: scroller ? (source) => {
                         found.loose = true
                         liveWatcher?.sample(source)
                       } : liveWatcher?.sample,
@@ -1279,6 +1300,8 @@ export function GlassLayer({
                       changed = signature === null || signature !== page.signature
                       page.signature = signature
                     } else page.signature = null
+                    page.clipInset = viewport?.inset ?? 0
+                    page.inside = inside(page.clipInset)
                     page.pinned = found.pinned
                     page.rigid = !found.loose
                     page.painted = []
@@ -1500,8 +1523,7 @@ export function GlassLayer({
     // (t3code) Scrolling inside a host cannot affect its own picture.
     const stopScroll = clear ? watchGlassScroll((box, touches) => {
       if (!view.visible || host.closest('[inert], [data-glass-pause]')) return
-      if (!box) page.scrolled = true
-      else if (box === scroller) page.scrolled = true
+      if (!box || box === scroller || box === settings) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else if (stillRef.current || host.contains(box) || !touches(canvas)) return
       if (liveOn()) liveWatcher?.poke()

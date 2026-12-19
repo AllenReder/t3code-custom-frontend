@@ -1117,7 +1117,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
                 page.stale = true
                 repaint()
               },
-              onCanvas: own ? undefined : panelLiveWatcher?.sample,
+              onSource: own ? undefined : panelLiveWatcher?.sample,
               onDynamic: own ? undefined : () => panelLiveWatcher?.markDynamic(), // (t3code)
               found,
             })

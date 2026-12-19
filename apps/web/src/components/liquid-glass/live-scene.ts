@@ -12,7 +12,7 @@ export type LiveWatcher = {
   active: (now?: number) => boolean
   /** (t3code) The walk saves the boxes it stopped at outside this picture. */
   willPaint: () => WeakMap<Element, DOMRect> | undefined
-  sample: (canvas: HTMLCanvasElement) => void
+  sample: (source: HTMLCanvasElement | HTMLVideoElement) => void
   /** Marks that a playing video or non-glass canvas was painted behind this glass. */
   markDynamic: () => void
   poke: () => void
@@ -30,7 +30,7 @@ type Entry = {
   onWake: () => void
   enabled: boolean
   dirty: boolean
-  sources: Set<HTMLCanvasElement>
+  sources: Set<HTMLCanvasElement | HTMLVideoElement>
   outside: WeakMap<Element, DOMRect> | undefined
   dynamic: boolean
   settleUntil: number
@@ -249,6 +249,13 @@ const onImageLoad = (event: Event) => {
   if (event.target instanceof HTMLImageElement) wakeForChanges(new Map([[event.target, null]]))
 }
 
+// (t3code) play can fire before there is a frame to draw. A paused seek
+// also changes the picture without starting a playback loop.
+const videoEvents = ['loadeddata', 'playing', 'seeked']
+const onVideoFrame = (event: Event) => {
+  if (event.target instanceof HTMLVideoElement) notifyLiveGlassDraw(event.target)
+}
+
 const ensureListening = () => {
   if (listening || typeof window === 'undefined') return
   listening = true
@@ -259,7 +266,7 @@ const ensureListening = () => {
   window.addEventListener('transitionrun', onAnimStart, { passive: true, capture: true })
   window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true })
   window.addEventListener('resize', wakeAll, { passive: true })
-  window.addEventListener('play', wakeAll, { passive: true, capture: true })
+  for (const type of videoEvents) document.addEventListener(type, onVideoFrame, true)
   document.addEventListener('load', onImageLoad, true)
   document.fonts?.addEventListener('loadingdone', wakeAll)
 }
@@ -274,7 +281,7 @@ const stopListeningIfIdle = () => {
   window.removeEventListener('transitionrun', onAnimStart, { capture: true })
   window.removeEventListener('pointermove', onPointerMove, { capture: true })
   window.removeEventListener('resize', wakeAll)
-  window.removeEventListener('play', wakeAll, { capture: true })
+  for (const type of videoEvents) document.removeEventListener(type, onVideoFrame, true)
   document.removeEventListener('load', onImageLoad, true)
   document.fonts?.removeEventListener('loadingdone', wakeAll)
   lastPointerTarget = null
@@ -305,9 +312,9 @@ const hasExternalRunningAnimation = (entry: Entry) => {
 
 // (t3code) A portal's DOM order need not match its paint order. The last capture
 // already resolved stacking, clips, tinted neighbours and the host's exclusions.
-export function notifyLiveGlassDraw(canvas: HTMLCanvasElement) {
+export function notifyLiveGlassDraw(source: HTMLCanvasElement | HTMLVideoElement) {
   for (const entry of activeEntries) {
-    if (entry.sources.has(canvas) && !entry.dirty) wakeEntry(entry)
+    if (entry.sources.has(source) && !entry.dirty) wakeEntry(entry)
   }
 }
 
@@ -348,8 +355,8 @@ export function watchLiveScene(
       }
       return false
     },
-    sample: (canvas) => {
-      if (entry.enabled) entry.sources.add(canvas)
+    sample: (source) => {
+      if (entry.enabled) entry.sources.add(source)
     },
     willPaint: () => {
       entry.sources.clear()
