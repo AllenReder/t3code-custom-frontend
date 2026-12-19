@@ -20845,7 +20845,7 @@
   "c1d1b3674b27e427": "Blur the wallpaper behind the conversation to at least this much.",
   "19cc4a7cace584b4": "Reset chat backdrop blur to default",
   "36c83997c92842b2": "Sidebar blur",
-  "21747172a113c3f2": "Blur the wallpaper behind the left sidebar and the right panel to at least this much. A side chat or subagent there follows the chat backdrop instead.",
+  "865e403e03762ace": "Set the minimum wallpaper blur for the left sidebar, chat headers and right panel. Messages in side chats and subagent threads use the chat backdrop settings.",
   "0d7986e5be66827d": "Reset sidebar blur to default",
   "069a868151572850": "Reset wallpaper blur to default",
   "cddc988a3dec56bf": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",

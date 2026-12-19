@@ -22637,7 +22637,7 @@
   "c1d1b3674b27e427": "Rozmyj tapetę za rozmową co najmniej o tyle.",
   "19cc4a7cace584b4": "Przywróć domyślne rozmycie tła czatu",
   "36c83997c92842b2": "Rozmycie paska bocznego",
-  "21747172a113c3f2": "Rozmywa tapetę za lewym paskiem bocznym i prawym panelem co najmniej w tym stopniu. Czat boczny lub podagent w tym miejscu korzysta zamiast tego z tła czatu.",
+  "865e403e03762ace": "Ustaw minimalny poziom rozmycia tapety za lewym paskiem bocznym, nagłówkami czatów i prawym panelem. Do wiadomości w czatach bocznych i wątkach podagentów stosowane są ustawienia tła czatu.",
   "0d7986e5be66827d": "Przywróć domyślne rozmycie paska bocznego",
   "069a868151572850": "Przywróć domyślne rozmycie tapety",
   "cddc988a3dec56bf": "Używa najnowszego commita gałęzi zdalnej śledzonej przez gałąź bazową, nawet gdy jej nazwa się różni. W przeciwnym razie używa gałęzi o tej samej nazwie na origin. Jeśli takiej gałęzi zdalnej nie ma, używa Twojej gałęzi lokalnej.",

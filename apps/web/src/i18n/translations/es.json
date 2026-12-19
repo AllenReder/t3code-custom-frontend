@@ -21088,7 +21088,7 @@
   "c1d1b3674b27e427": "Desenfoca el fondo de pantalla detrás de la conversación al menos esta cantidad.",
   "19cc4a7cace584b4": "Restablecer el desenfoque del fondo del chat",
   "36c83997c92842b2": "Desenfoque de la barra lateral",
-  "21747172a113c3f2": "Desenfoca el fondo de pantalla detrás de la barra lateral izquierda y el panel derecho al menos esta cantidad. Un chat lateral o subagente allí sigue en su lugar el fondo del chat.",
+  "865e403e03762ace": "Establece el desenfoque mínimo del fondo de pantalla para la barra lateral izquierda, los encabezados de los chats y el panel derecho. Los mensajes de los chats laterales y de los hilos de subagentes usan los ajustes del fondo del chat.",
   "0d7986e5be66827d": "Restablecer el desenfoque de la barra lateral",
   "069a868151572850": "Restablecer el desenfoque del fondo de pantalla al valor predeterminado",
   "cddc988a3dec56bf": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
