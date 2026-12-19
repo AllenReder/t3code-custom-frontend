@@ -354,8 +354,8 @@ html[data-wallpaper] [data-chat-backdrop] > :last-child {
 [data-turn-cards] .messages-timeline-scroll {
   mask-image: none;
 }
-html[data-wallpaper] [data-chat-column]:has(> [data-chat-header]) [data-timeline-fade] {
-  [data-overflow-y-start] + & {
+html[data-wallpaper] [data-timeline-fade] {
+  [data-workspace-area="conversation"]:has(.messages-timeline-scroll[data-overflow-y-start]) + & {
     --top-fade-opacity: 1;
   }
   &::before,

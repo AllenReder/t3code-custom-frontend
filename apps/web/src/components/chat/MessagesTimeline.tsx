@@ -1991,13 +1991,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
             />
-            {topFadeEnabled && !findActive ? (
-              <div
-                aria-hidden
-                data-timeline-fade
-                className="pointer-events-none absolute top-0 right-(--app-scrollbar-width) left-0 z-1 h-9 overflow-clip"
-              />
-            ) : null}
             <TimelineMinimap
               ref={minimapRef}
               items={minimapItems}

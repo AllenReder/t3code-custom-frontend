@@ -152,6 +152,17 @@ function PreviewPanelShellFrame(
       [{ transform: `translateX(${-fromX}px)` }, { transform: `translateX(${-toX}px)` }],
       timing,
     );
+    // The chat already has its final width. Move only the backdrops' right edges with the
+    // panel, adding to their own insets so the timeline keeps its scrollbar gutter.
+    const backdrops = host.parentElement?.querySelectorAll(
+      "html[data-wallpaper] :scope > [data-chat-column] :is([data-chat-header-backdrop], [data-timeline-fade])",
+    );
+    const edgeAnimations = Array.from(backdrops ?? [], (backdrop) =>
+      backdrop.animate([{ right: `${toX - fromX}px` }, { right: "0px" }], {
+        ...timing,
+        composite: "add",
+      }),
+    );
     let disposed = false;
     void outerAnim.finished.then(
       () => {
@@ -172,6 +183,7 @@ function PreviewPanelShellFrame(
       }
       outerAnim.cancel();
       innerAnim.cancel();
+      for (const animation of edgeAnimations) animation.cancel();
       host.style.willChange = "";
       content.style.willChange = "";
     };
