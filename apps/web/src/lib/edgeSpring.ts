@@ -13,8 +13,8 @@ export interface Edges {
 
 // The front edge runs a fast spring and the back edge a slow one, so a mark stretches toward its
 // new place and then gathers in behind it.
-export const LEAD: Edge = { stiffness: 784, damping: 48.2 };
-export const TRAIL: Edge = { stiffness: 289, damping: 29.2 };
+const LEAD: Edge = { stiffness: 784, damping: 48.2 };
+const TRAIL: Edge = { stiffness: 289, damping: 29.2 };
 const STEPS_PER_SECOND = 240;
 const STEPS_PER_FRAME = 4;
 export const FRAME_MS = (1000 * STEPS_PER_FRAME) / STEPS_PER_SECOND;
