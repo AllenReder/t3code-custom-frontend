@@ -21,7 +21,7 @@ export const WALLPAPER_MAX_BYTES = 16 * 1024 * 1024;
 
 /**
  * The sliders under the wallpaper: dim and blur cover the whole window, chat ones the
- * conversation, sidebar blur the left sidebar and the right panel.
+ * conversation, sidebar blur the left sidebar, chat headers and right panel.
  */
 export const WALLPAPER_LOOK = {
   dim: { key: "t3code:wallpaper-dim", max: 90, fallback: 20, unit: "%" },

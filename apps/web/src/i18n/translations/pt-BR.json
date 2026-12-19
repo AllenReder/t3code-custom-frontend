@@ -21121,7 +21121,7 @@
   "c1d1b3674b27e427": "Desfoca o papel de parede atrás da conversa pelo menos nesta medida.",
   "19cc4a7cace584b4": "Redefinir o desfoque do fundo do chat",
   "36c83997c92842b2": "Desfoque da barra lateral",
-  "21747172a113c3f2": "Desfoca o papel de parede atrás da barra lateral esquerda e do painel direito pelo menos nesta medida. Um chat lateral ou subagente ali segue o fundo do chat.",
+  "865e403e03762ace": "Defina o desfoque mínimo do papel de parede na barra lateral esquerda, nos cabeçalhos dos chats e no painel direito. As mensagens em chats laterais e em tópicos de subagentes usam as configurações de fundo do chat.",
   "0d7986e5be66827d": "Redefinir o desfoque da barra lateral",
   "069a868151572850": "Redefinir o desfoque do papel de parede para o padrão",
   "cddc988a3dec56bf": "Usa o commit mais recente do branch remoto rastreado pelo branch base, mesmo que o nome seja diferente. Caso contrário, usa o branch de mesmo nome no origin. Usa seu branch local se esse branch remoto não existir.",

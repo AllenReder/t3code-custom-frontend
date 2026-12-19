@@ -21181,7 +21181,7 @@
   "c1d1b3674b27e427": "Das Hintergrundbild hinter der Unterhaltung mindestens so stark weichzeichnen.",
   "19cc4a7cace584b4": "Weichzeichnung des Chat-Hintergrunds auf Standard zurücksetzen",
   "36c83997c92842b2": "Seitenleisten-Unschärfe",
-  "21747172a113c3f2": "Zeichnet das Hintergrundbild hinter der linken Seitenleiste und dem rechten Bereich mindestens so stark weich. Ein Seitenchat oder Subagent dort folgt stattdessen dem Chat-Hintergrund.",
+  "865e403e03762ace": "Legt die Mindestunschärfe des Hintergrundbilds für die linke Seitenleiste, die Chat-Kopfzeilen und den rechten Bereich fest. Für Nachrichten in Seitenchats und Subagenten-Threads gelten die Einstellungen für den Chat-Hintergrund.",
   "0d7986e5be66827d": "Seitenleisten-Unschärfe auf Standard zurücksetzen",
   "069a868151572850": "Weichzeichnung des Hintergrundbilds auf Standard zurücksetzen",
   "cddc988a3dec56bf": "Verwendet den neuesten Commit des verfolgten Remote-Branches des Basis-Branches, auch wenn der Name abweicht. Andernfalls den gleichnamigen Branch auf origin. Fehlt dieser Remote-Branch, wird dein lokaler Branch verwendet.",
