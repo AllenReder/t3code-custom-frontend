@@ -397,7 +397,7 @@ export function UsagePage() {
         ariaLabel={gt`Usage breadcrumb`}
         className="min-w-0 @max-md/usage-header:min-h-8 @max-md/usage-header:content-center"
       >
-        <WorkspaceBreadcrumbItem className="shrink">
+        <WorkspaceBreadcrumbItem className="max-w-1/3">
           <h1 className="truncate">
             <T>Usage</T>
           </h1>
