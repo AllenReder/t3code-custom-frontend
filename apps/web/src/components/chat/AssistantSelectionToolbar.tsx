@@ -301,7 +301,7 @@ export function AssistantSelectionToolbar({
       size="sm"
       material="clear"
       orientation={stacked ? "vertical" : "horizontal"}
-      live={!hiddenThread}
+      {...(hiddenThread && { live: false })}
       blur={GLASS_FIELD_FROST.blur}
       // Stacked, the actions line up at their icons, as a menu's do.
       className={cn("fixed z-50", stacked && "[&>button]:justify-start")}

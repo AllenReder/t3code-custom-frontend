@@ -5,7 +5,7 @@ import { GlassCard } from "./components/liquid-glass/glass-card";
 
 /**
  * The fallback context menu is plain DOM, so its liquid glass card mounts in a React root of its
- * own: a live GlassCard in `menu`, the same surface as every menu, for the menu's rows to go in.
+ * own. Its rows go inside the same GlassCard as other menus.
  */
 export function mountContextMenuGlass(menu: HTMLElement): {
   card: HTMLElement;
@@ -16,7 +16,6 @@ export function mountContextMenuGlass(menu: HTMLElement): {
   flushSync(() => {
     root.render(
       <GlassCard
-        live
         ref={(node) => {
           card = node;
         }}
