@@ -30,6 +30,7 @@ import { isElectron } from "../../env";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
+import { useWallpaperRevision } from "../../wallpaper";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -150,6 +151,7 @@ function GlassTintRow({
 
 export function AppearanceSettingsPanel() {
   const searchableSetting = useSearchableSetting();
+  const hasWallpaper = useWallpaperRevision() !== null;
   const {
     appearanceMode,
     refreshTheme,
@@ -193,7 +195,9 @@ export function AppearanceSettingsPanel() {
       ? gt`Choose how Dev and Nightly environments are identified.`
       : gt`Show Dev or Nightly artwork in the sidebar header.`;
   return (
-    <SettingsPageContainer>
+    <SettingsPageContainer
+      searchTargetFallbacks={{ "panel-readability": hasWallpaper ? undefined : "wallpaper" }}
+    >
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
         <div id={searchableSetting("theme").id}>
           <ThemeLibrary
@@ -362,7 +366,7 @@ export function AppearanceSettingsPanel() {
           />
         ) : null}
 
-        <WallpaperSettingsRows />
+        <WallpaperSettingsRows hasWallpaper={hasWallpaper} />
 
         <SettingsRow
           {...searchableSetting("shared-panel-width")}

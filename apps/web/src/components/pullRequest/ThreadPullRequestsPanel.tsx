@@ -691,7 +691,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
 
   if (linkCount === 0 && issues.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center panel-wallpaper:bg-background">
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center panel-reading">
         <PullRequestGlyph.link aria-hidden className="size-6 text-muted-foreground/60" />
         <p className="text-sm font-medium">
           <T>No linked pull requests</T>
@@ -782,7 +782,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
           )}
           estimatedItemSize={44}
           drawDistance={440}
-          className="min-h-0 flex-1 overscroll-contain p-1.5 panel-wallpaper:bg-background"
+          className="min-h-0 flex-1 overscroll-contain p-1.5 panel-reading"
         />
         <footer className="flex items-center justify-between border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground">
           <span className="flex min-w-0 flex-wrap gap-x-2">

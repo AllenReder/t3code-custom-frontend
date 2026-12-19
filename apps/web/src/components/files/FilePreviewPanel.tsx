@@ -2047,7 +2047,7 @@ function FilePreviewPanelContent({
           className={cn(
             "min-w-0 flex-1 flex-col overflow-hidden",
             previewPath ? "flex" : "hidden",
-            attachment === undefined && renderMarkdown && "panel-wallpaper:bg-background",
+            attachment === undefined && renderMarkdown && "panel-reading",
           )}
         >
           {mayOpenEditor ? (

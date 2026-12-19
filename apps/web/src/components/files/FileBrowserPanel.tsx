@@ -704,7 +704,7 @@ export default function FileBrowserPanel({
           </SharedTooltipTrigger>
         ) : null}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col panel-wallpaper:bg-background">
+      <div className="flex min-h-0 flex-1 flex-col panel-reading">
         {error || pathSearch.error ? (
           <button
             type="button"
