@@ -1249,8 +1249,8 @@ export function GlassLayer({
                     pc2.setTransform(at.a, at.b, at.c, at.d, at.e + ex, at.f + ey)
                     if (sa !== 1) pc2.scale(1 / sa, 1 / sa) // (t3code)
                     const found = { pinned: [] as Element[], touched: false, loose: false }
-                    liveWatcher?.willPaint() // (t3code)
                     const signature = drawDom(pc2, root, {
+                      outside: liveWatcher?.willPaint(), // (t3code)
                       origin: { left: lx, top: ly },
                       region: reach,
                       keepBlurs: true, // (t3code) cleared above

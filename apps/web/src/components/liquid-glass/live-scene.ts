@@ -10,13 +10,12 @@
 export type LiveWatcher = {
   /** True while the scene behind this glass is changing or settling. */
   active: (now?: number) => boolean
-  /** Clears per-paint dirty/dynamic flags right before taking a snapshot. */
-  willPaint: () => void
+  /** (t3code) The walk saves the boxes it stopped at outside this picture. */
+  willPaint: () => WeakMap<Element, DOMRect> | undefined
   sample: (canvas: HTMLCanvasElement) => void
   /** Marks that a playing video or non-glass canvas was painted behind this glass. */
   markDynamic: () => void
-  /** Forces a repaint + settle window (e.g. when becoming visible or live). */
-  poke: (ms?: number) => void
+  poke: () => void
   /** Enables or disables watching (disabled while hidden or not live). */
   setEnabled: (enabled: boolean) => void
   /** Permanently tears down the watcher. */
@@ -32,6 +31,7 @@ type Entry = {
   enabled: boolean
   dirty: boolean
   sources: Set<HTMLCanvasElement>
+  outside: WeakMap<Element, DOMRect> | undefined
   dynamic: boolean
   settleUntil: number
   lastAnimCheck: number
@@ -39,7 +39,6 @@ type Entry = {
 }
 
 const SETTLE_MS = 350
-const SCROLL_SETTLE_MS = 180
 const ANIM_POLL_MS = 100
 const POINTER_PAD = 80
 
@@ -62,31 +61,86 @@ const isGlassCanvas = (node: Node) =>
 const paused = (entry: Entry) =>
   surfaceListOf(entry).every((host) => host.closest('[inert], [data-glass-pause]'))
 
-const wakeEntry = (entry: Entry, settleMs: number, now = performance.now()) => {
+const wakeEntry = (entry: Entry, settleUntil = 0) => {
   if (paused(entry)) return
   entry.dirty = true
-  const until = now + settleMs
-  if (until > entry.settleUntil) entry.settleUntil = until
+  if (settleUntil) entry.settleUntil = Math.max(entry.settleUntil, settleUntil)
+  else entry.lastAnimCheck = -Infinity
   entry.onWake()
 }
 
+const sameBox = (a: DOMRect, b: DOMRect) =>
+  a.width > 0 && a.height > 0 && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+
+// (t3code) A line wrap can push another row under the glass. Only a box the
+// last walk skipped, still clipping the same rectangle, confines a text edit.
+const outsideText = (entry: Entry, text: Text) => {
+  if (!entry.outside) return false
+  for (let el = text.parentElement; el; el = el.parentElement) {
+    const before = entry.outside.get(el)
+    if (!before) continue
+    const style = getComputedStyle(el)
+    return style.overflowX !== 'visible' && style.overflowY !== 'visible' && sameBox(before, el.getBoundingClientRect())
+  }
+  return false
+}
+
+// (t3code) Capture runs before Base UI writes its fade distances. Keep the other
+// declarations (including inherited properties) and the pre-scroll clip for comparison.
+const viewportSlot = '[data-slot="scroll-area-viewport"]'
+const viewportStyle = (box: HTMLElement) => box.style.cssText.replace(
+  /((?:^|;\s*)--scroll-area-overflow-[xy]-(?:start|end):\s*)-?\d+(?:\.\d+)?px(?=;|$)/g, '$1',
+)
+let scrollBoxes = new WeakMap<Node, { rect: DOMRect; style: string }>()
+
+const scrollMutation = (box: HTMLElement) => {
+  const before = scrollBoxes.get(box)
+  if (!before || !box.isConnected || viewportStyle(box) !== before.style) return null
+  const { overflowX, overflowY } = getComputedStyle(box)
+  if (overflowX === 'visible' || overflowY === 'visible') return null
+  const rect = box.getBoundingClientRect()
+  return sameBox(before.rect, rect) ? scrollTouches(box, rect) : null
+}
+
+type Changes = Map<Node, ReturnType<typeof scrollTouches> | null>
 const onMutations = (records: MutationRecord[]) => {
   if (!activeEntries.size) return
-  const targets = new Set<Node>()
+  const targets: Changes = new Map()
   for (const r of records) {
-    const t = r.target
-    if (isGlassCanvas(t)) continue
-    targets.add(t)
+    // (t3code) Setting textContent can replace the text node instead of editing it.
+    const t = r.type === 'childList' && r.addedNodes.length === 1 && r.addedNodes[0] instanceof Text &&
+      r.removedNodes.length === 1 && r.removedNodes[0] instanceof Text ? r.addedNodes[0] : r.target
+    if (isGlassCanvas(t) || targets.get(t) === null) continue
+    // (t3code) Base UI mirrors edge flags on the root. Any other mutation to
+    // either target takes precedence over scroll bookkeeping in the same batch.
+    const name = r.attributeName
+    const edge = name && /^data-(?:scrolling|overflow-[xy]-(?:start|end))$/.test(name)
+    let box: HTMLElement | null = null
+    if (t instanceof HTMLElement && (edge || name === 'style')) {
+      if (scrollBoxes.has(t)) box = t
+      else if (edge) box = t.querySelector(':scope > ' + viewportSlot)
+    }
+    if (box && targets.has(t)) continue
+    const touches = box && scrollMutation(box)
+    if (!touches) scrollBoxes.delete(t)
+    targets.set(t, touches)
   }
-  if (!targets.size) return
-  const now = performance.now()
+  if (targets.size) wakeForChanges(targets)
+}
+
+const wakeForChanges = (targets: Changes) => {
   for (const entry of activeEntries) {
     const ex = excludeListOf(entry)
     const surfs = surfaceListOf(entry)
     if (!surfs.length) continue
     let hit = false
-    for (const t of targets) {
+    for (const [t, touches] of targets) {
       if (excluded(ex, t)) continue
+      if (touches) {
+        if (!surfs.some((h) => touches(h.querySelector(':scope > canvas') ?? h))) continue
+        hit = true
+        break
+      }
       // (t3code) A sibling chat can stream while this one is still. A change to its
       // outer box can move both chats, so only skip changes inside a separate canvas.
       const element = t instanceof Element ? t : t.parentElement
@@ -95,6 +149,7 @@ const onMutations = (records: MutationRecord[]) => {
         const own = h.closest('[data-chat-canvas]')
         return own && !own.contains(chat) && !chat.contains(own)
       })) continue
+      if (t instanceof Text && outsideText(entry, t)) continue
       // Pure style/attribute changes on another glass host (hover swell/transform) only affect
       // this watcher if their bounding boxes overlap the live surface.
       if (t instanceof Element && t.hasAttribute('data-glass-host')) {
@@ -104,7 +159,8 @@ const onMutations = (records: MutationRecord[]) => {
       hit = true
       break
     }
-    if (hit) wakeEntry(entry, SETTLE_MS, now)
+    // (t3code) A mutation needs one capture. Motion and media keep their own frames alive.
+    if (hit) wakeEntry(entry)
   }
 }
 
@@ -112,14 +168,20 @@ const onMutations = (records: MutationRecord[]) => {
 // A surface can scroll with the box, sit over it, or contain its own scrolling content.
 type GlassScroll = (box: Element | null, touches: (element: Element) => boolean) => void
 const scrollListeners = new Set<GlassScroll>()
-const onScroll = (event: Event) => {
-  const box = event.target instanceof Element ? event.target : null
-  let rect: DOMRect | undefined
-  const touches = (element: Element) => {
+const scrollTouches = (box: Element | null, rect?: DOMRect) =>
+  (element: Element) => {
     if (!box || box.contains(element)) return true
     if (element.contains(box)) return false
     return intersects(rect ??= box.getBoundingClientRect(), element.getBoundingClientRect())
   }
+const onScroll = (event: Event) => {
+  const box = event.target instanceof Element ? event.target : null
+  let rect: DOMRect | undefined
+  if (activeEntries.size && box instanceof HTMLElement && box.matches(viewportSlot)) {
+    rect = box.getBoundingClientRect()
+    scrollBoxes.set(box, { rect, style: viewportStyle(box) })
+  }
+  const touches = scrollTouches(box, rect)
   for (const listen of scrollListeners) listen(box, touches)
 }
 
@@ -144,7 +206,7 @@ const onAnimStart = (e: Event) => {
     targetRect ??= target.getBoundingClientRect()
     if (targetRect.width <= 0 && targetRect.height <= 0) continue
     if (!surfs.some((h) => intersects(targetRect!, h.getBoundingClientRect(), 24))) continue
-    wakeEntry(entry, SETTLE_MS, now)
+    wakeEntry(entry, now + SETTLE_MS)
   }
 }
 
@@ -171,16 +233,20 @@ const onPointerMove = (e: PointerEvent) => {
       })
     if (near || entry.wasNearPointer) {
       entry.wasNearPointer = near
-      wakeEntry(entry, SETTLE_MS, now)
+      wakeEntry(entry, now + SETTLE_MS)
     }
   }
 }
 
 /** Something that can change any picture: wake every live glass. */
 const wakeAll = () => {
-  if (!activeEntries.size) return
-  const now = performance.now()
-  for (const entry of activeEntries) wakeEntry(entry, SCROLL_SETTLE_MS, now)
+  for (const entry of activeEntries) wakeEntry(entry)
+}
+
+// (t3code) An image outside the last capture can acquire its intrinsic size
+// after the DOM has settled and move other content into the picture.
+const onImageLoad = (event: Event) => {
+  if (event.target instanceof HTMLImageElement) wakeForChanges(new Map([[event.target, null]]))
 }
 
 const ensureListening = () => {
@@ -194,6 +260,7 @@ const ensureListening = () => {
   window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true })
   window.addEventListener('resize', wakeAll, { passive: true })
   window.addEventListener('play', wakeAll, { passive: true, capture: true })
+  document.addEventListener('load', onImageLoad, true)
   document.fonts?.addEventListener('loadingdone', wakeAll)
 }
 
@@ -202,11 +269,13 @@ const stopListeningIfIdle = () => {
   listening = false
   mo?.disconnect()
   mo = null
+  scrollBoxes = new WeakMap()
   window.removeEventListener('animationstart', onAnimStart, { capture: true })
   window.removeEventListener('transitionrun', onAnimStart, { capture: true })
   window.removeEventListener('pointermove', onPointerMove, { capture: true })
   window.removeEventListener('resize', wakeAll)
   window.removeEventListener('play', wakeAll, { capture: true })
+  document.removeEventListener('load', onImageLoad, true)
   document.fonts?.removeEventListener('loadingdone', wakeAll)
   lastPointerTarget = null
 }
@@ -238,7 +307,7 @@ const hasExternalRunningAnimation = (entry: Entry) => {
 // already resolved stacking, clips, tinted neighbours and the host's exclusions.
 export function notifyLiveGlassDraw(canvas: HTMLCanvasElement) {
   for (const entry of activeEntries) {
-    if (entry.sources.has(canvas) && !entry.dirty) wakeEntry(entry, 40)
+    if (entry.sources.has(canvas) && !entry.dirty) wakeEntry(entry)
   }
 }
 
@@ -254,6 +323,7 @@ export function watchLiveScene(
     enabled: false,
     dirty: true,
     sources: new Set(),
+    outside: undefined,
     dynamic: false,
     settleUntil: 0,
     lastAnimCheck: 0,
@@ -269,6 +339,12 @@ export function watchLiveScene(
           entry.settleUntil = now + ANIM_POLL_MS
           return true
         }
+        // (t3code) The last sampled frame may have preceded the animation's endpoint.
+        if (entry.settleUntil) {
+          entry.settleUntil = 0
+          entry.dirty = true
+          return true
+        }
       }
       return false
     },
@@ -279,25 +355,26 @@ export function watchLiveScene(
       entry.sources.clear()
       entry.dirty = false
       entry.dynamic = false
+      entry.outside = entry.enabled ? new WeakMap() : undefined
+      return entry.outside
     },
     markDynamic: () => {
       entry.dynamic = true
     },
-    poke: (ms = SCROLL_SETTLE_MS) => {
-      const now = performance.now()
+    poke: () => {
       entry.dirty = true
-      entry.settleUntil = Math.max(entry.settleUntil, now + ms)
     },
     setEnabled: (enabled) => {
       if (entry.enabled === enabled) return
       entry.enabled = enabled
       if (enabled) {
         entry.dirty = true
-        entry.settleUntil = Math.max(entry.settleUntil, performance.now() + 220)
+        entry.settleUntil = 0
         activeEntries.add(entry)
         ensureListening()
       } else {
         entry.sources.clear()
+        entry.outside = undefined
         activeEntries.delete(entry)
         entry.wasNearPointer = false
         stopListeningIfIdle()
@@ -307,6 +384,7 @@ export function watchLiveScene(
       if (entry.enabled) {
         entry.enabled = false
         entry.sources.clear()
+        entry.outside = undefined
         activeEntries.delete(entry)
         stopListeningIfIdle()
       }

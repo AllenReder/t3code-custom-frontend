@@ -804,6 +804,8 @@ export type DomSnapshotOptions = {
   onDynamic?: () => void
   /** (t3code) Report only canvases the stacking and clipping walk actually painted. */
   onCanvas?: (canvas: HTMLCanvasElement) => void
+  /** (t3code) Boxes culled at the boundary of a live capture, for later text edits. */
+  outside?: WeakMap<Element, DOMRect> | undefined
   /** Any string that changes when icon colours may have changed, such as the theme name. */
   cacheKey?: string
   /**
@@ -989,7 +991,10 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
           rect = node.getBoundingClientRect()
           // (t3code) An empty box that lets its content spill out is kept: a portal's container
           // (Base UI's, empty) holds every menu, popover and dialog, all pinned or positioned.
-          if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) continue
+          if (isEmpty(rect) ? !spills(childStyle) : !intersects(rect)) {
+            options.outside?.set(node, rect)
+            continue
+          }
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
         // (t3code) Tinted glass reads nothing of the page, so clear glass beside it (not under it) can

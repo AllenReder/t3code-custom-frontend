@@ -1105,8 +1105,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             page.ctx.clearRect(0, 0, target.width, target.height)
             page.ctx.setTransform(back.getTransform())
             const found = { pinned: [] as Element[], touched: false, loose: false }
-            if (!own) panelLiveWatcher?.willPaint() // (t3code)
             drawDom(page.ctx, captureRoot(own ? host : content ?? host), {
+              outside: own ? undefined : panelLiveWatcher?.willPaint(), // (t3code)
               origin: { left: box.L, top: box.T },
               region,
               keepBlurs: true, // (t3code) cleared above

@@ -3482,7 +3482,7 @@ function createEngine(): GlassEngine | null {
   // costs nothing. A page that scrolls takes the glass and its surroundings along, and a box
   // with the glass inside it is its owner's to follow: neither is heard here.
   const AROUND_REST = 120
-  const scrolling = { at: 0, timer: 0, boxes: new Set<Element>(), beside: new Set<GlassView>() }
+  const scrolling = { at: 0, timer: 0, boxes: new Set<Element>(), beside: new Map<GlassView, boolean>() }
   const rested = () => {
     const left = AROUND_REST - (performance.now() - scrolling.at)
     if (left > 1) {
@@ -3492,9 +3492,12 @@ function createEngine(): GlassEngine | null {
     scrolling.timer = 0
     scrolling.boxes.clear()
     let any = false
-    for (const v of scrolling.beside) {
+    for (const [v, overlaps] of scrolling.beside) {
       if (!views.has(v)) continue
       v.around = 'changed'
+      // (t3code) A stationary control can still hold a throttled mid-scroll
+      // backdrop when the glass under it stops drawing.
+      if (overlaps) v.repaint = true
       any = true
     }
     scrolling.beside.clear()
@@ -3510,11 +3513,11 @@ function createEngine(): GlassEngine | null {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined
         for (const [v, a] of mirrored) {
-          if (!v.visible || !a.w || scrolling.beside.has(v) || box.contains(v.canvas)) continue
+          if (!v.visible || !a.w || scrolling.beside.get(v) || box.contains(v.canvas)) continue
           b ??= box.getBoundingClientRect()
           const c = v.canvas.getBoundingClientRect()
           if (!(b.right > c.left - a.reach && b.left < c.right + a.reach && b.bottom > c.top - a.reach && b.top < c.bottom + a.reach)) continue
-          scrolling.beside.add(v)
+          scrolling.beside.set(v, b.right > c.left && b.left < c.right && b.bottom > c.top && b.top < c.bottom)
           v.around = 'moving'
         }
       }

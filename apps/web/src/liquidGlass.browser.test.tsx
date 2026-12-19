@@ -1,0 +1,86 @@
+import { expect, it, vi } from "vite-plus/test";
+
+import { render } from "../test/render";
+import { drawDom } from "./components/liquid-glass/dom-snapshot";
+import { watchGlassScroll, watchLiveScene } from "./components/liquid-glass/live-scene";
+import { ScrollArea } from "./components/ui/scroll-area";
+import "./index.css";
+
+it("refreshes glass over a scrolling sidebar and leaves the adjacent chat asleep", async () => {
+  await using screen = await render(
+    <div className="relative h-48 w-48">
+      <ScrollArea hideScrollbars scrollFade>
+        <div className="h-96" />
+      </ScrollArea>
+      <div data-testid="menu" className="absolute inset-4" />
+      <div data-testid="chat" className="absolute top-0 left-64 size-24" />
+    </div>,
+  );
+  const viewport = screen.container.querySelector<HTMLElement>(
+    '[data-slot="scroll-area-viewport"]',
+  )!;
+  const menu = screen.getByTestId("menu").element();
+  const chat = screen.getByTestId("chat").element();
+  const wakeMenu = vi.fn();
+  const wakeChat = vi.fn();
+  const overlay = watchLiveScene(() => [menu], wakeMenu);
+  const adjacent = watchLiveScene(() => [chat], wakeChat);
+  const unwatch = watchGlassScroll((_, touches) => {
+    if (touches(menu)) overlay.poke();
+    if (touches(chat)) adjacent.poke();
+  });
+  try {
+    overlay.setEnabled(true);
+    adjacent.setEnabled(true);
+    overlay.willPaint();
+    adjacent.willPaint();
+    viewport.scrollTop = 48;
+    await vi.waitFor(() => expect(wakeMenu).toHaveBeenCalled());
+    expect(viewport.style.getPropertyValue("--scroll-area-overflow-y-start")).toBe("48px");
+    expect(wakeChat).not.toHaveBeenCalled();
+    expect(adjacent.active()).toBe(false);
+
+    viewport.style.transform = "translateX(256px)";
+    await vi.waitFor(() => expect(wakeChat).toHaveBeenCalled());
+  } finally {
+    unwatch();
+    overlay.stop();
+    adjacent.stop();
+  }
+});
+
+it("reuses the background for clipped text until wrapping moves the next row", async () => {
+  await using screen = await render(
+    <div>
+      <div data-testid="row" className="w-32 overflow-hidden leading-6">
+        Short
+      </div>
+      <div data-testid="next" className="h-16">
+        Behind the glass
+      </div>
+    </div>,
+  );
+  const row = screen.getByTestId("row").element();
+  const next = screen.getByTestId("next").element();
+  const region = next.getBoundingClientRect();
+  const wake = vi.fn();
+  const watcher = watchLiveScene(() => [next], wake);
+  try {
+    watcher.setEnabled(true);
+    drawDom(document.createElement("canvas").getContext("2d")!, screen.container, {
+      origin: region,
+      region,
+      outside: watcher.willPaint(),
+    });
+    row.textContent = "Still short";
+    await Promise.resolve();
+    expect(wake).not.toHaveBeenCalled();
+    row.textContent = "Wrap onto the next line ".repeat(8);
+    await vi.waitFor(() => expect(wake).toHaveBeenCalled());
+    expect(next.getBoundingClientRect().top).toBeGreaterThan(region.top);
+    watcher.willPaint();
+    expect(watcher.active()).toBe(false);
+  } finally {
+    watcher.stop();
+  }
+});
