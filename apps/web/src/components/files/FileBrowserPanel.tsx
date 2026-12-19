@@ -732,7 +732,10 @@ export default function FileBrowserPanel({
       )}
       {hasNoSearchMatches ? (
         ready && !isPending && !pathSearch.isPending && !error && !pathSearch.error ? (
-          <div role="status" className="px-3 py-4 text-xs text-muted-foreground">
+          <div
+            role="status"
+            className="px-3 py-4 text-xs text-muted-foreground panel-wallpaper:flex-1 panel-wallpaper:bg-background"
+          >
             <T>No matching files.</T>
           </div>
         ) : null
@@ -740,7 +743,7 @@ export default function FileBrowserPanel({
         <FileTree
           model={model}
           aria-label={gt`${{ projectName }} files`}
-          className="min-h-0 flex-1 overflow-hidden"
+          className="min-h-0 flex-1 overflow-hidden panel-wallpaper:bg-background"
           onClickCapture={(event) => {
             if (
               event.defaultPrevented ||

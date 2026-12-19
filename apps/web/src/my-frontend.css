@@ -492,6 +492,7 @@ html[data-wallpaper]
   .bg-background:not(.absolute, .sticky, [data-slot], [class*="rounded"], [data-chat-column] *) {
   background: transparent;
 }
+@custom-variant panel-wallpaper (html[data-wallpaper] [data-preview-panel-mode="inline"] [data-right-panel-surface-content] &);
 
 /* The accent of the kit's glass controls (switch and checkbox fills, the slider's filled track).
    The canvas reads its computed value, so a var() reference resolves here, at the root. */
